@@ -1,0 +1,157 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { BUDGETS } from "./config.js";
+
+export interface LedgerState {
+  startedAt: string;
+  startingCapital: number;
+  opsSpent: number;
+  x402Spent: number;
+  tradingPnl: number;
+  sellerEarned: number;
+  bountyEarned: number;
+  freelanceEarned: number;
+  trades: { ts: string; symbol: string; side: string; sizeUsdc: number; pnl: number; note: string }[];
+  spends: { ts: string; bucket: string; amount: number; note: string }[];
+  earns: { ts: string; source: string; amount: number; note: string }[];
+  halted: boolean;
+  haltReason?: string;
+}
+
+const LEDGER_PATH = new URL("../data/ledger.json", import.meta.url);
+const LOG_PATH = new URL("../data/pnl.log", import.meta.url);
+
+function ensureDataDir() {
+  const dir = new URL("../data/", import.meta.url);
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch {}
+}
+
+export function loadLedger(): LedgerState {
+  ensureDataDir();
+  if (!existsSync(LEDGER_PATH)) {
+    const init: LedgerState = {
+      startedAt: new Date().toISOString(),
+      startingCapital: 100,
+      opsSpent: 0,
+      x402Spent: 0,
+      tradingPnl: 0,
+      sellerEarned: 0,
+      bountyEarned: 0,
+      freelanceEarned: 0,
+      trades: [],
+      spends: [],
+      earns: [],
+      halted: false,
+    };
+    writeFileSync(LEDGER_PATH, JSON.stringify(init, null, 2));
+    return init;
+  }
+  return JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
+}
+
+function save(s: LedgerState) {
+  writeFileSync(LEDGER_PATH, JSON.stringify(s, null, 2));
+  appendFileSync(LOG_PATH, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
+}
+
+export function summary(s: LedgerState) {
+  const spent = s.opsSpent + s.x402Spent;
+  const earned = s.sellerEarned + s.bountyEarned + s.freelanceEarned;
+  const equity = s.startingCapital - spent + earned + s.tradingPnl;
+  return { equity: round(equity), spent: round(spent), earned: round(earned), tradingPnl: round(s.tradingPnl), halted: s.halted };
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function daySpend(s: LedgerState): number {
+  const t = today();
+  return s.spends.filter((x) => x.ts.startsWith(t)).reduce((a, b) => a + b.amount, 0);
+}
+
+/** Global guard: per-tx cap + daily cap + halt flag. */
+export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?: string } {
+  if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason ?? "stop hit"}` };
+  if (amount > BUDGETS.maxTxUsdc) return { ok: false, reason: `tx $${amount} > MAX_TX $${BUDGETS.maxTxUsdc}` };
+  if (daySpend(s) + amount > BUDGETS.maxDaySpend)
+    return { ok: false, reason: `daily cap $${BUDGETS.maxDaySpend} would be exceeded` };
+  return { ok: true };
+}
+
+export function recordSpend(bucket: "ops" | "x402", amount: number, note: string): LedgerState {
+  const s = loadLedger();
+  const chk = canSpend(s, amount);
+  if (!chk.ok) throw new Error(chk.reason);
+  if (bucket === "ops") s.opsSpent = round(s.opsSpent + amount);
+  else s.x402Spent = round(s.x402Spent + amount);
+  s.spends.push({ ts: new Date().toISOString(), bucket, amount, note });
+  save(s);
+  return s;
+}
+
+export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string): LedgerState {
+  const s = loadLedger();
+  if (source === "seller") s.sellerEarned = round(s.sellerEarned + amount);
+  if (source === "bounty") s.bountyEarned = round(s.bountyEarned + amount);
+  if (source === "freelance") s.freelanceEarned = round(s.freelanceEarned + amount);
+  s.earns.push({ ts: new Date().toISOString(), source, amount, note });
+  save(s);
+  return s;
+}
+
+/** Trader guard: max % of bankroll per position + daily/weekly stops. */
+export function canTrade(s: LedgerState, sizeUsdc: number): { ok: boolean; reason?: string } {
+  if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason}` };
+  const maxSize = (BUDGETS.tradingBankroll * BUDGETS.maxTradeRiskPct) / 100;
+  if (sizeUsdc > maxSize) return { ok: false, reason: `size $${sizeUsdc} > ${BUDGETS.maxTradeRiskPct}% of $${BUDGETS.tradingBankroll} = $${maxSize}` };
+  const dayLoss = s.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
+  if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100)
+    return halt(s, `daily stop -${BUDGETS.dailyStopPct}% hit`), { ok: false, reason: "daily stop — trading halted" };
+  if (-s.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100)
+    return halt(s, `weekly stop -${BUDGETS.weeklyStopPct}% hit`), { ok: false, reason: "weekly stop — trading halted" };
+  return { ok: true };
+}
+
+export function recordTrade(symbol: string, side: string, sizeUsdc: number, pnl: number, note: string): LedgerState {
+  const s = loadLedger();
+  s.trades.push({ ts: new Date().toISOString(), symbol, side, sizeUsdc, pnl: round(pnl), note });
+  s.tradingPnl = round(s.tradingPnl + pnl);
+  // re-check stops after recording
+  canTrade(s, 0.01);
+  save(loadLedgerPatch(s));
+  return loadLedger();
+}
+
+// canTrade may halt via side-effect on a stale copy; reload before save
+function loadLedgerPatch(s: LedgerState): LedgerState {
+  const cur = loadLedger();
+  cur.trades = s.trades;
+  cur.tradingPnl = s.tradingPnl;
+  // evaluate stops on merged state
+  const dayLoss = cur.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
+  if (-dayLoss >= (cur.startingCapital * 0 + (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100)) {
+    cur.halted = true;
+    cur.haltReason = `daily stop -${BUDGETS.dailyStopPct}% hit`;
+  }
+  if (-cur.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) {
+    cur.halted = true;
+    cur.haltReason = `weekly stop -${BUDGETS.weeklyStopPct}% hit`;
+  }
+  return cur;
+}
+
+function halt(s: LedgerState, reason: string) {
+  const cur = loadLedger();
+  cur.halted = true;
+  cur.haltReason = reason;
+  save(cur);
+}
+
+export function unhalt(): LedgerState {
+  const s = loadLedger();
+  s.halted = false;
+  delete s.haltReason;
+  save(s);
+  return s;
+}

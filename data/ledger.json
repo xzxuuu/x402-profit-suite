@@ -1,0 +1,31 @@
+{
+  "startedAt": "2026-09-09T20:41:43.398Z",
+  "startingCapital": 100,
+  "opsSpent": 0,
+  "x402Spent": 0,
+  "tradingPnl": -0.08,
+  "sellerEarned": 0,
+  "bountyEarned": 0,
+  "freelanceEarned": 0,
+  "trades": [
+    {
+      "ts": "2026-09-10T16:13:56.240Z",
+      "symbol": "bitcoin",
+      "side": "long",
+      "sizeUsdc": 5,
+      "pnl": -0.08,
+      "note": "paper close"
+    },
+    {
+      "ts": "2026-09-10T16:13:56.830Z",
+      "symbol": "ethereum",
+      "side": "short",
+      "sizeUsdc": 5,
+      "pnl": 0,
+      "note": "paper close"
+    }
+  ],
+  "spends": [],
+  "earns": [],
+  "halted": false
+}

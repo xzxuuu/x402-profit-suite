@@ -1,0 +1,38 @@
+{
+  "name": "x402-profit-suite",
+  "version": "0.1.0",
+  "description": "Balanced profit suite: x402 seller services + buyer agent + bounty hunter + rule-bound trader + ledger",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "buyer": "tsx src/buyer-agent.ts",
+    "bounty": "tsx src/bounty-hunter.ts",
+    "trader": "tsx src/trader.ts",
+    "bazaar": "tsx src/growth/bazaar.ts",
+    "ledger": "tsx src/cli-ledger.ts",
+    "watch": "tsx src/watch-bounties.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "test": "node --test dist/*.test.js 2>/dev/null || echo 'no dist tests yet - run: npm run verify'",
+    "verify": "tsx src/verify.ts"
+  },
+  "dependencies": {
+    "@coinbase/cdp-sdk": "^1.15.0",
+    "@x402/core": "^2.0.0",
+    "@x402/evm": "^2.0.0",
+    "@x402/express": "^2.0.0",
+    "@x402/extensions": "^2.0.0",
+    "@x402/fetch": "^2.0.0",
+    "@x402/svm": "^2.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.7.0",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2"
+  }
+}

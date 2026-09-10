@@ -1,0 +1,41 @@
+{
+  "name": "profit-suite micro-APIs",
+  "description": "Pay-per-call utilities: URL summarizer, GitHub stats, crypto signal pack. No accounts, USDC via x402.",
+  "env": "development",
+  "networks": [
+    "eip155:84532"
+  ],
+  "endpoints": [
+    {
+      "path": "/api/summarize?url=",
+      "price": "$0.03",
+      "example": "https://x402-profit-suite-production.up.railway.app/api/summarize?url=https://example.com"
+    },
+    {
+      "path": "/api/github-stats?repo=owner/name",
+      "price": "$0.02",
+      "example": "https://x402-profit-suite-production.up.railway.app/api/github-stats?repo=coinbase/x402"
+    },
+    {
+      "path": "/api/signal-pack?assets=bitcoin,ethereum",
+      "price": "$0.05",
+      "example": "https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum"
+    },
+    {
+      "path": "/api/readme-audit?repo=owner/name",
+      "price": "$0.03",
+      "example": "https://x402-profit-suite-production.up.railway.app/api/readme-audit?repo=coinbase/x402"
+    },
+    {
+      "path": "POST /api/summarize-batch {urls:[...]}",
+      "price": "$0.10",
+      "example": "https://x402-profit-suite-production.up.railway.app/api/summarize-batch"
+    }
+  ],
+  "submit": [
+    "1. Deploy server with PUBLIC_BASE_URL set, X402_ENV=production, real X402_PAY_TO",
+    "2. Verify 402: curl -i $PUBLIC_BASE_URL/summarize?url=https://example.com (expect 402)",
+    "3. CDP facilitator auto-indexes to Bazaar; confirm on x402-bazaar.com + x402scan.com",
+    "4. List on Agentic.Market / Agent Bazaar / proxy402 with the endpoints above"
+  ]
+}

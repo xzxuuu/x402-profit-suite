@@ -1,0 +1,44 @@
+import "dotenv/config";
+
+export const ENV = process.env.X402_ENV === "production" ? "production" : "development";
+// Base Sepolia testnet in dev, Base mainnet in prod
+export const NETWORKS = ENV === "production" ? ["eip155:8453"] : ["eip155:84532"];
+
+export const PORT = Number(process.env.PORT ?? 8402);
+export const PAY_TO = (process.env.X402_PAY_TO ?? "") as `0x${string}`;
+export const HAS_SELLER_KEYS =
+  Boolean(process.env.CDP_API_KEY_ID) &&
+  Boolean(process.env.CDP_API_KEY_SECRET) &&
+  PAY_TO.startsWith("0x") &&
+  PAY_TO.length > 10;
+
+export const HAS_BUYER_KEYS =
+  Boolean(process.env.CDP_API_KEY_ID) &&
+  Boolean(process.env.CDP_API_KEY_SECRET) &&
+  Boolean(process.env.CDP_WALLET_SECRET);
+
+export const BUDGETS = {
+  ops: Number(process.env.OPS_BUDGET ?? 15),
+  x402Float: Number(process.env.X402_FLOAT_BUDGET ?? 35),
+  tradingBankroll: Number(process.env.TRADING_BANKROLL ?? 50),
+  maxTxUsdc: Number(process.env.MAX_TX_USDC ?? 5),
+  maxDaySpend: Number(process.env.MAX_DAY_SPEND ?? 20),
+  maxTradeRiskPct: Number(process.env.MAX_TRADE_RISK_PCT ?? 10),
+  dailyStopPct: Number(process.env.DAILY_STOP_PCT ?? 15),
+  weeklyStopPct: Number(process.env.WEEKLY_STOP_PCT ?? 30),
+};
+
+export const PRICES = {
+  "GET /api/summarize": "$0.03",
+  "GET /api/github-stats": "$0.02",
+  "GET /api/signal-pack": "$0.05",
+  "GET /api/readme-audit": "$0.03",
+  "POST /api/summarize-batch": "$0.10",
+};
+
+export const BAZAAR_URLS = (process.env.BAZAAR_URLS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+export const TRADER_MODE = process.env.TRADER_MODE === "live" ? "live" : "paper";

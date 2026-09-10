@@ -1,0 +1,18 @@
+app = "x402-profit-suite"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8402
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  path = "/health"
+  timeout = "5s"

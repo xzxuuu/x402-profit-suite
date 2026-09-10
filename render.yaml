@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: x402-profit-suite
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: X402_ENV
+        value: production
+      - key: PORT
+        value: 8402
