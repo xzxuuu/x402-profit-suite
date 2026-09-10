@@ -1,5 +1,8 @@
 # x402 Profit Suite ($100 → profit, 1 week)
 
+Repo: https://github.com/xzxuuu/x402-profit-suite ·
+Live demo: https://x402-profit-suite-production.up.railway.app
+
 Balanced portfolio: **x402 seller services + buyer agent + bounty hunter + rule-bound trader**, all guarded by a **ledger**.
 
 ## Quickstart (5 min, no keys = free-mode)
