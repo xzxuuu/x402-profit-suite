@@ -14,7 +14,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "node --test dist/*.test.js 2>/dev/null || echo 'no dist tests yet - run: npm run verify'",
-    "verify": "tsx src/verify.ts"
+    "verify": "tsx src/verify.ts",
+    "paytest": "tsx scripts/pay-official.ts"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.15.0",
