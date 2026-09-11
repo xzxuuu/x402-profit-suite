@@ -50,7 +50,8 @@ document.getElementById('pay').onclick = async () => {
       { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' } ] };
     out('Sign the USDC authorization in your wallet…');
     const signature = await window.ethereum.request({ method: 'eth_signTypedData_v4', params: [from, JSON.stringify({ domain, types, primaryType: 'TransferWithAuthorization', message: authorization })] });
-    const envelope = { x402Version: PR.x402Version, scheme: req.scheme, network: req.network, payload: { signature, authorization } };
+    // v2 envelope shape (matches @x402/core client): server reads requirements from accepted
+    const envelope = { x402Version: PR.x402Version, payload: { signature, authorization }, extensions: PR.extensions || {}, resource: PR.resource, accepted: req };
     out('Settling…');
     const r = await fetch(location.href, { headers: { 'Accept': 'application/json', 'PAYMENT-SIGNATURE': btoa(JSON.stringify(envelope)) } });
     const body = await r.text();
