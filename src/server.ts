@@ -3,18 +3,21 @@ import express from "express";
 import cors from "cors";
 import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, PORT, PRICES } from "./config.js";
 import { loadLedger, summary } from "./ledger.js";
+import { IDENTITY } from "./identity.js";
 import { summarizeUrl } from "./services/summarize.js";
 import { githubStats } from "./services/github-stats.js";
 import { signalPack } from "./services/signal-pack.js";
 import { readmeAudit } from "./services/readme-audit.js";
 import { summarizeBatch } from "./services/summarize-batch.js";
+import { arbScan } from "./services/arb-scan.js";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 // ---- free routes ----
-app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", needCdpKeys: !HAS_SELLER_KEYS }));
+app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
+app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
 
@@ -60,6 +63,13 @@ async function handleBatch(req: any, res: any) {
     res.status(400).json({ error: e.message ?? "summarize-batch failed" });
   }
 }
+async function handleArb(req: any, res: any) {
+  try {
+    res.json(await arbScan(String(req.query.tokens ?? "bitcoin,ethereum,solana"), Number(req.query.size ?? 5)));
+  } catch (e: any) {
+    res.status(502).json({ error: e.message ?? "arb-scan failed" });
+  }
+}
 
 async function armX402() {
   if (!HAS_SELLER_KEYS) {
@@ -69,6 +79,7 @@ async function armX402() {
     app.get("/api/signal-pack", handleSignals);
     app.get("/api/readme-audit", handleReadme);
     app.post("/api/summarize-batch", handleBatch);
+    app.get("/api/arb-scan", handleArb);
     return;
   }
   const { createX402Server } = await import("@coinbase/cdp-sdk/x402");
@@ -82,6 +93,7 @@ async function armX402() {
       "GET /api/signal-pack": { price: PRICES["GET /api/signal-pack"], networks: NETWORKS as any, description: "Crypto momentum pack (not advice)" },
       "GET /api/readme-audit": { price: PRICES["GET /api/readme-audit"], networks: NETWORKS as any, description: "README quality audit with score" },
       "POST /api/summarize-batch": { price: PRICES["POST /api/summarize-batch"], networks: NETWORKS as any, description: "Summarize up to 10 URLs" },
+      "GET /api/arb-scan": { price: PRICES["GET /api/arb-scan"], networks: NETWORKS as any, description: "Paper cross-venue spread scan (no execution)" },
     },
   });
   app.use(paymentMiddlewareFromHTTPServer(server));
@@ -90,6 +102,7 @@ async function armX402() {
   app.get("/api/signal-pack", handleSignals);
   app.get("/api/readme-audit", handleReadme);
   app.post("/api/summarize-batch", handleBatch);
+  app.get("/api/arb-scan", handleArb);
   console.log(`[x402] ARMED env=${ENV} payTo=${server.payToEvmAddress ?? PAY_TO}`);
 }
 

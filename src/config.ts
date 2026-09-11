@@ -34,6 +34,7 @@ export const PRICES = {
   "GET /api/signal-pack": "$0.05",
   "GET /api/readme-audit": "$0.03",
   "POST /api/summarize-batch": "$0.10",
+  "GET /api/arb-scan": "$0.05",
 };
 
 export const BAZAAR_URLS = (process.env.BAZAAR_URLS ?? "")
