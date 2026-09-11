@@ -1,9 +1,9 @@
 {
   "name": "profit-suite micro-APIs",
   "description": "Pay-per-call utilities: URL summarizer, GitHub stats, crypto signal pack. No accounts, USDC via x402.",
-  "env": "development",
+  "env": "production",
   "networks": [
-    "eip155:84532"
+    "eip155:8453"
   ],
   "endpoints": [
     {
