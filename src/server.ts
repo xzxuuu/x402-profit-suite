@@ -10,6 +10,7 @@ import { signalPack } from "./services/signal-pack.js";
 import { readmeAudit } from "./services/readme-audit.js";
 import { summarizeBatch } from "./services/summarize-batch.js";
 import { arbScan } from "./services/arb-scan.js";
+import { beingHumanPaywall } from "./paywall.js";
 
 const app = express();
 app.use(cors());
@@ -96,7 +97,7 @@ async function armX402() {
       "GET /api/arb-scan": { price: PRICES["GET /api/arb-scan"], networks: NETWORKS as any, description: "Paper cross-venue spread scan (no execution)" },
     },
   });
-  app.use(paymentMiddlewareFromHTTPServer(server));
+  app.use(paymentMiddlewareFromHTTPServer(server, { appName: "Being Human", testnet: ENV !== "production" }, beingHumanPaywall));
   app.get("/api/summarize", handleSummarize);
   app.get("/api/github-stats", handleGithub);
   app.get("/api/signal-pack", handleSignals);
