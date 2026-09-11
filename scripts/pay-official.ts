@@ -9,9 +9,10 @@ import { x402Client } from "@x402/core/client";
 import { ExactEvmScheme } from "@x402/evm";
 import { wrapFetchWithPayment } from "@x402/fetch";
 
-const key = process.env.EVM_PRIVATE_KEY as `0x${string}`;
-if (!key || key.length < 60) {
-  console.error("Set EVM_PRIVATE_KEY=0x... (burner with ~$0.15 Base USDC + cents ETH). Never share it.");
+let key = (process.env.EVM_PRIVATE_KEY ?? "").trim().replace(/^["']|["']$/g, "");
+if (/^[0-9a-fA-F]{64}$/.test(key)) key = "0x" + key;
+if (!/^0x[0-9a-fA-F]{64}$/.test(key)) {
+  console.error("EVM_PRIVATE_KEY must be the 64-hex-char burner key (0x prefix optional). Got length " + key.length + ". Never share it.");
   process.exit(1);
 }
 const url = process.argv[2];
