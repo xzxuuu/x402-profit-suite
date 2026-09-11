@@ -107,5 +107,35 @@ async function armX402() {
   console.log(`[x402] ARMED env=${ENV} payTo=${server.payToEvmAddress ?? PAY_TO}`);
 }
 
+// TEMP DEBUG (DEBUG_PAYLOG=1): log safe envelope structure, never the signature.
+// Registered BEFORE the x402 middleware so it sees the raw retry request.
+if (process.env.DEBUG_PAYLOG === "1") {
+  app.use((req, _res, next) => {
+    const h = (req.headers["payment-signature"] as string) || "";
+    if (h && req.path.startsWith("/api/")) {
+      try {
+        const env: any = JSON.parse(Buffer.from(h, "base64").toString("utf8"));
+        const a = env?.payload?.authorization ?? {};
+        console.log(
+          "[paylog] keys=" + Object.keys(env).join(",") +
+          " accScheme=" + env?.accepted?.scheme + " accNet=" + env?.accepted?.network +
+          " accAmt=" + env?.accepted?.amount + " accPayTo=" + env?.accepted?.payTo +
+          " from=" + a.from + " to=" + a.to + " val=" + a.value +
+          " vA=" + a.validAfter + " vB=" + a.validBefore +
+          " nonce=" + String(a.nonce).slice(0, 10) + "… siglen=" + String(env?.payload?.signature ?? "").length +
+          " x402v=" + env?.x402Version
+        );
+      } catch {
+        console.log("[paylog] bad-header len=" + h.length);
+      }
+    }
+    next();
+  });
+}
+
 await armX402();
+// TEMP DEBUG (DEBUG_PAYLOG=1): log safe envelope structure, never the signature
+if (process.env.DEBUG_PAYLOG === "1") {
+  console.log("[paylog] enabled");
+}
 app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));
