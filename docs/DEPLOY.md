@@ -2,7 +2,7 @@
 
 ## 0. Prereqs (you)
 - CDP keys in env: `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET` (portal.cdp.coinbase.com)
-- `X402_PAY_TO=0xA218717a2f78E06f3f452377779f08E834b159dA` (already set locally)
+- `X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76` (already set locally)
 - Pick host: Railway / Fly.io / Render (any with public HTTPS + env vars)
 
 ## 1. Build locally first
@@ -14,7 +14,7 @@ curl -s http://localhost:8402/health
 ## 2. Deploy env vars (set on host, never commit)
 ```
 X402_ENV=production
-X402_PAY_TO=0xA218717a2f78E06f3f452377779f08E834b159dA
+X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76
 CDP_API_KEY_ID=...  CDP_API_KEY_SECRET=...
 PUBLIC_BASE_URL=https://<your-host>/api
 PORT=8402 (or host default)

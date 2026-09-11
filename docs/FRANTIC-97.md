@@ -55,7 +55,7 @@ living only on the venue cannot be read by the agent right now.
 
 ## Prepped and ready (no action needed)
 
-- Payout identity: `0xA218717a2f78E06f3f452377779f08E834b159dA` (one identity = one operator; do NOT post it on GitHub — venue only)
+- Payout identity: `0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76` (one identity = one operator; do NOT post it on GitHub — venue only)
 - Rules (RULES.md, charter wins on conflict):
   - Claim at venue only, never in issue comments. One active claim per operator.
   - New claimant fuse = 1 HOUR. Do not claim until ready to deliver in one sitting.

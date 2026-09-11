@@ -9,7 +9,7 @@
 ## Live assets
 - Server: https://x402-profit-suite-production.up.railway.app (free-mode, Railway authed itsdankk@gmail.com)
 - Repo: https://github.com/xzxuuu/x402-profit-suite (PRIVATE, main pushed; README link commit pushed)
-- Payout: 0xA218717a2f78E06f3f452377779f08E834b159dA in Railway vars + .env (gitignored)
+- Payout: 0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76 in Railway vars + .env (gitignored)
 
 ## Blocked (needs user, in order)
 1. Coinbase 2FA fix → CDP keys → real 402s (2 cmds + redeploy)

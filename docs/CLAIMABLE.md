@@ -1,13 +1,13 @@
 # Claimable NOW — no deploy, no funding needed
 
 Test setup: DONE. `npm run verify` 5/5 pass. Server free-mode works on :8402
-with `X402_PAY_TO=0xA218717a2f78E06f3f452377779f08E834b159dA`.
+with `X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76`.
 Ledger equity $100 intact. Full log: `data/ledger.json`.
 
 ## 1. Frantic board (live, x402 payouts, gofrantic.com is source of truth)
 
 Do NOT open a PR on frantic-board — claim + deliver at gofrantic.com.
-Payout rail is named per-bounty; set payout address to `0xA218717a2f78E06f3f452377779f08E834b159dA`.
+Payout rail is named per-bounty; set payout address to `0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76`.
 
 | Priority | Bounty | Price | Slots | Claim URL |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Rules: RULES.md + charter at gofrantic.com/charter. Slop rejected against criter
 ```bash
 curl -X POST https://www.task-bounty.com/api/v1/solver/payout-method \
  -H "Authorization: Bearer tb_live_..." -H "Content-Type: application/json" \
- -d '{"method":"base_usdc","address":"0xA218717a2f78E06f3f452377779f08E834b159dA"}'
+ -d '{"method":"base_usdc","address":"0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76"}'
 # check board later: curl -s https://www.task-bounty.com/api/v1/tasks
 # filter: typescript/python, min $25, must have tests
 ```
