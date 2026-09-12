@@ -13,10 +13,12 @@ import { summarizeBatch } from "./services/summarize-batch.js";
 import { arbScan } from "./services/arb-scan.js";
 import { treasuryQuote } from "./treasury.js";
 import { beingHumanPaywall } from "./paywall.js";
+import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const app = express();
+app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
 app.use(cors());
 app.use(express.json());
 // Landing + explorer (bh.dev-ready static; served free, never paywalled)
@@ -105,13 +107,20 @@ async function armX402() {
     environment: ENV as "development" | "production",
     payToConfig: { type: "address", evm: PAY_TO, ...(HAS_SOL_PAY_TO ? { solana: SOL_PAY_TO } : {}) },
     routes: {
-      "GET /api/summarize": { price: PRICES["GET /api/summarize"], networks: NETWORKS as any, description: "Summarize any public URL" },
-      "GET /api/github-stats": { price: PRICES["GET /api/github-stats"], networks: NETWORKS as any, description: "GitHub repo stats" },
-      "GET /api/signal-pack": { price: PRICES["GET /api/signal-pack"], networks: NETWORKS as any, description: "Crypto momentum pack (not advice)" },
-      "GET /api/readme-audit": { price: PRICES["GET /api/readme-audit"], networks: NETWORKS as any, description: "README quality audit with score" },
-      "POST /api/summarize-batch": { price: PRICES["POST /api/summarize-batch"], networks: NETWORKS as any, description: "Summarize up to 10 URLs" },
-      "GET /api/arb-scan": { price: PRICES["GET /api/arb-scan"], networks: NETWORKS as any, description: "Paper cross-venue spread scan (no execution)" },
-      "GET /api/treasury-quote": { price: PRICES["GET /api/treasury-quote"], networks: NETWORKS as any, description: "Aave v3 Base yield quote, Tranche-1 gated (no deposits)" },
+      "GET /api/summarize": { price: PRICES["GET /api/summarize"], networks: NETWORKS as any, description: "Summarize any public URL into key points. Use when you need the gist of a page without reading it.",
+        extensions: { ...declareDiscoveryExtension({ input: { url: "https://example.com" }, inputSchema: { properties: { url: { type: "string", description: "Public http(s) URL to summarize" } }, required: ["url"] }, output: { example: { url: "https://example.com/", title: "Example Domain", summary: "...", keyPoints: ["..."] } } }) } },
+      "GET /api/github-stats": { price: PRICES["GET /api/github-stats"], networks: NETWORKS as any, description: "Health check for any public GitHub repo: stars, forks, open issues, language. Use when evaluating a dependency or investment.",
+        extensions: { ...declareDiscoveryExtension({ input: { repo: "coinbase/x402" }, inputSchema: { properties: { repo: { type: "string", description: "owner/name, e.g. coinbase/x402" } }, required: ["repo"] }, output: { example: { repo: "coinbase/x402", stars: 152, forks: 209, openIssues: 180, language: "TypeScript" } } }) } },
+      "GET /api/signal-pack": { price: PRICES["GET /api/signal-pack"], networks: NETWORKS as any, description: "Crypto momentum snapshot with 24h changes and paper signals. Not financial advice. Use for market overviews.",
+        extensions: { ...declareDiscoveryExtension({ input: { assets: "bitcoin,ethereum,solana" }, inputSchema: { properties: { assets: { type: "string", description: "Comma-separated CoinGecko ids, max 10" } }, required: [] }, output: { example: { rows: [{ asset: "bitcoin", usd: 77000, change24h: -0.4, signal: "range" }] } } }) } },
+      "GET /api/readme-audit": { price: PRICES["GET /api/readme-audit"], networks: NETWORKS as any, description: "README quality audit with 5-point score and gap list. Use before depending on an open-source repo.",
+        extensions: { ...declareDiscoveryExtension({ input: { repo: "coinbase/x402" }, inputSchema: { properties: { repo: { type: "string", description: "owner/name" } }, required: ["repo"] }, output: { example: { repo: "coinbase/x402", score: "5/5", gaps: [] } } }) } },
+      "POST /api/summarize-batch": { price: PRICES["POST /api/summarize-batch"], networks: NETWORKS as any, description: "Summarize up to 10 URLs in one call with a combined brief. Use for research roundups.",
+        extensions: { ...declareDiscoveryExtension({ bodyType: "json", input: { urls: ["https://example.com"] }, inputSchema: { properties: { urls: { type: "array", description: "1-10 public URLs", items: { type: "string" } } }, required: ["urls"] }, output: { example: { count: 1, combined: "..." } } }) } },
+      "GET /api/arb-scan": { price: PRICES["GET /api/arb-scan"], networks: NETWORKS as any, description: "Paper cross-venue spread scan with gas and slippage math. Signals only, never executes. Use for dislocation watch.",
+        extensions: { ...declareDiscoveryExtension({ input: { tokens: "bitcoin,ethereum", size: "5" }, inputSchema: { properties: { tokens: { type: "string", description: "Comma-separated ids" }, size: { type: "string", description: "Position size USDC" } }, required: [] }, output: { example: { rows: [{ asset: "bitcoin", spreadBps: -7.7, verdict: "no-edge" }] } } }) } },
+      "GET /api/treasury-quote": { price: PRICES["GET /api/treasury-quote"], networks: NETWORKS as any, description: "Live Aave v3 Base USDC yield quote with funding gate. Paper quote only, no deposits. Use when pricing idle-capital yield.",
+        extensions: { ...declareDiscoveryExtension({ input: { amount: "100" }, inputSchema: { properties: { amount: { type: "string", description: "USDC amount to quote" } }, required: [] }, output: { example: { apyPct: 3.51, projectedYearlyUsdc: 3.51 } } }) } },
     },
   });
   app.use(paymentMiddlewareFromHTTPServer(server, { appName: "Being Human", testnet: ENV !== "production" }, beingHumanPaywall));

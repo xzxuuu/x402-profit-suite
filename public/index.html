@@ -1,37 +1,49 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Being Human ⊙ — pay-per-call APIs</title>
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.5}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:8px;text-align:left}code{background:#f3f4f6;padding:2px 6px;border-radius:4px}.muted{color:#666}</style>
-</head><body>
-<h1>Being Human ⊙</h1>
-<p class="muted">Let the token decide itself ⊙ — pay-per-call micro-APIs. No accounts, no subscriptions. USDC on Base + Solana via x402.</p>
-<h2>Endpoints <span class="muted">(live pricing)</span></h2>
-<table id="t"><tr><th>Try it</th><th>Route</th><th>Price</th></tr></table>
-<h2>Network stats</h2>
-<pre id="s">loading…</pre>
-<p class="muted">Humans: clicking Try it opens the paywall — connect, pay, get JSON. Agents: read the 402 <code>PAYMENT-REQUIRED</code> header and retry with <code>PAYMENT-SIGNATURE</code>. Full spec: <a href="https://github.com/xzxuuu/x402-profit-suite">repo (private)</a>.</p>
-<script>
-const ex = {
-  "/api/summarize": "/api/summarize?url=https://example.com",
-  "/api/github-stats": "/api/github-stats?repo=coinbase/x402",
-  "/api/signal-pack": "/api/signal-pack?assets=bitcoin,ethereum,solana",
-  "/api/readme-audit": "/api/readme-audit?repo=coinbase/x402",
-  "/api/summarize-batch": "/api/summarize-batch",
-  "/api/arb-scan": "/api/arb-scan?tokens=bitcoin,ethereum&size=5"
-};
-fetch("/pricing").then(r => r.json()).then(p => {
-  const t = document.getElementById("t");
-  for (const [route, price] of Object.entries(p.prices || {})) {
-    const path = route.replace(/^(GET|POST) /, "");
-    const tr = document.createElement("tr");
-    const a = document.createElement("a"); a.href = ex[path] || path; a.textContent = "Try it";
-    const td0 = document.createElement("td"); td0.appendChild(a);
-    const td1 = document.createElement("td"); td1.innerHTML = "<code>" + route + "</code>";
-    const td2 = document.createElement("td"); td2.textContent = price;
-    tr.append(td0, td1, td2); t.appendChild(tr);
-  }
-}).catch(() => {});
-fetch("/stats").then(r => r.json()).then(s => {
-  document.getElementById("s").textContent = JSON.stringify(s, null, 2);
-}).catch(() => {});
+<title>Being Human ⊙ — data APIs for humans and agents</title>
+<meta name="description" content="Pay-per-call data APIs. No accounts, no subscriptions. USDC on Base and Solana via x402.">
+<style>
+:root{--bg:#0b0b10;--card:#15151d;--line:#262633;--txt:#f2f2f5;--mut:#9a9ab0;--acc:#7c6cff;--grn:#3ddc84}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 50% -10%,#1b1b2e,var(--bg));color:var(--txt);font-family:system-ui,-apple-system,sans-serif;line-height:1.55}
+.wrap{max-width:880px;margin:0 auto;padding:48px 20px 80px}
+.hero{text-align:center;padding:32px 0 8px}.glyph{font-size:64px;line-height:1}.hero h1{font-size:40px;margin:12px 0 4px}.hero p{color:var(--mut);font-size:18px;max-width:600px;margin:8px auto}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}.b{border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:13px;color:var(--mut)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:28px 0}.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.step b{display:block;font-size:28px}.step span{color:var(--mut);font-size:14px}
+h2{margin-top:40px;font-size:24px}.cards{display:grid;gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.card code{font-size:15px}.price{color:var(--grn);font-weight:700;white-space:nowrap}.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:15px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.stats{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto}.stats pre{margin:0;font-size:13px;color:var(--mut)}
+.agents{border:1px dashed var(--line);border-radius:12px;padding:16px 18px;color:var(--mut);font-size:14px}.agents code{color:var(--txt)}
+footer{margin-top:48px;color:var(--mut);font-size:13px;text-align:center}
+</style></head><body><div class="wrap">
+<div class="hero"><div class="glyph">⊙</div><h1>Being Human</h1>
+<p>Data APIs for humans <em>and</em> agents. Pick one, pay a few cents in USDC, get JSON back. No accounts. No subscriptions. <em>Let the token decide itself ⊙</em></p>
+<div class="badges"><span class="b">USDC on Base</span><span class="b">USDC on Solana</span><span class="b">x402 protocol</span><span class="b">Humans + agents welcome</span></div></div>
+<div class="steps">
+<div class="step"><b>1.</b>Pick data below.<span>Seven endpoints: summaries, repo stats, signal packs, audits, scans.</span></div>
+<div class="step"><b>2.</b>Pay $0.02–$0.10.<span>One click in your browser wallet. Money goes on-chain, then the data unlocks.</span></div>
+<div class="step"><b>3.</b>Get JSON.<span>Use it in your app, agent, spreadsheet, or group chat.</span></div>
+</div>
+<h2>Try it — live</h2><div class="cards" id="cards"></div>
+<h2>Network stats</h2><div class="stats"><pre id="s">loading…</pre></div>
+<h2>Building an agent?</h2><div class="agents">Read the <code>PAYMENT-REQUIRED</code> header on any HTTP 402, pay with any x402 client, retry with <code>PAYMENT-SIGNATURE</code>. Same endpoints, same prices, no key. Discovery via the x402 Bazaar.</div>
+<footer>Being Human ⊙ · bh.dev · payments settle to audited stablecoin contracts · <span id="n"></span></footer>
+</div><script>
+const ex={
+"/api/summarize":{d:"Summarize any public page into key points",u:"/api/summarize?url=https://example.com"},
+"/api/github-stats":{d:"Health check for any GitHub repo",u:"/api/github-stats?repo=coinbase/x402"},
+"/api/signal-pack":{d:"Crypto momentum snapshot, no hype",u:"/api/signal-pack?assets=bitcoin,ethereum,solana"},
+"/api/readme-audit":{d:"README quality score + gaps",u:"/api/readme-audit?repo=coinbase/x402"},
+"/api/summarize-batch":{d:"Summarize up to 10 URLs at once",u:"/api/summarize-batch"},
+"/api/arb-scan":{d:"Cross-venue spread scan (paper signals)",u:"/api/arb-scan?tokens=bitcoin,ethereum&size=5"},
+"/api/treasury-quote":{d:"Live Aave yield quote for your USDC",u:"/api/treasury-quote?amount=100"}};
+fetch("/pricing").then(r=>r.json()).then(p=>{
+const c=document.getElementById("cards");
+for(const [route,price] of Object.entries(p.prices||{})){
+const path=route.replace(/^(GET|POST) /,"");const meta=ex[path]||{d:route,u:path};
+const d=document.createElement("div");d.className="card";
+d.innerHTML="<div><code></code><br><span style='color:var(--mut);font-size:14px'></span> <span class='price'></span></div>";
+d.querySelector("code").textContent=meta.d;d.querySelector("span").textContent="";d.querySelector(".price").textContent=price;
+const a=document.createElement("a");a.className="btn";a.href=meta.u;a.textContent="Try it →";d.appendChild(a);c.appendChild(d);}
+document.getElementById("n").textContent=(p.networks||[]).join(" · ");
+}).catch(()=>{});
+fetch("/stats").then(r=>r.json()).then(s=>{document.getElementById("s").textContent=JSON.stringify(s,null,2);}).catch(()=>{});
 </script></body></html>
