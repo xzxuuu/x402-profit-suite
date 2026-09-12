@@ -11,6 +11,7 @@ import { signalPack } from "./services/signal-pack.js";
 import { readmeAudit } from "./services/readme-audit.js";
 import { summarizeBatch } from "./services/summarize-batch.js";
 import { arbScan } from "./services/arb-scan.js";
+import { treasuryQuote } from "./treasury.js";
 import { beingHumanPaywall } from "./paywall.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -78,6 +79,13 @@ async function handleArb(req: any, res: any) {
     res.status(502).json({ error: e.message ?? "arb-scan failed" });
   }
 }
+async function handleTreasury(req: any, res: any) {
+  try {
+    res.json(await treasuryQuote(Number(req.query.amount ?? 100)));
+  } catch (e: any) {
+    res.status(502).json({ error: e.message ?? "treasury-quote failed" });
+  }
+}
 
 async function armX402() {
   if (!HAS_SELLER_KEYS) {
@@ -88,6 +96,7 @@ async function armX402() {
     app.get("/api/readme-audit", handleReadme);
     app.post("/api/summarize-batch", handleBatch);
     app.get("/api/arb-scan", handleArb);
+    app.get("/api/treasury-quote", handleTreasury);
     return;
   }
   const { createX402Server } = await import("@coinbase/cdp-sdk/x402");
@@ -102,6 +111,7 @@ async function armX402() {
       "GET /api/readme-audit": { price: PRICES["GET /api/readme-audit"], networks: NETWORKS as any, description: "README quality audit with score" },
       "POST /api/summarize-batch": { price: PRICES["POST /api/summarize-batch"], networks: NETWORKS as any, description: "Summarize up to 10 URLs" },
       "GET /api/arb-scan": { price: PRICES["GET /api/arb-scan"], networks: NETWORKS as any, description: "Paper cross-venue spread scan (no execution)" },
+      "GET /api/treasury-quote": { price: PRICES["GET /api/treasury-quote"], networks: NETWORKS as any, description: "Aave v3 Base yield quote, Tranche-1 gated (no deposits)" },
     },
   });
   app.use(paymentMiddlewareFromHTTPServer(server, { appName: "Being Human", testnet: ENV !== "production" }, beingHumanPaywall));
@@ -111,6 +121,7 @@ async function armX402() {
   app.get("/api/readme-audit", handleReadme);
   app.post("/api/summarize-batch", handleBatch);
   app.get("/api/arb-scan", handleArb);
+  app.get("/api/treasury-quote", handleTreasury);
   console.log(`[x402] ARMED env=${ENV} payTo=${server.payToEvmAddress ?? PAY_TO}`);
 }
 
