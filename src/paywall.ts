@@ -26,6 +26,7 @@ export const beingHumanPaywall: PaywallProvider = {
 <h1>Being Human ⊙</h1>
 <p>${esc((paymentRequired as any)?.resource?.description ?? "This resource is protected by the x402 payment protocol.")}</p>
 <p><strong>Price:</strong> $${esc(human)} USDC on Base &nbsp;→&nbsp; <code>${esc(opt.payTo ?? "")}</code></p>
+${((paymentRequired as any).accepts || []).some((a: any) => String(a.network || "").startsWith("solana:")) ? "<p><strong>Solana USDC also accepted</strong> — pay with any Solana wallet via an x402 client app. One-click Solana checkout in the browser ships next.</p>" : ""}
 <button id="pay" style="padding:12px 24px;font-size:16px;cursor:pointer;">Connect &amp; pay $${esc(human)}</button>
 <pre id="out" style="white-space:pre-wrap;background:#f3f4f6;padding:12px;border-radius:8px;"></pre>
 <script type="importmap">{"imports":{"viem":"https://cdn.jsdelivr.net/npm/viem@2.56.3/+esm","viem/chains":"https://cdn.jsdelivr.net/npm/viem@2.56.3/chains/+esm"}}</script>

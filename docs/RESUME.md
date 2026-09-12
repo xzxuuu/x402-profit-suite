@@ -7,9 +7,13 @@
 - No spends. Ledger equity: **$99.92** (`npm run ledger -- show`)
 
 ## Live assets
-- Server: https://x402-profit-suite-production.up.railway.app (free-mode, Railway authed itsdankk@gmail.com)
-- Repo: https://github.com/xzxuuu/x402-profit-suite (PRIVATE, main pushed; README link commit pushed)
-- Payout: 0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76 in Railway vars + .env (gitignored)
+- Server: https://x402-profit-suite-production.up.railway.app (production, dual-network Base+Solana, Railway authed itsdankk@gmail.com)
+- Repo: https://github.com/xzxuuu/x402-profit-suite (PRIVATE, main pushed)
+- Payout rails:
+  - EVM (Base + Robinhood chain): 0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76 (Railway vars + .env)
+  - Solana: 78DD2mt9eYtsPBqGMLjWdY9vb8948isG5uBHe7Y5Tcu
+  - Bitcoin (treasury reference, no x402): bc1q8tumh5tf3ndhya5lhnfq76hjke8ydj8ffxd4fx
+- Revenue so far: $0.07 USDC (3 self-test sales), equity $99.99
 
 ## Blocked (needs user, in order)
 1. Coinbase 2FA fix → CDP keys → real 402s (2 cmds + redeploy)

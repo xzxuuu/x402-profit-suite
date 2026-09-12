@@ -1,11 +1,17 @@
 import "dotenv/config";
 
-export const ENV = process.env.X402_ENV === "production" ? "production" : "development";
-// Base Sepolia testnet in dev, Base mainnet in prod
-export const NETWORKS = ENV === "production" ? ["eip155:8453"] : ["eip155:84532"];
-
 export const PORT = Number(process.env.PORT ?? 8402);
 export const PAY_TO = (process.env.X402_PAY_TO ?? "") as `0x${string}`;
+export const SOL_PAY_TO = (process.env.SOL_PAY_TO ?? "") as string;
+export const HAS_SOL_PAY_TO = SOL_PAY_TO.length >= 32;
+
+export const ENV = process.env.X402_ENV === "production" ? "production" : "development";
+// Base + Solana (mainnets in prod, testnets in dev)
+export const SOL_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+export const SOL_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+export const NETWORKS = (
+  ENV === "production" ? ["eip155:8453", SOL_MAINNET] : ["eip155:84532", SOL_DEVNET]
+).filter((n) => (n.startsWith("solana:") ? HAS_SOL_PAY_TO : true));
 export const HAS_SELLER_KEYS =
   Boolean(process.env.CDP_API_KEY_ID) &&
   Boolean(process.env.CDP_API_KEY_SECRET) &&

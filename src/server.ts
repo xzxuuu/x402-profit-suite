@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, PORT, PRICES } from "./config.js";
+import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, SOL_PAY_TO, HAS_SOL_PAY_TO, PORT, PRICES } from "./config.js";
 import { loadLedger, summary, riskStatus } from "./ledger.js";
 import { recordCall, meterSummary } from "./meter.js";
 import { IDENTITY } from "./identity.js";
@@ -18,7 +18,7 @@ app.use(cors());
 app.use(express.json());
 
 // ---- free routes ----
-app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
+app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solPayTo: HAS_SOL_PAY_TO ? SOL_PAY_TO : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
 app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
@@ -90,7 +90,7 @@ async function armX402() {
   const { paymentMiddlewareFromHTTPServer } = await import("@x402/express");
   const server: any = await createX402Server({
     environment: ENV as "development" | "production",
-    payToConfig: { type: "address", evm: PAY_TO },
+    payToConfig: { type: "address", evm: PAY_TO, ...(HAS_SOL_PAY_TO ? { solana: SOL_PAY_TO } : {}) },
     routes: {
       "GET /api/summarize": { price: PRICES["GET /api/summarize"], networks: NETWORKS as any, description: "Summarize any public URL" },
       "GET /api/github-stats": { price: PRICES["GET /api/github-stats"], networks: NETWORKS as any, description: "GitHub repo stats" },
