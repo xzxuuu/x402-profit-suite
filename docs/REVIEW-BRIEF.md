@@ -28,11 +28,18 @@ $0 out. Equity $100.01.
 6. **Rate limiting** — in-memory Map, 180/min global + 60/min /api. Check bypasses
    (XFF spoofing under `trust proxy 1`, Map exhaustion guard).
 
-## Accepted risks (don't re-flag without new info)
-- qs advisories via express 4 (rate limiter + short params bound it; v5 migration queued).
-- Solana browser branch UNTESTED end-to-end (receiver wallet unfunded).
-- RHC scaffold is read-only; no mainnet paths exist.
-- CORS open (public API by design).
+## Accepted risks
+
+- qs advisories remain via Express 4; request sizes and the bounded rate limiter reduce practical exposure. Express 5 migration remains queued.
+- CORS is open because the API is intentionally public and does not use cookie-based authentication.
+- RHC remains a read-only testnet scaffold; no mainnet money path exists.
+- DNS resolve/fetch TOCTOU remains a residual SSRF risk. Literal IPv4/IPv6 ambiguity, private-range, redirect, and batch-deadline protections are enforced separately.
+- `trust proxy` is intentionally scoped to Railway-only ingress. Direct origin access is blocked, Railway supplies the trusted proxy hop, and spoofed inbound XFF values are not used as the effective client IP. Any ingress change must preserve this invariant.
+- The browser wallet dependencies are temporarily loaded from pinned jsdelivr URLs under the application CSP. This remains a supply-chain integrity residual until the audited bundles are vendored; CSP restricts execution/connectivity policy but does not provide SRI-equivalent byte integrity.
+- Solana browser E2E testing is pending seller USDC associated-token-account provisioning. The browser now performs a loud precheck and does not silently add a user-funded ATA-create instruction or sign an incompatible transaction.
+
+## Operational caveat (not an accepted risk — action stays open)
+If historical access to the credential-bearing local `.env` cannot be ruled out, rotate the CDP API key and GitHub token. File mode 0600 protects the current checkout but does not revoke previously copied credentials.
 
 ## Out of scope
 Profitability opinions, tokenomics, freelance/bounty ops docs.
