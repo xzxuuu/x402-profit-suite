@@ -1,7 +1,11 @@
 // GET /api/readme-audit?repo=owner/name — README quality audit. Price: $0.03
 export async function readmeAudit(repo: string) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("repo must be owner/name");
-  const H = { "user-agent": "x402-profit-suite/0.1", accept: "application/vnd.github+json" };
+  const H: Record<string, string> = {
+    "user-agent": "x402-profit-suite/0.1",
+    accept: "application/vnd.github+json",
+    ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
+  };
   const [metaR, readmeR] = await Promise.all([
     fetch(`https://api.github.com/repos/${repo}`, { headers: H }),
     fetch(`https://api.github.com/repos/${repo}/readme`, { headers: H }),

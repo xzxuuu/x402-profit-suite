@@ -1,9 +1,13 @@
 // GET /api/github-stats?repo=owner/name — via public GitHub REST. Price: $0.02
+// Set GITHUB_TOKEN (any PAT, zero scopes ok) for 5000/hr instead of 60/hr shared.
+const GH_HEADERS: Record<string, string> = {
+  "user-agent": "x402-profit-suite/0.1",
+  accept: "application/vnd.github+json",
+  ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
+};
 export async function githubStats(repo: string) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("repo must be owner/name");
-  const r = await fetch(`https://api.github.com/repos/${repo}`, {
-    headers: { "user-agent": "x402-profit-suite/0.1", accept: "application/vnd.github+json" },
-  });
+  const r = await fetch(`https://api.github.com/repos/${repo}`, { headers: GH_HEADERS });
   if (r.status === 404) throw new Error("repo not found");
   if (!r.ok) throw new Error(`github ${r.status}`);
   const j = (await r.json()) as any;
