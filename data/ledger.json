@@ -4,7 +4,7 @@
   "opsSpent": 0,
   "x402Spent": 0,
   "tradingPnl": -0.08,
-  "sellerEarned": 0,
+  "sellerEarned": 0.02,
   "bountyEarned": 0,
   "freelanceEarned": 0,
   "trades": [
@@ -26,6 +26,13 @@
     }
   ],
   "spends": [],
-  "earns": [],
+  "earns": [
+    {
+      "ts": "2026-09-11T23:57:10.201Z",
+      "source": "seller",
+      "amount": 0.02,
+      "note": "first x402 payment github-stats self-test"
+    }
+  ],
   "halted": false
 }
