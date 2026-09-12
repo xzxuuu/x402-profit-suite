@@ -1,0 +1,14 @@
+[
+  {
+    "id": "test-platform-mtyghdqs",
+    "platform": "test-platform",
+    "name": "Dry-run entry",
+    "prizeUsdc": 100,
+    "addedAt": "2026-09-12T14:03:52.660Z",
+    "ends": "2026-12-31",
+    "status": "skipped",
+    "closedAt": "2026-09-12T14:04:33.614Z",
+    "payoutUsdc": 0,
+    "disclosure": "test-platform/Dry-run entry: skipped, no payout"
+  }
+]

@@ -3,4 +3,5 @@ dist/
 .env
 data/*.log
 data/meter.jsonl
+data/recon.json
 .DS_Store
