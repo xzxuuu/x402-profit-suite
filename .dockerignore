@@ -1,0 +1,17 @@
+# Keep secrets out of Docker build context (Codex #8). The Dockerfile never
+# COPYs these, but without this file a plain `docker build .` still ships the
+# whole directory to the daemon/remote builder.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+dist/
+.git/
+data/*.log
+data/meter.jsonl
+data/recon.json
+data/scans.jsonl
+data/access.jsonl
+.DS_Store
