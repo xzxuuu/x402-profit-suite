@@ -42,6 +42,7 @@ document.getElementById('pay').onclick = async () => {
     const chainId = parseInt(String(req.network).split(':')[1], 10);
     out('Connecting wallet…');
     const wallet = createWalletClient({ chain: chainId === 8453 ? base : undefined, transport: custom(window.ethereum) });
+    await window.ethereum.request({ method: 'eth_requestAccounts' });
     const [from] = await wallet.getAddresses();
     await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + chainId.toString(16) }] }).catch(() => {});
     const now = Math.floor(Date.now() / 1000);
