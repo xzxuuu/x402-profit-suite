@@ -3,33 +3,34 @@
   "description": "Pay-per-call utilities: URL summarizer, GitHub stats, crypto signal pack. No accounts, USDC via x402.",
   "env": "production",
   "networks": [
-    "eip155:8453"
+    "eip155:8453",
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
   ],
   "endpoints": [
     {
       "path": "/api/summarize?url=",
       "price": "$0.03",
-      "example": "https://x402-profit-suite-production.up.railway.app/api/summarize?url=https://example.com"
+      "example": "https://api.bh.dev/api/summarize?url=https://example.com"
     },
     {
       "path": "/api/github-stats?repo=owner/name",
       "price": "$0.02",
-      "example": "https://x402-profit-suite-production.up.railway.app/api/github-stats?repo=coinbase/x402"
+      "example": "https://api.bh.dev/api/github-stats?repo=coinbase/x402"
     },
     {
       "path": "/api/signal-pack?assets=bitcoin,ethereum",
       "price": "$0.05",
-      "example": "https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum"
+      "example": "https://api.bh.dev/api/signal-pack?assets=bitcoin,ethereum"
     },
     {
       "path": "/api/readme-audit?repo=owner/name",
       "price": "$0.03",
-      "example": "https://x402-profit-suite-production.up.railway.app/api/readme-audit?repo=coinbase/x402"
+      "example": "https://api.bh.dev/api/readme-audit?repo=coinbase/x402"
     },
     {
       "path": "POST /api/summarize-batch {urls:[...]}",
       "price": "$0.10",
-      "example": "https://x402-profit-suite-production.up.railway.app/api/summarize-batch"
+      "example": "https://api.bh.dev/api/summarize-batch"
     }
   ],
   "submit": [
