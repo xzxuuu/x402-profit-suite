@@ -17,7 +17,9 @@
     "verify": "tsx src/verify.ts",
     "paytest": "tsx scripts/pay-official.ts",
     "contest": "tsx src/contest.ts",
-    "recon": "tsx src/recon.ts"
+    "recon": "tsx src/recon.ts",
+    "desk": "tsx src/markets.ts",
+    "rhc": "tsx src/chains/rhc.ts"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.15.0",

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "exp-mtyh3wau",
+    "thesis": "test thesis",
+    "invalidation": "test invalidation",
+    "maxLossUsdc": 5,
+    "openedAt": "2026-09-12T14:21:23.142Z",
+    "status": "invalidated",
+    "closedAt": "2026-09-12T14:21:43.368Z"
+  }
+]

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { BUDGETS, TRADER_MODE } from "./config.js";
 import { canTrade, loadLedger, recordTrade, summary } from "./ledger.js";
+import { memeCheck, spiralTicketSize, getExperiment } from "./markets.js";
 
 // Rule-bound trader. PAPER by default (no keys, no orders).
 // Live mode is intentionally NOT implemented to send orders — it prints the
@@ -18,11 +19,37 @@ async function main() {
   const [symbol = "bitcoin", side = "long", sizeStr = "5"] = process.argv.slice(2);
   const size = Number(sizeStr);
   const s = loadLedger();
-  console.log(`[trader] mode=${TRADER_MODE} bankroll=$${BUDGETS.tradingBankroll} equity=$${summary(s).equity}`);
+  const spiral = spiralTicketSize(BUDGETS.tradingBankroll * (BUDGETS.maxTradeRiskPct / 100));
+  console.log(`[trader] mode=${TRADER_MODE} bankroll=$${BUDGETS.tradingBankroll} equity=$${summary(s).equity} spiral-ticket=$${spiral.size} (W${spiral.wins}/L${spiral.losses})`);
   const chk = canTrade(s, size);
   if (!chk.ok) {
     console.log(`[trader] BLOCKED: ${chk.reason}`);
     return;
+  }
+  // Memecoin desk: enforced filters + open experiment required. No exp = no ticket.
+  if (process.argv.includes("--desk")) {
+    const desk = process.argv[process.argv.indexOf("--desk") + 1];
+    if (desk === "meme") {
+      const expId = process.argv[process.argv.indexOf("--exp") + 1];
+      const exp = expId ? getExperiment(expId) : undefined;
+      if (!exp || exp.status !== "open") {
+        console.log("[trader] BLOCKED: meme desk needs an open experiment (npm run desk -- plan <thesis> <invalidation> <maxLoss>)");
+        return;
+      }
+      const liq = Number(process.argv[process.argv.indexOf("--liq") + 1] ?? NaN);
+      const vol = Number(process.argv[process.argv.indexOf("--vol") + 1] ?? NaN);
+      const lev = Number(process.argv.includes("--lev") ? process.argv[process.argv.indexOf("--lev") + 1] : 1);
+      if (!Number.isFinite(liq) || !Number.isFinite(vol)) {
+        console.log("[trader] BLOCKED: pass --liq <usd> --vol <24h-usd> (from DEX Screener)");
+        return;
+      }
+      const gate = memeCheck(symbol, size, liq, vol, lev);
+      if (!gate.pass) {
+        console.log(`[trader] BLOCKED meme filters: ${gate.reasons.join("; ")}`);
+        return;
+      }
+      console.log(`[trader] meme gate PASS under ${exp.id} (maxLoss=$${exp.maxLossUsdc})`);
+    }
   }
   if (TRADER_MODE !== "live") {
     // Paper: mark-to-market instantly with 0 pnl (entry ticket), exit via --close
