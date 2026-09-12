@@ -4,4 +4,5 @@ dist/
 data/*.log
 data/meter.jsonl
 data/recon.json
+data/scans.jsonl
 .DS_Store
