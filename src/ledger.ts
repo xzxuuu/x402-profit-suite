@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } from "node:fs";
 import { BUDGETS } from "./config.js";
 
 export const UNITS = [
@@ -96,9 +96,30 @@ function bookUnit(s: LedgerState, unit: string, spent: number, earned: number) {
   s.units[u] = b;
 }
 
+export function isValidUnit(u: string): boolean {
+  return (UNITS as readonly string[]).includes(u);
+}
+
+function assertMoney(amount: number, what: string) {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`${what} must be a finite nonnegative number (got ${amount})`);
+  }
+  if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-9) {
+    throw new Error(`${what} must have at most 2 decimals (got ${amount})`);
+  }
+}
+
 function save(s: LedgerState) {
-  writeFileSync(LEDGER_PATH, JSON.stringify(s, null, 2));
-  appendFileSync(LOG_PATH, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
+  // Crash-atomic ledger replace: write tmp in same dir, flush, rename.
+  const tmp = LEDGER_PATH.toString().replace(/\.json$/, ".tmp.json");
+  const tmpPath = new URL(tmp);
+  writeFileSync(tmpPath, JSON.stringify(s, null, 2));
+  renameSync(tmpPath, LEDGER_PATH);
+  try {
+    appendFileSync(LOG_PATH, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
+  } catch (e) {
+    console.error("[ledger] FATAL: state saved but audit log append failed:", (e as Error).message);
+  }
 }
 
 export function summary(s: LedgerState) {
@@ -144,6 +165,9 @@ export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?
 }
 
 export function recordSpend(bucket: "ops" | "x402", amount: number, note: string, unit: string = "holdco"): LedgerState {
+  if (bucket !== "ops" && bucket !== "x402") throw new Error(`bucket must be ops|x402 (got ${bucket})`);
+  assertMoney(amount, "spend amount");
+  if (!isValidUnit(unit)) throw new Error(`unknown unit ${JSON.stringify(unit)} (want one of: ${UNITS.join(", ")})`);
   const s = loadLedger();
   const chk = canSpend(s, amount);
   if (!chk.ok) throw new Error(chk.reason);
@@ -156,6 +180,9 @@ export function recordSpend(bucket: "ops" | "x402", amount: number, note: string
 }
 
 export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string, unit: string = "holdco"): LedgerState {
+  if (source !== "seller" && source !== "bounty" && source !== "freelance") throw new Error(`source must be seller|bounty|freelance (got ${source})`);
+  assertMoney(amount, "earn amount");
+  if (!isValidUnit(unit)) throw new Error(`unknown unit ${JSON.stringify(unit)} (want one of: ${UNITS.join(", ")})`);
   const s = loadLedger();
   if (source === "seller") s.sellerEarned = round(s.sellerEarned + amount);
   if (source === "bounty") s.bountyEarned = round(s.bountyEarned + amount);

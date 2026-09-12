@@ -121,7 +121,11 @@ async function handleTreasury(req: any, res: any) {
 
 async function armX402() {
   if (!HAS_SELLER_KEYS) {
-    console.log(`[x402] FREE-MODE payTo=${PAY_TO} — add CDP_API_KEY_ID/SECRET to require payment.`);
+    if (ENV === "production") {
+      console.error("[x402] FATAL: production requires CDP_API_KEY_ID + CDP_API_KEY_SECRET + valid X402_PAY_TO. Refusing to serve paid routes unprotected.");
+      process.exit(1);
+    }
+    console.log(`[x402] FREE-MODE (development only) payTo=${PAY_TO} — add CDP_API_KEY_ID/SECRET to require payment.`);
     app.get("/api/summarize", handleSummarize);
     app.get("/api/github-stats", handleGithub);
     app.get("/api/signal-pack", handleSignals);
