@@ -57,11 +57,23 @@ export function loadLedger(): LedgerState {
     return init;
   }
   const s = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
-  // migrate pre-subledger files
+  // migrate pre-subledger files + self-heal: units always rebuild from entries
   if (!s.units) s.units = {};
   for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
     if (!(e as any).unit) (e as any).unit = "holdco";
   }
+  const rebuilt: Record<string, UnitBooks> = {};
+  for (const e of s.spends ?? []) {
+    const u = (e as any).unit as string;
+    rebuilt[u] ??= { spent: 0, earned: 0 };
+    rebuilt[u].spent = round(rebuilt[u].spent + e.amount);
+  }
+  for (const e of s.earns ?? []) {
+    const u = (e as any).unit as string;
+    rebuilt[u] ??= { spent: 0, earned: 0 };
+    rebuilt[u].earned = round(rebuilt[u].earned + e.amount);
+  }
+  s.units = rebuilt;
   return s;
 }
 

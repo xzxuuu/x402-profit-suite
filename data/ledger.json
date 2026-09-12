@@ -4,7 +4,7 @@
   "opsSpent": 0,
   "x402Spent": 0,
   "tradingPnl": -0.08,
-  "sellerEarned": 0.07,
+  "sellerEarned": 0.09,
   "bountyEarned": 0,
   "freelanceEarned": 0,
   "trades": [
@@ -31,20 +31,36 @@
       "ts": "2026-09-11T23:57:10.201Z",
       "source": "seller",
       "amount": 0.02,
-      "note": "first x402 payment github-stats self-test"
+      "note": "first x402 payment github-stats self-test",
+      "unit": "holdco"
     },
     {
       "ts": "2026-09-12T00:38:39.148Z",
       "source": "seller",
       "amount": 0.03,
-      "note": "browser paywall summarize self-test"
+      "note": "browser paywall summarize self-test",
+      "unit": "holdco"
     },
     {
       "ts": "2026-09-12T00:59:41.015Z",
       "source": "seller",
       "amount": 0.02,
-      "note": "browser paywall github-stats"
+      "note": "browser paywall github-stats",
+      "unit": "holdco"
+    },
+    {
+      "ts": "2026-09-12T15:17:51.345Z",
+      "source": "seller",
+      "amount": 0.02,
+      "note": "treasury-quote indexing call",
+      "unit": "payments"
     }
   ],
-  "halted": false
+  "halted": false,
+  "units": {
+    "holdco": {
+      "spent": 0,
+      "earned": 0.09
+    }
+  }
 }
