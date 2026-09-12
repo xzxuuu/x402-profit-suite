@@ -21,6 +21,7 @@
     "desk": "tsx src/markets.ts",
     "rhc": "tsx src/chains/rhc.ts",
     "labs": "tsx src/labs.ts",
+    "scanlog": "tsx src/scanlog.ts",
     "queue": "tsx src/queue.ts",
     "report": "tsx src/report.ts"
   },
