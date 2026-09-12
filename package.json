@@ -20,7 +20,9 @@
     "recon": "tsx src/recon.ts",
     "desk": "tsx src/markets.ts",
     "rhc": "tsx src/chains/rhc.ts",
-    "labs": "tsx src/labs.ts"
+    "labs": "tsx src/labs.ts",
+    "queue": "tsx src/queue.ts",
+    "report": "tsx src/report.ts"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.15.0",
