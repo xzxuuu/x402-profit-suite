@@ -16,11 +16,13 @@ import { beingHumanPaywall } from "./paywall.js";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { rateLimit } from "./ratelimit.js";
 
 const app = express();
 app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
 app.use(cors());
 app.use(express.json());
+app.use(rateLimit(180, 60_000)); // global abuse throttle
 // Landing + explorer (bh.dev-ready static; served free, never paywalled)
 app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
@@ -136,6 +138,8 @@ async function armX402() {
 
 // Metering middleware: records every /api/* outcome (402 funnel + 200 serves).
 // Registered before the x402 middleware; uses res finish hook. No PII.
+// Paid endpoints cost upstream quota, so they get a tighter throttle.
+app.use("/api/", rateLimit(60, 60_000));
 const PRICE_BY_PATH: Record<string, number> = Object.fromEntries(
   Object.entries(PRICES).map(([k, v]) => [k.replace(/^(GET|POST) /, ""), Number(String(v).replace("$", ""))])
 );

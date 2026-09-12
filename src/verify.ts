@@ -1,6 +1,8 @@
 import { githubStats } from "./services/github-stats.js";
 import { signalPack } from "./services/signal-pack.js";
-import { loadLedger, summary, canSpend, canTrade } from "./ledger.js";
+import { summarizeUrl } from "./services/summarize.js";
+import { loadLedger, summary, canSpend, canTrade, riskStatus } from "./ledger.js";
+import { recordCall, meterSummary } from "./meter.js";
 
 // Offline-safe verification: ledger math always runs; network checks best-effort.
 let pass = 0;
@@ -31,6 +33,29 @@ try {
   ok("signal-pack-live", Array.isArray((sp as any).rows));
 } catch (e: any) {
   console.log(`SKIP signal-pack-live (offline/rate-limit?): ${e.message}`);
+}
+// SSRF guard: must reject without any network access
+for (const bad of ["http://169.254.169.254/", "http://10.0.0.1/", "http://localhost:8080/", "http://192.168.1.1/"]) {
+  try {
+    await summarizeUrl(bad);
+    ok(`ssrf-blocks-${new URL(bad).hostname}`, false);
+  } catch (e: any) {
+    ok(`ssrf-blocks-${new URL(bad).hostname}`, /private|dns|invalid/.test(e.message), e.message.slice(0, 40));
+  }
+}
+// Meter roundtrip (appends one test event to local untracked meter.jsonl)
+recordCall("GET /api/verify-probe", "test", 0, true, 1, "verify");
+ok("meter-roundtrip", meterSummary().calls >= 1);
+// Risk governor shape (offline)
+const risk = riskStatus();
+ok("risk-shape", typeof risk.equity === "number" && typeof risk.halted === "boolean");
+// Treasury quote: live Base RPC, best-effort
+try {
+  const { treasuryQuote } = await import("./treasury.js");
+  const q: any = await treasuryQuote(100);
+  ok("treasury-quote-live", q.apyPct > 0 && q.apyPct < 50, `apy=${q.apyPct}%`);
+} catch (e: any) {
+  console.log(`SKIP treasury-quote-live (offline?): ${e.message}`);
 }
 console.log(`\nverify: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

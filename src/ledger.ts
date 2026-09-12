@@ -27,6 +27,9 @@ export interface LedgerState {
 
 const LEDGER_PATH = new URL("../data/ledger.json", import.meta.url);
 const LOG_PATH = new URL("../data/pnl.log", import.meta.url);
+// Railway volume mounts shadow build-time files: seed live state from the
+// repo copy on first boot so history survives across deploys.
+const SEED_PATH = new URL("../data-seed/ledger.json", import.meta.url);
 
 function ensureDataDir() {
   const dir = new URL("../data/", import.meta.url);
@@ -38,6 +41,14 @@ function ensureDataDir() {
 export function loadLedger(): LedgerState {
   ensureDataDir();
   if (!existsSync(LEDGER_PATH)) {
+    try {
+      if (existsSync(SEED_PATH)) {
+        writeFileSync(LEDGER_PATH, readFileSync(SEED_PATH, "utf-8"));
+        const seeded = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
+        if (!seeded.units) seeded.units = {};
+        return seeded;
+      }
+    } catch {}
     const init: LedgerState = {
       startedAt: new Date().toISOString(),
       startingCapital: 100,

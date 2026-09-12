@@ -7,7 +7,7 @@ COPY src ./src
 COPY public ./public
 RUN npm run build
 RUN npm prune --omit=dev
-COPY data ./data
+COPY data ./data-seed
 ENV PORT=8402
 EXPOSE 8402
 CMD ["node", "dist/server.js"]
