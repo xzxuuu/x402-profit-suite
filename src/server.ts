@@ -12,10 +12,14 @@ import { readmeAudit } from "./services/readme-audit.js";
 import { summarizeBatch } from "./services/summarize-batch.js";
 import { arbScan } from "./services/arb-scan.js";
 import { beingHumanPaywall } from "./paywall.js";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+// Landing + explorer (bh.dev-ready static; served free, never paywalled)
+app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
 // ---- free routes ----
 app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solPayTo: HAS_SOL_PAY_TO ? SOL_PAY_TO : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));

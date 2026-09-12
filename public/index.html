@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Being Human ⊙ — pay-per-call APIs</title>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.5}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:8px;text-align:left}code{background:#f3f4f6;padding:2px 6px;border-radius:4px}.muted{color:#666}</style>
+</head><body>
+<h1>Being Human ⊙</h1>
+<p class="muted">Let the token decide itself ⊙ — pay-per-call micro-APIs. No accounts, no subscriptions. USDC on Base + Solana via x402.</p>
+<h2>Endpoints <span class="muted">(live pricing)</span></h2>
+<table id="t"><tr><th>Try it</th><th>Route</th><th>Price</th></tr></table>
+<h2>Network stats</h2>
+<pre id="s">loading…</pre>
+<p class="muted">Humans: clicking Try it opens the paywall — connect, pay, get JSON. Agents: read the 402 <code>PAYMENT-REQUIRED</code> header and retry with <code>PAYMENT-SIGNATURE</code>. Full spec: <a href="https://github.com/xzxuuu/x402-profit-suite">repo (private)</a>.</p>
+<script>
+const ex = {
+  "/api/summarize": "/api/summarize?url=https://example.com",
+  "/api/github-stats": "/api/github-stats?repo=coinbase/x402",
+  "/api/signal-pack": "/api/signal-pack?assets=bitcoin,ethereum,solana",
+  "/api/readme-audit": "/api/readme-audit?repo=coinbase/x402",
+  "/api/summarize-batch": "/api/summarize-batch",
+  "/api/arb-scan": "/api/arb-scan?tokens=bitcoin,ethereum&size=5"
+};
+fetch("/pricing").then(r => r.json()).then(p => {
+  const t = document.getElementById("t");
+  for (const [route, price] of Object.entries(p.prices || {})) {
+    const path = route.replace(/^(GET|POST) /, "");
+    const tr = document.createElement("tr");
+    const a = document.createElement("a"); a.href = ex[path] || path; a.textContent = "Try it";
+    const td0 = document.createElement("td"); td0.appendChild(a);
+    const td1 = document.createElement("td"); td1.innerHTML = "<code>" + route + "</code>";
+    const td2 = document.createElement("td"); td2.textContent = price;
+    tr.append(td0, td1, td2); t.appendChild(tr);
+  }
+}).catch(() => {});
+fetch("/stats").then(r => r.json()).then(s => {
+  document.getElementById("s").textContent = JSON.stringify(s, null, 2);
+}).catch(() => {});
+</script></body></html>
