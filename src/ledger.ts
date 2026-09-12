@@ -38,17 +38,38 @@ function ensureDataDir() {
   } catch {}
 }
 
+// Units are derived-only: rebuilt from entries on every load so the persisted
+// cache can never disagree with the event log (Codex round-2 #17).
+function reconcile(s: LedgerState): LedgerState {
+  if (!s.units) s.units = {};
+  for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
+    if (!(e as any).unit) (e as any).unit = "holdco";
+  }
+  const rebuilt: Record<string, UnitBooks> = {};
+  for (const e of s.spends ?? []) {
+    const u = (e as any).unit as string;
+    rebuilt[u] ??= { spent: 0, earned: 0 };
+    rebuilt[u].spent = round(rebuilt[u].spent + e.amount);
+  }
+  for (const e of s.earns ?? []) {
+    const u = (e as any).unit as string;
+    rebuilt[u] ??= { spent: 0, earned: 0 };
+    rebuilt[u].earned = round(rebuilt[u].earned + e.amount);
+  }
+  s.units = rebuilt;
+  return s;
+}
+
 export function loadLedger(): LedgerState {
   ensureDataDir();
   if (!existsSync(LEDGER_PATH)) {
     try {
       if (existsSync(SEED_PATH)) {
         writeFileSync(LEDGER_PATH, readFileSync(SEED_PATH, "utf-8"));
-        const seeded = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
-        if (!seeded.units) seeded.units = {};
-        return seeded;
       }
     } catch {}
+  }
+  if (!existsSync(LEDGER_PATH)) {
     const init: LedgerState = {
       startedAt: new Date().toISOString(),
       startingCapital: 100,
@@ -68,23 +89,12 @@ export function loadLedger(): LedgerState {
     return init;
   }
   const s = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
-  // migrate pre-subledger files + self-heal: units always rebuild from entries
-  if (!s.units) s.units = {};
-  for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
-    if (!(e as any).unit) (e as any).unit = "holdco";
-  }
-  const rebuilt: Record<string, UnitBooks> = {};
-  for (const e of s.spends ?? []) {
-    const u = (e as any).unit as string;
-    rebuilt[u] ??= { spent: 0, earned: 0 };
-    rebuilt[u].spent = round(rebuilt[u].spent + e.amount);
-  }
-  for (const e of s.earns ?? []) {
-    const u = (e as any).unit as string;
-    rebuilt[u] ??= { spent: 0, earned: 0 };
-    rebuilt[u].earned = round(rebuilt[u].earned + e.amount);
-  }
-  s.units = rebuilt;
+  reconcile(s);
+  // Persist the reconciled cache atomically: raw-file consumers (and the seed
+  // path on other boots) must never observe stale units (Codex round-2 #17).
+  try {
+    atomicWriteState(s);
+  } catch {}
   return s;
 }
 
@@ -109,12 +119,16 @@ function assertMoney(amount: number, what: string) {
   }
 }
 
-function save(s: LedgerState) {
+function atomicWriteState(s: LedgerState) {
   // Crash-atomic ledger replace: write tmp in same dir, flush, rename.
   const tmp = LEDGER_PATH.toString().replace(/\.json$/, ".tmp.json");
   const tmpPath = new URL(tmp);
   writeFileSync(tmpPath, JSON.stringify(s, null, 2));
   renameSync(tmpPath, LEDGER_PATH);
+}
+
+function save(s: LedgerState) {
+  atomicWriteState(s);
   try {
     appendFileSync(LOG_PATH, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
   } catch (e) {

@@ -60,7 +60,11 @@
   "units": {
     "holdco": {
       "spent": 0,
-      "earned": 0.09
+      "earned": 0.07
+    },
+    "payments": {
+      "spent": 0,
+      "earned": 0.02
     }
   }
 }
