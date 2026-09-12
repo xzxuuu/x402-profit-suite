@@ -3,13 +3,20 @@ import { summarizeUrl } from "./summarize.js";
 export async function summarizeBatch(urls: unknown) {
   if (!Array.isArray(urls) || urls.length === 0 || urls.length > 10)
     throw new Error("body.urls must be 1-10 urls");
+  // Aggregate wall-clock deadline for the whole batch (Codex #11).
+  const batch = new AbortController();
+  const batchTimer = setTimeout(() => batch.abort(), 60_000);
   const out = [];
-  for (const u of urls.slice(0, 10)) {
-    try {
-      out.push({ ...(await summarizeUrl(String(u))) });
-    } catch (e: any) {
-      out.push({ url: String(u), error: e.message ?? "failed" });
+  try {
+    for (const u of urls.slice(0, 10)) {
+      try {
+        out.push({ ...(await summarizeUrl(String(u), batch.signal)) });
+      } catch (e: any) {
+        out.push({ url: String(u), error: e.message ?? "failed" });
+      }
     }
+  } finally {
+    clearTimeout(batchTimer);
   }
   const takeaways = out
     .filter((r: any) => !r.error)

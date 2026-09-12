@@ -34,8 +34,8 @@ try {
 } catch (e: any) {
   console.log(`SKIP signal-pack-live (offline/rate-limit?): ${e.message}`);
 }
-// SSRF guard: must reject without any network access
-for (const bad of ["http://169.254.169.254/", "http://10.0.0.1/", "http://localhost:8080/", "http://192.168.1.1/"]) {
+// SSRF guard: must reject without touching private targets (incl. Codex #10 vectors)
+for (const bad of ["http://169.254.169.254/", "http://10.0.0.1/", "http://localhost:8080/", "http://192.168.1.1/", "http://[::1]/", "http://[fd00::1]/", "http://[fe80::1]/", "http://[::ffff:127.0.0.1]/", "http://0177.0.0.1/", "http://2130706433/", "http://[ff02::1]/", "http://100.64.0.1/"]) {
   try {
     await summarizeUrl(bad);
     ok(`ssrf-blocks-${new URL(bad).hostname}`, false);
