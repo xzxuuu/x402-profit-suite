@@ -19,7 +19,8 @@
     "contest": "tsx src/contest.ts",
     "recon": "tsx src/recon.ts",
     "desk": "tsx src/markets.ts",
-    "rhc": "tsx src/chains/rhc.ts"
+    "rhc": "tsx src/chains/rhc.ts",
+    "labs": "tsx src/labs.ts"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.15.0",
