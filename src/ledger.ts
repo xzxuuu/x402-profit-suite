@@ -63,38 +63,40 @@ function reconcile(s: LedgerState): LedgerState {
 export function loadLedger(): LedgerState {
   ensureDataDir();
   if (!existsSync(LEDGER_PATH)) {
-    try {
-      if (existsSync(SEED_PATH)) {
-        writeFileSync(LEDGER_PATH, readFileSync(SEED_PATH, "utf-8"));
-      }
-    } catch {}
-  }
-  if (!existsSync(LEDGER_PATH)) {
-    const init: LedgerState = {
-      startedAt: new Date().toISOString(),
-      startingCapital: 100,
-      opsSpent: 0,
-      x402Spent: 0,
-      tradingPnl: 0,
-      sellerEarned: 0,
-      bountyEarned: 0,
-      freelanceEarned: 0,
-      trades: [],
-      spends: [],
-      earns: [],
-      units: {},
-      halted: false,
-    };
-    writeFileSync(LEDGER_PATH, JSON.stringify(init, null, 2));
-    return init;
+    // First boot: parse seed (or fresh init) IN MEMORY, reconcile, then persist
+    // exactly once through the atomic writer. No raw-seed file is ever written,
+    // and a failed first persist throws (fail closed) rather than claiming a
+    // repaired state that never landed (Codex round-3).
+    let s: LedgerState;
+    if (existsSync(SEED_PATH)) {
+      s = JSON.parse(readFileSync(SEED_PATH, "utf-8")) as LedgerState;
+    } else {
+      s = {
+        startedAt: new Date().toISOString(),
+        startingCapital: 100,
+        opsSpent: 0,
+        x402Spent: 0,
+        tradingPnl: 0,
+        sellerEarned: 0,
+        bountyEarned: 0,
+        freelanceEarned: 0,
+        trades: [],
+        spends: [],
+        earns: [],
+        units: {},
+        halted: false,
+      };
+    }
+    reconcile(s);
+    atomicWriteState(s);
+    return s;
   }
   const s = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
   reconcile(s);
   // Persist the reconciled cache atomically: raw-file consumers (and the seed
   // path on other boots) must never observe stale units (Codex round-2 #17).
-  try {
-    atomicWriteState(s);
-  } catch {}
+  // Failures here are loud: a silently stale cache is worse than a crash.
+  atomicWriteState(s);
   return s;
 }
 
