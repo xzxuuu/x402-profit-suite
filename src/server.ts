@@ -16,18 +16,41 @@ import { beingHumanPaywall } from "./paywall.js";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import crypto from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { rateLimit } from "./ratelimit.js";
 
 const app = express();
 app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "50kb" }));
+// Security headers. Paywall signs money: DENY framing kills clickjacking;
+// wallet popups are unaffected (they are separate windows).
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
+// Access log (untracked JSONL): route, status, ms, request id. No IPs, no payloads.
+app.use((req, res, next) => {
+  const start = Date.now();
+  const id = crypto.randomBytes(4).toString("hex");
+  res.setHeader("X-Request-Id", id);
+  res.on("finish", () => {
+    try {
+      mkdirSync("data", { recursive: true });
+      appendFileSync("data/access.jsonl", JSON.stringify({ ts: new Date().toISOString(), id, m: req.method, p: req.path, s: res.statusCode, ms: Date.now() - start }) + "\n");
+    } catch {}
+  });
+  next();
+});
 app.use(rateLimit(180, 60_000)); // global abuse throttle
 // Landing + explorer (bh.dev-ready static; served free, never paywalled)
 app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
 // ---- free routes ----
-app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solPayTo: HAS_SOL_PAY_TO ? SOL_PAY_TO : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
+app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, uptimeSec: Math.round(process.uptime()), networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solPayTo: HAS_SOL_PAY_TO ? SOL_PAY_TO : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
 app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
@@ -35,13 +58,18 @@ app.get("/stats", (_req, res) => res.json(meterSummary()));
 app.get("/risk", (_req, res) => res.json(riskStatus()));
 
 // ---- paid handlers (shared by both modes) ----
+// Client-facing errors are generic; details go to server logs only.
+function fail(res: any, code: number, e: any, pub: string) {
+  console.error(`[handler] ${pub}:`, String(e?.message ?? e).slice(0, 200));
+  res.status(code).json({ error: pub });
+}
 async function handleSummarize(req: any, res: any) {
   try {
     const url = String(req.query.url ?? "");
     if (!url) return res.status(400).json({ error: "missing ?url=" });
     res.json(await summarizeUrl(url));
   } catch (e: any) {
-    res.status(400).json({ error: e.message ?? "summarize failed" });
+    fail(res, 400, e, "summarize failed");
   }
 }
 async function handleGithub(req: any, res: any) {
@@ -50,14 +78,14 @@ async function handleGithub(req: any, res: any) {
     if (!repo) return res.status(400).json({ error: "missing ?repo=owner/name" });
     res.json(await githubStats(repo));
   } catch (e: any) {
-    res.status(400).json({ error: e.message ?? "github-stats failed" });
+    fail(res, 400, e, "github-stats failed");
   }
 }
 async function handleSignals(req: any, res: any) {
   try {
     res.json(await signalPack(String(req.query.assets ?? "bitcoin,ethereum,solana")));
   } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "signal-pack failed" });
+    fail(res, 502, e, "signal-pack failed");
   }
 }
 async function handleReadme(req: any, res: any) {
@@ -66,28 +94,28 @@ async function handleReadme(req: any, res: any) {
     if (!repo) return res.status(400).json({ error: "missing ?repo=owner/name" });
     res.json(await readmeAudit(repo));
   } catch (e: any) {
-    res.status(400).json({ error: e.message ?? "readme-audit failed" });
+    fail(res, 400, e, "readme-audit failed");
   }
 }
 async function handleBatch(req: any, res: any) {
   try {
     res.json(await summarizeBatch((req.body as any)?.urls));
   } catch (e: any) {
-    res.status(400).json({ error: e.message ?? "summarize-batch failed" });
+    fail(res, 400, e, "summarize-batch failed");
   }
 }
 async function handleArb(req: any, res: any) {
   try {
     res.json(await arbScan(String(req.query.tokens ?? "bitcoin,ethereum,solana"), Number(req.query.size ?? 5)));
   } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "arb-scan failed" });
+    fail(res, 502, e, "arb-scan failed");
   }
 }
 async function handleTreasury(req: any, res: any) {
   try {
     res.json(await treasuryQuote(Number(req.query.amount ?? 100)));
   } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "treasury-quote failed" });
+    fail(res, 502, e, "treasury-quote failed");
   }
 }
 

@@ -69,7 +69,27 @@ export async function summarizeUrl(url: string) {
         continue;
       }
       if (!r.ok) throw new Error(`fetch ${r.status}`);
-      html = await r.text();
+      // Cap downloads at 2MB (reader-level, before text assembly)
+      const reader = r.body?.getReader();
+      const chunks: Uint8Array[] = [];
+      let bytes = 0;
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          bytes += value.byteLength;
+          if (bytes > 2_000_000) {
+            try {
+              await reader.cancel();
+            } catch {}
+            throw new Error("page too large");
+          }
+          chunks.push(value);
+        }
+        html = Buffer.concat(chunks).toString("utf-8");
+      } else {
+        html = await r.text();
+      }
       break;
     } finally {
       clearTimeout(t);

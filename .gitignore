@@ -5,4 +5,5 @@ data/*.log
 data/meter.jsonl
 data/recon.json
 data/scans.jsonl
+data/access.jsonl
 .DS_Store
