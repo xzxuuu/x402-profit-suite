@@ -26,8 +26,8 @@ export const beingHumanPaywall: PaywallProvider = {
 <h1>Being Human ⊙</h1>
 <p>${esc((paymentRequired as any)?.resource?.description ?? "This resource is protected by the x402 payment protocol.")}</p>
 <p><strong>Price:</strong> $${esc(human)} USDC on Base &nbsp;→&nbsp; <code>${esc(opt.payTo ?? "")}</code></p>
-${((paymentRequired as any).accepts || []).some((a: any) => String(a.network || "").startsWith("solana:")) ? "<p><strong>Solana USDC also accepted</strong> — pay with any Solana wallet via an x402 client app. One-click Solana checkout in the browser ships next.</p>" : ""}
-<button id="pay" style="padding:12px 24px;font-size:16px;cursor:pointer;">Connect &amp; pay $${esc(human)}</button>
+${((paymentRequired as any).accepts || []).some((a: any) => String(a.network || "").startsWith("solana:")) ? "<p><strong>Solana USDC also accepted.</strong> <button id=\"paysol\" style=\"padding:10px 18px;font-size:15px;cursor:pointer;\">Pay with Solana (Phantom)</button></p>" : ""}
+<button id="pay" style="padding:12px 24px;font-size:16px;cursor:pointer;">Connect &amp; pay $${esc(human)} (Base)</button>
 <pre id="out" style="white-space:pre-wrap;background:#f3f4f6;padding:12px;border-radius:8px;"></pre>
 <script type="importmap">{"imports":{"viem":"https://cdn.jsdelivr.net/npm/viem@2.56.3/+esm","viem/chains":"https://cdn.jsdelivr.net/npm/viem@2.56.3/chains/+esm"}}</script>
 <script type="module">
@@ -67,6 +67,50 @@ document.getElementById('pay').onclick = async () => {
     const body = await r.text();
     out('HTTP ' + r.status + ' ' + body.slice(0, 2000));
   } catch (e) { out('Failed: ' + (e && e.message ? e.message : e)); }
+};
+const solBtn = document.getElementById('paysol');
+if (solBtn) solBtn.onclick = async () => {
+  try {
+    const provider = window.solana;
+    if (!provider || !provider.isPhantom) { out('Install Phantom to pay on Solana.'); return; }
+    const req = (PR.accepts || []).find(a => a.scheme === 'exact' && String(a.network).startsWith('solana:'));
+    if (!req) { out('No Solana option.'); return; }
+    out('Loading Solana libraries…');
+    const [web3, spl] = await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/+esm'),
+      import('https://cdn.jsdelivr.net/npm/@solana/spl-token@0.4.8/+esm')
+    ]);
+    out('Connecting Phantom…');
+    await provider.connect();
+    const payer = provider.publicKey;
+    const conn = new web3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
+    const mint = new web3.PublicKey(req.asset);
+    const dest = new web3.PublicKey(req.payTo);
+    const srcAta = (await spl.getAssociatedTokenAddress(mint, payer))[0] || await spl.getAssociatedTokenAddress(mint, payer);
+    const srcAtaAddr = Array.isArray(srcAta) ? srcAta[0] : srcAta;
+    const dstAtaAddr = await spl.getAssociatedTokenAddress(mint, dest).then(a => Array.isArray(a) ? a[0] : a);
+    const ixs = [];
+    ixs.push(web3.ComputeBudgetProgram.setComputeUnitLimit({ units: 20000 }));
+    ixs.push(web3.ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1 }));
+    const dstInfo = await conn.getAccountInfo(dstAtaAddr);
+    if (!dstInfo) ixs.push(spl.createAssociatedTokenAccountInstruction(payer, dstAtaAddr, dest, mint));
+    ixs.push(spl.createTransferCheckedInstruction(srcAtaAddr, mint, dstAtaAddr, payer, BigInt(req.amount), 6));
+    const memoBytes = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2,'0')).join('');
+    ixs.push(new web3.TransactionInstruction({ keys: [], programId: new web3.PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'), data: new TextEncoder().encode(memoBytes) }));
+    const { blockhash } = await conn.getLatestBlockhash();
+    const msg = new web3.TransactionMessage({ payerKey: new web3.PublicKey(req.extra.feePayer), recentBlockhash: blockhash.blockhash, instructions: ixs }).compileToV0Message();
+    const tx = new web3.VersionedTransaction(msg);
+    out('Sign the USDC transfer in Phantom… (facilitator pays gas)');
+    const signed = await provider.signTransaction(tx);
+    const bytes = signed.serialize();
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    const wire = btoa(bin);
+    const envelope = { x402Version: PR.x402Version, payload: { transaction: wire }, extensions: PR.extensions || {}, resource: PR.resource, accepted: req };
+    out('Settling…');
+    const r = await fetch(location.href, { headers: { 'Accept': 'application/json', 'PAYMENT-SIGNATURE': btoa(JSON.stringify(envelope)) } });
+    out('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 2000));
+  } catch (e) { out('Solana pay failed: ' + (e && e.message ? e.message : e)); }
 };
 </script></div></body></html>`;
   },
