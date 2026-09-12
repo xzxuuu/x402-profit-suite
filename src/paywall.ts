@@ -28,6 +28,8 @@ export const beingHumanPaywall: PaywallProvider = {
 <p><strong>Price:</strong> $${esc(human)} USDC on Base &nbsp;→&nbsp; <code>${esc(opt.payTo ?? "")}</code></p>
 ${((paymentRequired as any).accepts || []).some((a: any) => String(a.network || "").startsWith("solana:")) ? "<p><strong>Solana USDC also accepted.</strong> <button id=\"paysol\" style=\"padding:10px 18px;font-size:15px;cursor:pointer;\">Pay with Solana (Phantom)</button></p>" : ""}
 <button id="pay" style="padding:12px 24px;font-size:16px;cursor:pointer;">Connect &amp; pay $${esc(human)} (Base)</button>
+<br><br><label for="body" style="font-size:13px;color:#555;">Request body — only needed for POST endpoints (e.g. summarize-batch JSON). Leave empty for GET.</label><br>
+<textarea id="body" rows="4" cols="60" placeholder='{"urls":["https://example.com"]}' style="font-family:monospace;font-size:12px;"></textarea>
 <pre id="out" style="white-space:pre-wrap;background:#f3f4f6;padding:12px;border-radius:8px;"></pre>
 <script type="importmap">{"imports":{"viem":"https://cdn.jsdelivr.net/npm/viem@2.56.3/+esm","viem/chains":"https://cdn.jsdelivr.net/npm/viem@2.56.3/chains/+esm"}}</script>
 <script type="module">
@@ -35,6 +37,14 @@ import { createWalletClient, custom } from "viem";
 import { base } from "viem/chains";
 const PR = ${embedded};
 const out = (t) => { document.getElementById('out').textContent = t; };
+// UTF-8-safe base64 (btoa alone throws on non-Latin1) — mirrors official core encoder
+const b64utf = (s) => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(bin); };
+// Retry preserving method + body: POST body comes from the textarea above (Codex #4)
+const retryOpts = (sig) => {
+  const raw = (document.getElementById('body').value || '').trim();
+  if (raw) return { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'PAYMENT-SIGNATURE': sig }, body: raw };
+  return { headers: { 'Accept': 'application/json', 'PAYMENT-SIGNATURE': sig } };
+};
 document.getElementById('pay').onclick = async () => {
   try {
     if (!window.ethereum) { out('No browser wallet found. Install MetaMask or Coinbase Wallet.'); return; }
@@ -63,7 +73,7 @@ document.getElementById('pay').onclick = async () => {
     // v2 envelope shape (matches @x402/core client): server reads requirements from accepted
     const envelope = { x402Version: PR.x402Version, payload: { signature, authorization }, extensions: PR.extensions || {}, resource: PR.resource, accepted: req };
     out('Settling…');
-    const r = await fetch(location.href, { headers: { 'Accept': 'application/json', 'PAYMENT-SIGNATURE': btoa(JSON.stringify(envelope)) } });
+    const r = await fetch(location.href, retryOpts(b64utf(JSON.stringify(envelope))));
     const body = await r.text();
     out('HTTP ' + r.status + ' ' + body.slice(0, 2000));
   } catch (e) { out('Failed: ' + (e && e.message ? e.message : e)); }
@@ -83,18 +93,26 @@ if (solBtn) solBtn.onclick = async () => {
     out('Connecting Phantom…');
     await provider.connect();
     const payer = provider.publicKey;
-    const conn = new web3.Connection('https://api.mainnet-beta.solana.com', 'confirmed');
+    const isDev = String(req.network).includes('Devnet') || String(req.network).includes('devnet') || String(req.network).endsWith('EtWTRABZaYq6iMfeYKouRu166VU2xqa1');
+    const rpcUrl = isDev ? 'https://api.devnet.solana.com' : 'https://api.mainnet-beta.solana.com';
+    const conn = new web3.Connection(rpcUrl, 'confirmed');
     const mint = new web3.PublicKey(req.asset);
     const dest = new web3.PublicKey(req.payTo);
-    const srcAta = (await spl.getAssociatedTokenAddress(mint, payer))[0] || await spl.getAssociatedTokenAddress(mint, payer);
-    const srcAtaAddr = Array.isArray(srcAta) ? srcAta[0] : srcAta;
+    // Mint decimals from chain (never hardcoded): supports SPL Token + Token-2022 assets
+    const mintInfo = await conn.getParsedAccountInfo(mint);
+    const decimals = mintInfo?.value?.data?.parsed?.info?.decimals;
+    if (typeof decimals !== 'number') { out('Cannot read token mint decimals — aborting.'); return; }
+    const srcAtaAddr = await spl.getAssociatedTokenAddress(mint, payer).then(a => Array.isArray(a) ? a[0] : a);
     const dstAtaAddr = await spl.getAssociatedTokenAddress(mint, dest).then(a => Array.isArray(a) ? a[0] : a);
     const ixs = [];
     ixs.push(web3.ComputeBudgetProgram.setComputeUnitLimit({ units: 20000 }));
     ixs.push(web3.ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1 }));
+    // Seller ATA must exist: silently adding a payer-funded create would change
+    // the official tx layout (verifier expects transfer at index 2) and charge
+    // rent outside the displayed price. Fail loudly instead.
     const dstInfo = await conn.getAccountInfo(dstAtaAddr);
-    if (!dstInfo) ixs.push(spl.createAssociatedTokenAccountInstruction(payer, dstAtaAddr, dest, mint));
-    ixs.push(spl.createTransferCheckedInstruction(srcAtaAddr, mint, dstAtaAddr, payer, BigInt(req.amount), 6));
+    if (!dstInfo) { out('Seller USDC account not provisioned on ' + (isDev ? 'devnet' : 'mainnet') + ' — operator must create it before Solana sales. EVM checkout works now.'); return; }
+    ixs.push(spl.createTransferCheckedInstruction(srcAtaAddr, mint, dstAtaAddr, payer, BigInt(req.amount), decimals));
     const memoBytes = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2,'0')).join('');
     ixs.push(new web3.TransactionInstruction({ keys: [], programId: new web3.PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'), data: new TextEncoder().encode(memoBytes) }));
     const { blockhash } = await conn.getLatestBlockhash();
@@ -108,7 +126,7 @@ if (solBtn) solBtn.onclick = async () => {
     const wire = btoa(bin);
     const envelope = { x402Version: PR.x402Version, payload: { transaction: wire }, extensions: PR.extensions || {}, resource: PR.resource, accepted: req };
     out('Settling…');
-    const r = await fetch(location.href, { headers: { 'Accept': 'application/json', 'PAYMENT-SIGNATURE': btoa(JSON.stringify(envelope)) } });
+    const r = await fetch(location.href, retryOpts(b64utf(JSON.stringify(envelope))));
     out('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 2000));
   } catch (e) { out('Solana pay failed: ' + (e && e.message ? e.message : e)); }
 };

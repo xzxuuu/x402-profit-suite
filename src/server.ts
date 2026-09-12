@@ -32,6 +32,14 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
+  // Bounds the CDN supply chain (Codex #1): page scripts may only come from us
+  // or pinned jsdelivr; exfiltration targets limited to self + Solana RPCs.
+  // unsafe-inline is required (per-request embedded payment JSON); the real fix
+  // is vendored wallet bundles, queued after this.
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'deny'"
+  );
   next();
 });
 // Access log (untracked JSONL): route, status, ms, request id. No IPs, no payloads.
