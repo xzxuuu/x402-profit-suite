@@ -2,7 +2,8 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, PORT, PRICES } from "./config.js";
-import { loadLedger, summary } from "./ledger.js";
+import { loadLedger, summary, riskStatus } from "./ledger.js";
+import { recordCall, meterSummary } from "./meter.js";
 import { IDENTITY } from "./identity.js";
 import { summarizeUrl } from "./services/summarize.js";
 import { githubStats } from "./services/github-stats.js";
@@ -21,6 +22,8 @@ app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, x402: HAS_SELLE
 app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
+app.get("/stats", (_req, res) => res.json(meterSummary()));
+app.get("/risk", (_req, res) => res.json(riskStatus()));
 
 // ---- paid handlers (shared by both modes) ----
 async function handleSummarize(req: any, res: any) {
@@ -106,6 +109,22 @@ async function armX402() {
   app.get("/api/arb-scan", handleArb);
   console.log(`[x402] ARMED env=${ENV} payTo=${server.payToEvmAddress ?? PAY_TO}`);
 }
+
+// Metering middleware: records every /api/* outcome (402 funnel + 200 serves).
+// Registered before the x402 middleware; uses res finish hook. No PII.
+const PRICE_BY_PATH: Record<string, number> = Object.fromEntries(
+  Object.entries(PRICES).map(([k, v]) => [k.replace(/^(GET|POST) /, ""), Number(String(v).replace("$", ""))])
+);
+app.use("/api/", (req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    try {
+      const route = `${req.method} ${req.path}`;
+      recordCall(route, NETWORKS[0] ?? "unknown", PRICE_BY_PATH[`${req.method} ${req.path}`] ?? 0, res.statusCode < 400, Date.now() - start, String(req.query.ref ?? ""));
+    } catch {}
+  });
+  next();
+});
 
 await armX402();
 app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));

@@ -1,6 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { BUDGETS } from "./config.js";
 
+export const UNITS = [
+  "holdco", "payments", "data", "freelance", "markets", "treasury", "bounties", "growth", "labs",
+] as const;
+export type Unit = (typeof UNITS)[number] | string;
+
+export interface UnitBooks { spent: number; earned: number }
+
 export interface LedgerState {
   startedAt: string;
   startingCapital: number;
@@ -10,9 +17,10 @@ export interface LedgerState {
   sellerEarned: number;
   bountyEarned: number;
   freelanceEarned: number;
+  units: Record<string, UnitBooks>;
   trades: { ts: string; symbol: string; side: string; sizeUsdc: number; pnl: number; note: string }[];
-  spends: { ts: string; bucket: string; amount: number; note: string }[];
-  earns: { ts: string; source: string; amount: number; note: string }[];
+  spends: { ts: string; bucket: string; amount: number; note: string; unit: string }[];
+  earns: { ts: string; source: string; amount: number; note: string; unit: string }[];
   halted: boolean;
   haltReason?: string;
 }
@@ -42,12 +50,27 @@ export function loadLedger(): LedgerState {
       trades: [],
       spends: [],
       earns: [],
+      units: {},
       halted: false,
     };
     writeFileSync(LEDGER_PATH, JSON.stringify(init, null, 2));
     return init;
   }
-  return JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
+  const s = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
+  // migrate pre-subledger files
+  if (!s.units) s.units = {};
+  for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
+    if (!(e as any).unit) (e as any).unit = "holdco";
+  }
+  return s;
+}
+
+function bookUnit(s: LedgerState, unit: string, spent: number, earned: number) {
+  const u = UNITS.includes(unit as any) ? unit : "holdco";
+  const b = s.units[u] ?? { spent: 0, earned: 0 };
+  b.spent = round(b.spent + spent);
+  b.earned = round(b.earned + earned);
+  s.units[u] = b;
 }
 
 function save(s: LedgerState) {
@@ -59,7 +82,25 @@ export function summary(s: LedgerState) {
   const spent = s.opsSpent + s.x402Spent;
   const earned = s.sellerEarned + s.bountyEarned + s.freelanceEarned;
   const equity = s.startingCapital - spent + earned + s.tradingPnl;
-  return { equity: round(equity), spent: round(spent), earned: round(earned), tradingPnl: round(s.tradingPnl), halted: s.halted };
+  const units: Record<string, { spent: number; earned: number; pnl: number }> = {};
+  for (const [u, b] of Object.entries(s.units ?? {})) {
+    units[u] = { spent: b.spent, earned: b.earned, pnl: round(b.earned - b.spent) };
+  }
+  return { equity: round(equity), spent: round(spent), earned: round(earned), tradingPnl: round(s.tradingPnl), halted: s.halted, units };
+}
+
+/** Risk governor: one view over every guard. Halt latency target: < 1 call. */
+export function riskStatus() {
+  const s = loadLedger();
+  return {
+    halted: s.halted,
+    haltReason: s.haltReason ?? null,
+    daySpend: round(daySpend(s)),
+    dayCap: BUDGETS.maxDaySpend,
+    maxTx: BUDGETS.maxTxUsdc,
+    tradingPnl: s.tradingPnl,
+    equity: summary(s).equity,
+  };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -79,23 +120,25 @@ export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?
   return { ok: true };
 }
 
-export function recordSpend(bucket: "ops" | "x402", amount: number, note: string): LedgerState {
+export function recordSpend(bucket: "ops" | "x402", amount: number, note: string, unit: string = "holdco"): LedgerState {
   const s = loadLedger();
   const chk = canSpend(s, amount);
   if (!chk.ok) throw new Error(chk.reason);
   if (bucket === "ops") s.opsSpent = round(s.opsSpent + amount);
   else s.x402Spent = round(s.x402Spent + amount);
-  s.spends.push({ ts: new Date().toISOString(), bucket, amount, note });
+  s.spends.push({ ts: new Date().toISOString(), bucket, amount, note, unit });
+  bookUnit(s, unit, amount, 0);
   save(s);
   return s;
 }
 
-export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string): LedgerState {
+export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string, unit: string = "holdco"): LedgerState {
   const s = loadLedger();
   if (source === "seller") s.sellerEarned = round(s.sellerEarned + amount);
   if (source === "bounty") s.bountyEarned = round(s.bountyEarned + amount);
   if (source === "freelance") s.freelanceEarned = round(s.freelanceEarned + amount);
-  s.earns.push({ ts: new Date().toISOString(), source, amount, note });
+  s.earns.push({ ts: new Date().toISOString(), source, amount, note, unit });
+  bookUnit(s, unit, 0, amount);
   save(s);
   return s;
 }
