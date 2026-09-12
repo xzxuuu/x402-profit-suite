@@ -4,7 +4,7 @@
   "opsSpent": 0,
   "x402Spent": 0,
   "tradingPnl": -0.08,
-  "sellerEarned": 0.02,
+  "sellerEarned": 0.05,
   "bountyEarned": 0,
   "freelanceEarned": 0,
   "trades": [
@@ -32,6 +32,12 @@
       "source": "seller",
       "amount": 0.02,
       "note": "first x402 payment github-stats self-test"
+    },
+    {
+      "ts": "2026-09-12T00:38:39.148Z",
+      "source": "seller",
+      "amount": 0.03,
+      "note": "browser paywall summarize self-test"
     }
   ],
   "halted": false
