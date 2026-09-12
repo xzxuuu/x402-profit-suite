@@ -18,7 +18,9 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import crypto from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
-import { rateLimit } from "./ratelimit.js";
+import { createLimiter } from "./ratelimit.js";
+const globalLimiter = createLimiter(180, 60_000);
+const apiLimiter = createLimiter(60, 60_000);
 
 const app = express();
 app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
@@ -45,7 +47,7 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(rateLimit(180, 60_000)); // global abuse throttle
+app.use(globalLimiter); // global abuse throttle
 // Landing + explorer (bh.dev-ready static; served free, never paywalled)
 app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
@@ -171,7 +173,7 @@ async function armX402() {
 // Metering middleware: records every /api/* outcome (402 funnel + 200 serves).
 // Registered before the x402 middleware; uses res finish hook. No PII.
 // Paid endpoints cost upstream quota, so they get a tighter throttle.
-app.use("/api/", rateLimit(60, 60_000));
+app.use("/api/", apiLimiter);
 const PRICE_BY_PATH: Record<string, number> = Object.fromEntries(
   Object.entries(PRICES).map(([k, v]) => [k.replace(/^(GET|POST) /, ""), Number(String(v).replace("$", ""))])
 );
@@ -180,7 +182,9 @@ app.use("/api/", (req, res, next) => {
   res.on("finish", () => {
     try {
       const route = `${req.method} ${req.path}`;
-      recordCall(route, NETWORKS[0] ?? "unknown", PRICE_BY_PATH[`${req.method} ${req.path}`] ?? 0, res.statusCode < 400, Date.now() - start, String(req.query.ref ?? ""));
+      const rawRef = String(req.query.ref ?? "");
+      const ref = /^[A-Za-z0-9-_]{1,64}$/.test(rawRef) ? rawRef : ""; // allowlisted campaign ids only (Codex #9)
+      recordCall(route, NETWORKS[0] ?? "unknown", PRICE_BY_PATH[`${req.method} ${req.path}`] ?? 0, res.statusCode < 400, Date.now() - start, ref);
     } catch {}
   });
   next();

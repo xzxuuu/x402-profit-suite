@@ -29,23 +29,32 @@ async function main() {
     return;
   }
   for (const url of BAZAAR_URLS) {
+    // Log/store host+path only: configured URLs could carry userinfo/query (Codex #9)
+    const safe = (() => {
+      try {
+        const u = new URL(url);
+        return `${u.host}${u.pathname}`;
+      } catch {
+        return "(unparseable-url)";
+      }
+    })();
     // Assume $0.05 worst-case upstream cost unless known cheaper
     const est = 0.05;
     const chk = canSpend(s, est);
     if (!chk.ok) {
-      console.log(`[buyer] SKIP ${url}: ${chk.reason}`);
+      console.log(`[buyer] SKIP ${safe}: ${chk.reason}`);
       continue;
     }
     if (!SPEND) {
-      console.log(`[buyer] DRY-RUN would pay ~$${est} for ${url} (re-run with --spend)`);
+      console.log(`[buyer] DRY-RUN would pay ~$${est} for ${safe} (re-run with --spend)`);
       continue;
     }
     try {
       const r = await paidFetch(url);
-      console.log(`[buyer] ${url} -> HTTP ${r.status} :: ${r.body.slice(0, 200)}`);
-      if (r.status === 200) recordSpend("x402", est, `buyer-agent ${url}`);
+      console.log(`[buyer] ${safe} -> HTTP ${r.status} :: ${r.body.slice(0, 200)}`);
+      if (r.status === 200) recordSpend("x402", est, `buyer-agent ${safe}`);
     } catch (e: any) {
-      console.log(`[buyer] FAIL ${url}: ${e.message}`);
+      console.log(`[buyer] FAIL ${safe}: ${e.message}`);
     }
   }
 }
