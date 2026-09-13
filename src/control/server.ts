@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { loadLedger, summary } from "../ledger.js";
 import { PRICES } from "../config.js";
 import { meterSummary } from "../meter.js";
-import { UNIT_MANIFESTS } from "../kernel/units.js";
+import { listUnitStates } from "../kernel/unit-state.js";
 import { approvalFor, approveProposal, getProposal, listProposals, rejectProposal } from "../kernel/proposals.js";
 import { executeLocalProposal, listArtifacts } from "../kernel/artifacts.js";
 import { safeErrorMessage } from "../kernel/log-safe.js";
@@ -94,7 +94,7 @@ app.get("/api/overview", (_req, res) => {
     ledger,
     meter: meterSummary(PRICES),
     paymentMetrics: paymentMetrics(),
-    units: Object.values(UNIT_MANIFESTS).map(({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion }) => ({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion })),
+    units: listUnitStates().map(({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion }) => ({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion })),
     proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),
     artifacts: listArtifacts().slice(0, 20),
     products: listProducts(),

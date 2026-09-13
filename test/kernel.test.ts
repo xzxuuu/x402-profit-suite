@@ -16,6 +16,8 @@ import { openPaperPosition } from "../src/kernel/assets.js";
 import { connector, assertConnectorUse } from "../src/kernel/connectors.js";
 import { runModel } from "../src/agents/model.js";
 import { validateProductProvenance } from "../src/kernel/products.js";
+import { getUnitState, setUnitStatus } from "../src/kernel/unit-state.js";
+import { runUnitCycle } from "../src/agents/cycle.js";
 
 function tempRoot(prefix: string): string {
   return mkdtempSync(path.join(tmpdir(), prefix));
@@ -212,6 +214,17 @@ test("job locks serialize cycle work and vertical boundaries remain explicit", (
   assert.throws(() => assertAuthorizedTarget(target.id, "repo:other/project", "code-review"), /outside/);
   assert.equal(openPaperPosition({ asset: "BTC", chain: "bitcoin", side: "long", quantityAtomic: "1", decimals: 8, entryUsdMicros: 100_000_000 }).unitId, "markets");
   assert.throws(() => recordTrade("BTC", "long", 6, 0, "oversize direct paper trade"), /size \$6/);
+});
+
+test("unit lifecycle state persists and paused or killed units do not cycle", async () => {
+  resetDatabaseForTests();
+  assert.equal(getUnitState("data").status, "active");
+  assert.equal(setUnitStatus("data", "paused").status, "paused");
+  assert.equal(getUnitState("data").status, "paused");
+  assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
+  assert.throws(() => setUnitStatus("kernel", "paused"), /kernel unit cannot/);
+  assert.equal(setUnitStatus("data", "killed").status, "killed");
+  assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
 });
 
 test.after(() => {

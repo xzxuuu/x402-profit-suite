@@ -4,6 +4,7 @@ import { listRecords } from "../kernel/records.js";
 import { putSourceSnapshot } from "../kernel/snapshots.js";
 import { createProposal } from "../kernel/proposals.js";
 import { assertUnitId } from "../kernel/units.js";
+import { getUnitState } from "../kernel/unit-state.js";
 import type { UnitId } from "../kernel/types.js";
 import { listFreelanceJobs } from "../kernel/jobs.js";
 import { listSecurityTargets } from "../kernel/security.js";
@@ -40,6 +41,8 @@ export interface CycleResult { unitId: UnitId; proposalId?: string; status: "pro
 
 export async function runUnitCycle(rawUnit: string): Promise<CycleResult> {
   const unitId = assertUnitId(rawUnit);
+  const unit = getUnitState(unitId);
+  if (unit.status === "paused" || unit.status === "killed") return { unitId, status: "skipped" };
   if (unitId === "security") {
     const active = listSecurityTargets("active").some((target) => Date.parse(target.authorizationExpiresAt) > Date.now());
     if (!active) return { unitId, status: "skipped" };
