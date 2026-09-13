@@ -31,8 +31,14 @@ const LOG_PATH = new URL("../data/pnl.log", import.meta.url);
 // repo copy on first boot so history survives across deploys.
 const SEED_PATH = new URL("../data-seed/ledger.json", import.meta.url);
 
-function ensureDataDir() {
-  const dir = new URL("../data/", import.meta.url);
+export interface LedgerStorage {
+  ledgerPath?: URL;
+  logPath?: URL;
+  seedPath?: URL;
+}
+
+function ensureDataDir(ledgerPath: URL = LEDGER_PATH) {
+  const dir = new URL("./", ledgerPath);
   try {
     mkdirSync(dir, { recursive: true });
   } catch {}
@@ -40,7 +46,7 @@ function ensureDataDir() {
 
 // Units are derived-only: rebuilt from entries on every load so the persisted
 // cache can never disagree with the event log (Codex round-2 #17).
-function reconcile(s: LedgerState): LedgerState {
+export function reconcile(s: LedgerState): LedgerState {
   if (!s.units) s.units = {};
   for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
     if (!(e as any).unit) (e as any).unit = "holdco";
@@ -60,16 +66,18 @@ function reconcile(s: LedgerState): LedgerState {
   return s;
 }
 
-export function loadLedger(): LedgerState {
-  ensureDataDir();
-  if (!existsSync(LEDGER_PATH)) {
+export function loadLedger(storage: LedgerStorage = {}): LedgerState {
+  const ledgerPath = storage.ledgerPath ?? LEDGER_PATH;
+  const seedPath = storage.seedPath ?? SEED_PATH;
+  ensureDataDir(ledgerPath);
+  if (!existsSync(ledgerPath)) {
     // First boot: parse seed (or fresh init) IN MEMORY, reconcile, then persist
     // exactly once through the atomic writer. No raw-seed file is ever written,
     // and a failed first persist throws (fail closed) rather than claiming a
     // repaired state that never landed (Codex round-3).
     let s: LedgerState;
-    if (existsSync(SEED_PATH)) {
-      s = JSON.parse(readFileSync(SEED_PATH, "utf-8")) as LedgerState;
+    if (existsSync(seedPath)) {
+      s = JSON.parse(readFileSync(seedPath, "utf-8")) as LedgerState;
     } else {
       s = {
         startedAt: new Date().toISOString(),
@@ -88,15 +96,15 @@ export function loadLedger(): LedgerState {
       };
     }
     reconcile(s);
-    atomicWriteState(s);
+    atomicWriteState(s, ledgerPath);
     return s;
   }
-  const s = JSON.parse(readFileSync(LEDGER_PATH, "utf-8")) as LedgerState;
+  const s = JSON.parse(readFileSync(ledgerPath, "utf-8")) as LedgerState;
   reconcile(s);
   // Persist the reconciled cache atomically: raw-file consumers (and the seed
   // path on other boots) must never observe stale units (Codex round-2 #17).
   // Failures here are loud: a silently stale cache is worse than a crash.
-  atomicWriteState(s);
+  atomicWriteState(s, ledgerPath);
   return s;
 }
 
@@ -121,18 +129,20 @@ function assertMoney(amount: number, what: string) {
   }
 }
 
-function atomicWriteState(s: LedgerState) {
+export function atomicWriteState(s: LedgerState, ledgerPath: URL = LEDGER_PATH) {
   // Crash-atomic ledger replace: write tmp in same dir, flush, rename.
-  const tmp = LEDGER_PATH.toString().replace(/\.json$/, ".tmp.json");
+  const tmp = ledgerPath.toString().replace(/\.json$/, ".tmp.json");
   const tmpPath = new URL(tmp);
   writeFileSync(tmpPath, JSON.stringify(s, null, 2));
-  renameSync(tmpPath, LEDGER_PATH);
+  renameSync(tmpPath, ledgerPath);
 }
 
-function save(s: LedgerState) {
-  atomicWriteState(s);
+function save(s: LedgerState, storage: LedgerStorage = {}) {
+  const ledgerPath = storage.ledgerPath ?? LEDGER_PATH;
+  const logPath = storage.logPath ?? LOG_PATH;
+  atomicWriteState(s, ledgerPath);
   try {
-    appendFileSync(LOG_PATH, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
+    appendFileSync(logPath, `${new Date().toISOString()} ${JSON.stringify(summary(s))}\n`);
   } catch (e) {
     console.error("[ledger] FATAL: state saved but audit log append failed:", (e as Error).message);
   }

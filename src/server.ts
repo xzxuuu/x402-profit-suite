@@ -1,4 +1,3 @@
-import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, SOL_PAY_TO, HAS_SOL_PAY_TO, PORT, PRICES } from "./config.js";
@@ -32,13 +31,12 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
-  // Bounds the CDN supply chain (Codex #1): page scripts may only come from us
-  // or pinned jsdelivr; exfiltration targets limited to self + Solana RPCs.
-  // unsafe-inline is required (per-request embedded payment JSON); the real fix
-  // is vendored wallet bundles, queued after this.
+  // Browser wallet code is built into same-origin assets; executable scripts
+  // have no CDN or inline-script allowance. The payment object is inert JSON.
+  // Exfiltration targets remain limited to self + the two Solana RPCs.
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'deny'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });

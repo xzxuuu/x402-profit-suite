@@ -1,0 +1,227 @@
+import { createWalletClient, custom, getAddress, type Hex } from "viem";
+import { base, baseSepolia } from "viem/chains";
+import { x402Client } from "@x402/core/client";
+import { encodePaymentSignatureHeader } from "@x402/core/http";
+import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
+import { ExactEvmScheme } from "@x402/evm";
+import { ExactSvmScheme } from "@x402/svm/exact/client";
+import { getDefaultAsset as getSvmDefaultAsset, MAX_MEMO_BYTES } from "@x402/svm";
+import {
+  Connection,
+  PublicKey,
+  VersionedTransaction,
+} from "@solana/web3.js";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddress,
+} from "@solana/spl-token";
+import {
+  address,
+  getBase64EncodedWireTransaction,
+  signatureBytes,
+} from "@solana/kit";
+
+type PaymentRequirement = PaymentRequirements;
+type EthereumProvider = {
+  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
+};
+type PhantomProvider = {
+  isPhantom?: boolean;
+  publicKey: PublicKey | null;
+  connect(): Promise<void>;
+  signTransaction(transaction: VersionedTransaction): Promise<VersionedTransaction>;
+};
+
+declare global {
+  interface Window {
+    ethereum?: EthereumProvider;
+    solana?: PhantomProvider;
+  }
+}
+
+const MAX_PAYMENT_ATOMIC_UNITS = 100_000n;
+const SOLANA_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+
+const paymentNode = document.getElementById("x402-payment-required");
+let paymentRequired = {} as PaymentRequired;
+let expectedRecipients = { evm: "", solana: "" };
+try {
+  const embedded = JSON.parse(paymentNode?.textContent ?? "{}") as {
+    paymentRequired?: PaymentRequired;
+    expectedRecipients?: { evm?: unknown; solana?: unknown };
+  };
+  paymentRequired = embedded.paymentRequired ?? ({} as PaymentRequired);
+  expectedRecipients = {
+    evm: typeof embedded.expectedRecipients?.evm === "string" ? embedded.expectedRecipients.evm : "",
+    solana: typeof embedded.expectedRecipients?.solana === "string" ? embedded.expectedRecipients.solana : "",
+  };
+} catch {
+  paymentRequired = {} as PaymentRequired;
+}
+
+const output = (text: string) => {
+  const node = document.getElementById("out");
+  if (node) node.textContent = text;
+};
+
+function selectedRequirement(rail: "evm" | "solana"): PaymentRequirement {
+  if (paymentRequired.x402Version !== 2) throw new Error("only x402 version 2 is supported");
+  const req = (paymentRequired.accepts ?? []).find((candidate) => candidate.scheme === "exact" && candidate.network.startsWith(rail === "evm" ? "eip155:" : "solana:"));
+  if (!req) throw new Error(`no exact ${rail} payment option`);
+  if (!/^\d+$/.test(req.amount)) throw new Error("payment amount is malformed");
+  const significant = req.amount.replace(/^0+/, "") || "0";
+  if (significant.length > 6 || (significant.length === 6 && significant > "100000")) throw new Error("payment exceeds the fixed $0.10 USDC cap");
+  const amount = BigInt(significant);
+  if (amount <= 0n || amount > MAX_PAYMENT_ATOMIC_UNITS) throw new Error("payment exceeds the fixed $0.10 USDC cap");
+  if (!Number.isSafeInteger(req.maxTimeoutSeconds) || req.maxTimeoutSeconds <= 0) throw new Error("payment timeout is invalid");
+  if (typeof req.payTo !== "string" || !req.payTo) throw new Error("payment recipient is missing");
+  if (!paymentRequired.resource?.url) throw new Error("payment resource is missing");
+  const resource = new URL(paymentRequired.resource.url, location.href);
+  if (resource.username || resource.password || resource.origin !== location.origin || resource.pathname !== location.pathname || resource.search !== location.search || resource.hash) {
+    throw new Error("payment resource does not match this page");
+  }
+  return req;
+}
+
+function retryOptions(signature: string): RequestInit {
+  const raw = (document.getElementById("body") as HTMLTextAreaElement | null)?.value.trim() ?? "";
+  if (!raw) return { method: "GET", headers: { Accept: "application/json", "PAYMENT-SIGNATURE": signature }, redirect: "error" };
+  return {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "PAYMENT-SIGNATURE": signature },
+    body: raw,
+    redirect: "error",
+  };
+}
+
+function assertEvmRequirement(req: PaymentRequirement): void {
+  if (req.network !== "eip155:8453" && req.network !== "eip155:84532") throw new Error("unsupported Base network");
+  const chainId = Number(req.network.split(":")[1]);
+  const expected = chainId === 8453
+    ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+    : "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+  if (getAddress(req.asset) !== getAddress(expected)) throw new Error("payment asset is not official Base USDC");
+  if (!expectedRecipients.evm || getAddress(req.payTo) !== getAddress(expectedRecipients.evm)) throw new Error("payment recipient does not match the configured seller");
+}
+
+function assertSolanaRequirement(req: PaymentRequirement): void {
+  if (req.network !== SOLANA_MAINNET && req.network !== SOLANA_DEVNET) throw new Error("unsupported Solana cluster");
+  const expected = getSvmDefaultAsset(req.network);
+  if (expected.symbol !== "USDC" || expected.decimals !== 6 || address(req.asset).toString() !== address(expected.asset).toString()) throw new Error("payment asset is not official Solana USDC");
+  if (!expectedRecipients.solana || address(req.payTo).toString() !== address(expectedRecipients.solana).toString()) throw new Error("payment recipient does not match the configured seller");
+  if (typeof req.extra?.feePayer !== "string") throw new Error("Solana fee payer is missing");
+  address(req.extra.feePayer);
+}
+
+function paymentPolicy(req: PaymentRequirement) {
+  return (_version: number, requirements: PaymentRequirement[]) => requirements.filter((candidate) =>
+    candidate.scheme === req.scheme && candidate.network === req.network && candidate.asset === req.asset && candidate.payTo === req.payTo && candidate.amount === req.amount
+  );
+}
+
+async function payEvm(): Promise<void> {
+  const provider = window.ethereum;
+  if (!provider) throw new Error("no browser EVM wallet found");
+  const req = selectedRequirement("evm");
+  assertEvmRequirement(req);
+  const chainId = Number(req.network.split(":")[1]);
+  const chain = chainId === 8453 ? base : baseSepolia;
+  await provider.request({ method: "eth_requestAccounts" });
+  await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: `0x${chainId.toString(16)}` }] });
+  const wallet = createWalletClient({ chain, transport: custom(provider) });
+  const [rawAddress] = await wallet.getAddresses();
+  const from = getAddress(rawAddress) as Hex;
+  if (await wallet.getChainId() !== chainId) throw new Error("wallet is on the wrong EVM network");
+  const signer = {
+    address: from,
+    signTypedData: (message: { domain: Record<string, unknown>; types: Record<string, unknown>; primaryType: string; message: Record<string, unknown> }) =>
+      wallet.signTypedData({ account: from, ...message } as never),
+  };
+  const client = x402Client.fromConfig({
+    schemes: [{ network: req.network, client: new ExactEvmScheme(signer) }],
+    policies: [paymentPolicy(req)],
+    spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] },
+  });
+  output("Sign the USDC authorization in your wallet…");
+  const payload = await client.createPaymentPayload(paymentRequired as never);
+  const signature = encodePaymentSignatureHeader(payload);
+  output("Settling…");
+  const response = await fetch(location.href, retryOptions(signature));
+  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+  output(`HTTP ${response.status} ${(await response.text()).slice(0, 2000)}`);
+}
+
+function base64Bytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promise<void> {
+  const isDevnet = req.network === SOLANA_DEVNET;
+  const connection = new Connection(isDevnet ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com", "confirmed");
+  const mint = new PublicKey(req.asset);
+  const destination = new PublicKey(req.payTo);
+  const mintInfo = await connection.getParsedAccountInfo(mint);
+  const account = mintInfo.value;
+  if (!account || !("parsed" in account.data) || typeof account.data.parsed?.info?.decimals !== "number") throw new Error("cannot read Solana mint metadata");
+  if (account.data.parsed.info.decimals !== 6) throw new Error("Solana mint precision is not six decimals");
+  const tokenProgram = account.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : account.owner.equals(TOKEN_PROGRAM_ID) ? TOKEN_PROGRAM_ID : undefined;
+  if (!tokenProgram) throw new Error("unsupported Solana token program");
+  const destinationAta = await getAssociatedTokenAddress(mint, destination, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
+  if (!(await connection.getAccountInfo(destinationAta))) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
+}
+
+function phantomSigner(provider: PhantomProvider, payer: PublicKey) {
+  const signerAddress = address(payer.toBase58());
+  return {
+    address: signerAddress,
+    signTransactions: async (transactions: readonly { [key: string]: unknown }[]) => {
+      const signed = [];
+      for (const transaction of transactions) {
+        const wire = getBase64EncodedWireTransaction(transaction as never);
+        const unsigned = VersionedTransaction.deserialize(base64Bytes(wire));
+        const signedTransaction = await provider.signTransaction(unsigned);
+        const index = signedTransaction.message.staticAccountKeys.findIndex((key) => key.equals(payer));
+        const signature = signedTransaction.signatures[index];
+        if (!signature || signature.every((byte) => byte === 0)) throw new Error("wallet did not return a payer signature");
+        signed.push({ [signerAddress]: signatureBytes(signature) });
+      }
+      return signed;
+    },
+  };
+}
+
+async function paySolana(): Promise<void> {
+  const provider = window.solana;
+  if (!provider?.isPhantom) throw new Error("install Phantom to pay on Solana");
+  const req = selectedRequirement("solana");
+  assertSolanaRequirement(req);
+  await provider.connect();
+  const payer = provider.publicKey;
+  if (!payer) throw new Error("Phantom did not expose a public key");
+  await assertSellerAta(req, payer);
+  const client = x402Client.fromConfig({
+    schemes: [{ network: req.network, client: new ExactSvmScheme(phantomSigner(provider, payer)) }],
+    policies: [paymentPolicy(req)],
+    spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] },
+  });
+  output(`Sign the USDC transfer in Phantom… (memo limit ${MAX_MEMO_BYTES} bytes)`);
+  const payload = await client.createPaymentPayload(paymentRequired as never);
+  const signature = encodePaymentSignatureHeader(payload);
+  output("Settling…");
+  const response = await fetch(location.href, retryOptions(signature));
+  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+  output(`HTTP ${response.status} ${(await response.text()).slice(0, 2000)}`);
+}
+
+document.getElementById("pay")?.addEventListener("click", () => {
+  payEvm().catch((error) => output(`Failed: ${error instanceof Error ? error.message : String(error)}`));
+});
+document.getElementById("paysol")?.addEventListener("click", () => {
+  paySolana().catch((error) => output(`Solana pay failed: ${error instanceof Error ? error.message : String(error)}`));
+});

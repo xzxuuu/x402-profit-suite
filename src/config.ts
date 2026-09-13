@@ -1,4 +1,8 @@
-import "dotenv/config";
+import { config as loadDotenv } from "dotenv";
+
+// Security tests use synthetic process.env values and must not read a real
+// credential-bearing checkout .env. Normal development/production loads it.
+if (process.env.NODE_ENV !== "test") loadDotenv();
 
 // Fail-closed configuration (Codex #6, #7): invalid values throw at import,
 // production startup aborts without complete valid credentials.

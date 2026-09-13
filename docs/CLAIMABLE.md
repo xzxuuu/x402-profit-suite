@@ -1,6 +1,6 @@
 # Claimable NOW — no deploy, no funding needed
 
-Test setup: DONE. `npm run verify` 5/5 pass. Server free-mode works on :8402
+Test setup: DONE. `npm run verify:live` covers the best-effort live checks. Server free-mode works on :8402 in development only.
 with `X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76`.
 Ledger equity $100 intact. Full log: `data/ledger.json`.
 
@@ -39,15 +39,17 @@ curl -X POST https://www.task-bounty.com/api/v1/solver/payout-method \
 # filter: typescript/python, min $25, must have tests
 ```
 
-## 3. Testnen faucet + CDP test keys (no real money)
+## 3. Testnet buyer checks (no real money by default)
 
 ```bash
-# portal.cdp.coinbase.com → API keys (testnet). Then in .env:
-CDP_API_KEY_ID=...  CDP_API_KEY_SECRET=...  CDP_WALLET_SECRET=...
-X402_ENV=development   # Base Sepolia
+# Start the app in development mode with seller configuration as needed:
+X402_ENV=development   # Base Sepolia + Solana devnet
 npm run dev
 curl -i "http://localhost:8402/api/summarize?url=https://example.com"  # want 402
-npx tsx src/buyer-agent.ts   # prints payer address → fund via CDP faucet USDC base-sepolia
+# Buyer dry run: validates the 402 without loading a payer key or signing:
+npm run paytest -- http://localhost:8402/api/summarize?url=https://example.com --network base-sepolia
+# Testnet spending is a separate explicit step and requires --spend plus a
+# local EVM_PRIVATE_KEY or SOL_PAYER_KEY; the fixed ceiling is $0.10.
 ```
 
 ## 4. Freelance samples (generated free-mode, pitch today)
@@ -59,7 +61,7 @@ Pitch: "$50 repo audit / $80 weekly signal pack, delivery in hours" — produce 
 
 ## Test evidence (2026-09-09)
 
-- verify: ledger-equity, spend-guard, trade-guard, github-stats-live stars=151, signal-pack-live — 5 pass
+- verify:live: ledger-equity, spend-guard, trade-guard, github-stats-live, signal-pack-live — best-effort pass/skip output
 - server :8403 health free-mode payTo set; github-stats + signal-pack returned live JSON
 - buyer dry-run: 2 URLs would-pay $0.05 each (capped, not spent)
 - trader paper: long $5 BTC @ ~$78186, no pnl recorded

@@ -26,24 +26,4 @@ footer{margin-top:48px;color:var(--mut);font-size:13px;text-align:center}
 <h2>Network stats</h2><div class="stats"><pre id="s">loading…</pre></div>
 <h2>Building an agent?</h2><div class="agents">Read the <code>PAYMENT-REQUIRED</code> header on any HTTP 402, pay with any x402 client, retry with <code>PAYMENT-SIGNATURE</code>. Same endpoints, same prices, no key. Discovery via the x402 Bazaar.</div>
 <footer>Being Human ⊙ · bh.dev · payments settle to audited stablecoin contracts · <span id="n"></span></footer>
-</div><script>
-const ex={
-"/api/summarize":{d:"Summarize any public page into key points",u:"/api/summarize?url=https://example.com"},
-"/api/github-stats":{d:"Health check for any GitHub repo",u:"/api/github-stats?repo=coinbase/x402"},
-"/api/signal-pack":{d:"Crypto momentum snapshot, no hype",u:"/api/signal-pack?assets=bitcoin,ethereum,solana"},
-"/api/readme-audit":{d:"README quality score + gaps",u:"/api/readme-audit?repo=coinbase/x402"},
-"/api/summarize-batch":{d:"Summarize up to 10 URLs at once",u:"/api/summarize-batch"},
-"/api/arb-scan":{d:"Cross-venue spread scan (paper signals)",u:"/api/arb-scan?tokens=bitcoin,ethereum&size=5"},
-"/api/treasury-quote":{d:"Live Aave yield quote for your USDC",u:"/api/treasury-quote?amount=100"}};
-fetch("/pricing").then(r=>r.json()).then(p=>{
-const c=document.getElementById("cards");
-for(const [route,price] of Object.entries(p.prices||{})){
-const path=route.replace(/^(GET|POST) /,"");const meta=ex[path]||{d:route,u:path};
-const d=document.createElement("div");d.className="card";
-d.innerHTML="<div><code></code><br><span style='color:var(--mut);font-size:14px'></span> <span class='price'></span></div>";
-d.querySelector("code").textContent=meta.d;d.querySelector("span").textContent="";d.querySelector(".price").textContent=price;
-const a=document.createElement("a");a.className="btn";a.href=meta.u;a.textContent="Try it →";d.appendChild(a);c.appendChild(d);}
-document.getElementById("n").textContent=(p.networks||[]).join(" · ");
-}).catch(()=>{});
-fetch("/stats").then(r=>r.json()).then(s=>{document.getElementById("s").textContent=JSON.stringify(s,null,2);}).catch(()=>{});
-</script></body></html>
+</div><script src="/index.js" defer></script></body></html>

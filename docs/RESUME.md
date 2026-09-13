@@ -18,7 +18,7 @@
 ## Hardening (this wave)
 - SSRF guard on summarize (private ranges + metadata IP blocked per hop)
 - Rate limits: 180/min global, 60/min on /api/*
-- verify.ts: 12 checks (ledger, guards, SSRF, meter, risk, live APIs, treasury)
+- verify.ts: 12 best-effort checks (ledger, guards, SSRF, meter, risk, live APIs, treasury); run with `npm run verify:live`
 
 ## Blocked (needs user, in order)
 1. Coinbase 2FA fix → CDP keys → real 402s (2 cmds + redeploy)
@@ -26,4 +26,4 @@
 3. Optional: X, TaskBounty signup, Railway→GitHub auto-deploy
 
 ## Background cycle on resume
-`npm run watch -- --once` (TaskBounty), signal-pack check, `npm run verify`
+`npm run watch -- --once` (TaskBounty), signal-pack check, `npm run verify:live`

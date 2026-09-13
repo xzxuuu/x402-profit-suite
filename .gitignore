@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 data/*.log
 data/meter.jsonl
 data/recon.json

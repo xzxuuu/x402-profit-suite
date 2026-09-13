@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "dependencies": {
+    "@x402/core": "2.25.0",
+    "@x402/evm": "2.25.0",
+    "@x402/fetch": "2.25.0",
+    "@x402/svm": "2.25.0",
+    "@solana-program/compute-budget": "0.11.0",
+    "@solana-program/token": "0.9.0",
+    "@solana-program/token-2022": "0.6.1",
+    "@solana/kit": "5.5.1",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0",
+    "viem": "2.56.3",
+    "zod": "3.25.76"
+  },
+  "assets": {
+    "index.js": {
+      "sha256": "fdb05d89bb5b0f97615698f60c46d4f5b01a5f7da95d8bf264f97c3205dfa1a1",
+      "bytes": 3142
+    },
+    "paywall.js": {
+      "sha256": "8f542fbeeafd33447f009a07ca116ac9478c1cb9187d3a923221302ec9008bae",
+      "bytes": 2271700
+    }
+  }
+}
