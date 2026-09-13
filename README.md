@@ -100,6 +100,11 @@ npm run units -- set data paused --write-mode --confirm --reason "pause for revi
 # Read → score → propose, once by default; never executes external writes
 npm run cycle -- --unit payments,data,freelance --once
 
+# One bounded Pons V2 discovery scan; read-only RPC, no signing or trading
+npm run pons -- scan
+# Optional local evidence snapshot
+npm run pons -- scan --record
+
 # Proposal lifecycle
 npm run proposals -- list
 npm run proposals -- show <proposal-id>
@@ -121,6 +126,11 @@ approval intact; an explicit reactivation permits execution if the proposal
 and approval are still valid. Status changes do not cancel execution already
 in progress.
 No remote admin API is deployed.
+
+The private Pons monitor observes one Robinhood Chain V2 factory. It records
+launch evidence only; deployment provenance remains `observed-code-only` and
+no simulated or real trading profits are produced. See
+[`docs/PONS-MONITOR.md`](docs/PONS-MONITOR.md) for limits and source references.
 
 ## Unit map
 

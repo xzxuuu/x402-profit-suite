@@ -39,6 +39,7 @@
     "recon": "tsx src/recon.ts",
     "desk": "tsx src/markets.ts",
     "rhc": "tsx src/chains/rhc.ts",
+    "pons": "tsx src/cli-pons.ts",
     "labs": "tsx src/labs.ts",
     "scanlog": "tsx src/scanlog.ts",
     "queue": "tsx src/queue.ts",

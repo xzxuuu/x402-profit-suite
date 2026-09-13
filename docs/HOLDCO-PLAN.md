@@ -144,6 +144,12 @@ inputs. Treasury stores reserve and read-only quote observations; RHC remains a
 testnet scaffold. There is no live trading, yield farming, lending, leverage,
 bridging, deposit, withdrawal, or automatic rebalance path.
 
+`npm run pons -- scan` adds a separate, bounded read-only mainnet discovery
+adapter for one Pons V2 factory. Optional `--record` saves a source snapshot.
+It respects paused/killed markets status, records deployment uncertainty, and
+cannot sign or trade. It does not change the existing RHC testnet scaffold or
+the public Base-only payment surface. See `docs/PONS-MONITOR.md`.
+
 Labs retain the default 20-paid-call/14-day incubation rule. Every experiment
 records a hypothesis, invalidation condition, maximum paper budget, target
 metric, duration, and graduate/pause/kill outcome.
