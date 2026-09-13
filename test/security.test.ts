@@ -29,6 +29,7 @@ import { safeErrorMessage } from "../scripts/lib/log-safe.js";
 import { atomicWriteState, loadLedger, type LedgerState } from "../src/ledger.js";
 import { beingHumanPaywall } from "../src/paywall.js";
 import { createLimiter } from "../src/ratelimit.js";
+import { routeAmount } from "../src/meter.js";
 import { summarizeUrl } from "../src/services/summarize.js";
 
 const BASE_SEPOLIA_RECIPIENT = "0x2222222222222222222222222222222222222222";
@@ -401,6 +402,13 @@ test("SSRF literal and private-range bypass classes stop before fetch", async ()
   } finally {
     globalThis.fetch = oldFetch;
   }
+});
+
+test("meter price lookup retains the HTTP method", () => {
+  const prices = { "GET /api/github-stats": "$0.02", "POST /api/summarize-batch": "$0.10" };
+  assert.equal(routeAmount("GET /api/github-stats", prices), 0.02);
+  assert.equal(routeAmount("POST /api/summarize-batch", prices), 0.1);
+  assert.equal(routeAmount("/api/github-stats", prices), 0);
 });
 
 test("rate limiter stores are isolated and bounded", () => {

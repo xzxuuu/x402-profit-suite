@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, SOL_PAY_TO, HAS_SOL_PAY_TO, PORT, PRICES } from "./config.js";
 import { loadLedger, summary, riskStatus } from "./ledger.js";
-import { recordCall, meterSummary } from "./meter.js";
+import { recordCall, meterSummary, routeAmount } from "./meter.js";
 import { IDENTITY } from "./identity.js";
 import { summarizeUrl } from "./services/summarize.js";
 import { githubStats } from "./services/github-stats.js";
@@ -62,7 +62,7 @@ app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, uptimeSec: Math
 app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
-app.get("/stats", (_req, res) => res.json(meterSummary()));
+app.get("/stats", (_req, res) => res.json(meterSummary(PRICES)));
 app.get("/risk", (_req, res) => res.json(riskStatus()));
 
 // ---- paid handlers (shared by both modes) ----
@@ -180,9 +180,6 @@ async function armX402() {
 // Registered before the x402 middleware; uses res finish hook. No PII.
 // Paid endpoints cost upstream quota, so they get a tighter throttle.
 app.use("/api/", apiLimiter);
-const PRICE_BY_PATH: Record<string, number> = Object.fromEntries(
-  Object.entries(PRICES).map(([k, v]) => [k.replace(/^(GET|POST) /, ""), Number(String(v).replace("$", ""))])
-);
 app.use("/api/", (req, res, next) => {
   const start = Date.now();
   res.on("finish", () => {
@@ -190,7 +187,7 @@ app.use("/api/", (req, res, next) => {
       const route = `${req.method} ${req.path}`;
       const rawRef = String(req.query.ref ?? "");
       const ref = /^[A-Za-z0-9-_]{1,64}$/.test(rawRef) ? rawRef : ""; // allowlisted campaign ids only (Codex #9)
-      recordCall(route, NETWORKS[0] ?? "unknown", PRICE_BY_PATH[`${req.method} ${req.path}`] ?? 0, res.statusCode < 400, Date.now() - start, ref);
+      recordCall(route, NETWORKS[0] ?? "unknown", routeAmount(route, PRICES), res.statusCode < 400, Date.now() - start, ref);
     } catch {}
   });
   next();
