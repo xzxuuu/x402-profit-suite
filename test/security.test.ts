@@ -629,6 +629,10 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.doesNotMatch(serverSource, /script-src[^\n]*cdn\.jsdelivr/);
   assert.doesNotMatch(serverSource, /script-src\s+[^;]*unsafe-inline/);
   assert.match(dockerfile, /COPY scripts \.\/scripts/);
+  assert.match(dockerfile, /COPY data\/ledger\.json \.\/data-seed\/ledger\.json/);
+  assert.doesNotMatch(dockerfile, /COPY data \.\/data-seed/);
+  assert.match(dockerfile, /if \[ -f \/app\/data\/holdco\.sqlite \]; then :;/);
+  assert.match(dockerfile, /elif \[ -f \/app\/data\/ledger\.json \]; then/);
   assert.match(gitignore, /^\.env\.\*$/m);
   assert.match(gitignore, /^!\.env\.example$/m);
   assert.match(dockerignore, /^\.env\.\*$/m);
