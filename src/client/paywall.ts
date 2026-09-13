@@ -38,6 +38,7 @@ type PhantomProvider = {
 declare global {
   interface Window {
     ethereum?: EthereumProvider;
+    phantom?: { solana?: PhantomProvider };
     solana?: PhantomProvider;
   }
 }
@@ -310,36 +311,44 @@ function sameNumbers(left: readonly number[], right: readonly number[]): boolean
 function solanaMessageChangeKind(left: VersionedTransaction["message"], right: VersionedTransaction["message"]): string {
   const before = left as SolanaMessageShape;
   const after = right as SolanaMessageShape;
+  const changes: string[] = [];
   if (before.version !== after.version) return "version";
   const headerChanges = [
     before.header.numRequiredSignatures !== after.header.numRequiredSignatures ? "required_signatures" : "",
     before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ? "readonly_signed" : "",
     before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts ? "readonly_unsigned" : "",
   ].filter(Boolean);
-  if (headerChanges.length > 0) return `header_${headerChanges.join("+")}`;
-  if (before.recentBlockhash !== after.recentBlockhash) return "recent_blockhash";
+  if (headerChanges.length > 0) changes.push(`header_${headerChanges.join("+")}`);
+  if (before.recentBlockhash !== after.recentBlockhash) changes.push("recent_blockhash");
   if (before.staticAccountKeys.length !== after.staticAccountKeys.length ||
       before.staticAccountKeys.some((key, index) => !key.equals(after.staticAccountKeys[index]!))) {
-    return "account_keys";
+    changes.push("account_keys");
   }
-  if (before.compiledInstructions.length !== after.compiledInstructions.length) return "instruction_count";
-  for (let index = 0; index < before.compiledInstructions.length; index += 1) {
-    const previous = before.compiledInstructions[index]!;
-    const current = after.compiledInstructions[index]!;
-    if (previous.programIdIndex !== current.programIdIndex) return "instruction_program";
-    if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) return "instruction_accounts";
-    if (!sameBytes(previous.data, current.data)) return "instruction_data";
-  }
-  if (before.addressTableLookups.length !== after.addressTableLookups.length) return "address_table_lookups";
-  for (let index = 0; index < before.addressTableLookups.length; index += 1) {
-    const previous = before.addressTableLookups[index]!;
-    const current = after.addressTableLookups[index]!;
-    if (!previous.accountKey.equals(current.accountKey) ||
-        !sameNumbers(previous.writableIndexes, current.writableIndexes) ||
-        !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
-      return "address_table_lookups";
+  if (before.compiledInstructions.length !== after.compiledInstructions.length) {
+    changes.push("instruction_count");
+  } else {
+    for (let index = 0; index < before.compiledInstructions.length; index += 1) {
+      const previous = before.compiledInstructions[index]!;
+      const current = after.compiledInstructions[index]!;
+      if (previous.programIdIndex !== current.programIdIndex) changes.push("instruction_program");
+      if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
+      if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
     }
   }
+  if (before.addressTableLookups.length !== after.addressTableLookups.length) {
+    changes.push("address_table_lookups");
+  } else {
+    for (let index = 0; index < before.addressTableLookups.length; index += 1) {
+      const previous = before.addressTableLookups[index]!;
+      const current = after.addressTableLookups[index]!;
+      if (!previous.accountKey.equals(current.accountKey) ||
+          !sameNumbers(previous.writableIndexes, current.writableIndexes) ||
+          !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
+        changes.push("address_table_lookups");
+      }
+    }
+  }
+  if (changes.length > 0) return [...new Set(changes)].join("+");
   return "message_encoding";
 }
 
@@ -399,7 +408,7 @@ function phantomSigner(provider: PhantomProvider, payer: PublicKey) {
 }
 
 async function paySolana(): Promise<void> {
-  const provider = window.solana;
+  const provider = window.phantom?.solana ?? window.solana;
   if (!provider?.isPhantom) throw new Error("install Phantom to pay on Solana");
   const req = selectedRequirement("solana");
   assertSolanaRequirement(req);

@@ -60958,33 +60958,41 @@ Message: ${transactionMessage}.
   function solanaMessageChangeKind(left, right) {
     const before = left;
     const after = right;
+    const changes = [];
     if (before.version !== after.version) return "version";
     const headerChanges = [
       before.header.numRequiredSignatures !== after.header.numRequiredSignatures ? "required_signatures" : "",
       before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ? "readonly_signed" : "",
       before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts ? "readonly_unsigned" : ""
     ].filter(Boolean);
-    if (headerChanges.length > 0) return `header_${headerChanges.join("+")}`;
-    if (before.recentBlockhash !== after.recentBlockhash) return "recent_blockhash";
+    if (headerChanges.length > 0) changes.push(`header_${headerChanges.join("+")}`);
+    if (before.recentBlockhash !== after.recentBlockhash) changes.push("recent_blockhash");
     if (before.staticAccountKeys.length !== after.staticAccountKeys.length || before.staticAccountKeys.some((key, index2) => !key.equals(after.staticAccountKeys[index2]))) {
-      return "account_keys";
+      changes.push("account_keys");
     }
-    if (before.compiledInstructions.length !== after.compiledInstructions.length) return "instruction_count";
-    for (let index2 = 0; index2 < before.compiledInstructions.length; index2 += 1) {
-      const previous = before.compiledInstructions[index2];
-      const current = after.compiledInstructions[index2];
-      if (previous.programIdIndex !== current.programIdIndex) return "instruction_program";
-      if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) return "instruction_accounts";
-      if (!sameBytes(previous.data, current.data)) return "instruction_data";
-    }
-    if (before.addressTableLookups.length !== after.addressTableLookups.length) return "address_table_lookups";
-    for (let index2 = 0; index2 < before.addressTableLookups.length; index2 += 1) {
-      const previous = before.addressTableLookups[index2];
-      const current = after.addressTableLookups[index2];
-      if (!previous.accountKey.equals(current.accountKey) || !sameNumbers(previous.writableIndexes, current.writableIndexes) || !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
-        return "address_table_lookups";
+    if (before.compiledInstructions.length !== after.compiledInstructions.length) {
+      changes.push("instruction_count");
+    } else {
+      for (let index2 = 0; index2 < before.compiledInstructions.length; index2 += 1) {
+        const previous = before.compiledInstructions[index2];
+        const current = after.compiledInstructions[index2];
+        if (previous.programIdIndex !== current.programIdIndex) changes.push("instruction_program");
+        if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
+        if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
       }
     }
+    if (before.addressTableLookups.length !== after.addressTableLookups.length) {
+      changes.push("address_table_lookups");
+    } else {
+      for (let index2 = 0; index2 < before.addressTableLookups.length; index2 += 1) {
+        const previous = before.addressTableLookups[index2];
+        const current = after.addressTableLookups[index2];
+        if (!previous.accountKey.equals(current.accountKey) || !sameNumbers(previous.writableIndexes, current.writableIndexes) || !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
+          changes.push("address_table_lookups");
+        }
+      }
+    }
+    if (changes.length > 0) return [...new Set(changes)].join("+");
     return "message_encoding";
   }
   async function assertSellerAta(req, payer) {
@@ -61041,7 +61049,7 @@ Message: ${transactionMessage}.
     };
   }
   async function paySolana() {
-    const provider = window.solana;
+    const provider = window.phantom?.solana ?? window.solana;
     if (!provider?.isPhantom) throw new Error("install Phantom to pay on Solana");
     const req = selectedRequirement("solana");
     assertSolanaRequirement(req);
