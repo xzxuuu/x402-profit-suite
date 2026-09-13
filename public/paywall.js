@@ -60949,6 +60949,41 @@ Message: ${transactionMessage}.
       state: bytes[TOKEN_ACCOUNT_STATE_OFFSET]
     };
   }
+  function sameBytes(left, right) {
+    return left.length === right.length && left.every((byte, index2) => byte === right[index2]);
+  }
+  function sameNumbers(left, right) {
+    return left.length === right.length && left.every((value, index2) => value === right[index2]);
+  }
+  function solanaMessageChangeKind(left, right) {
+    const before = left;
+    const after = right;
+    if (before.version !== after.version) return "version";
+    if (before.header.numRequiredSignatures !== after.header.numRequiredSignatures || before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts || before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts) {
+      return "header";
+    }
+    if (before.recentBlockhash !== after.recentBlockhash) return "recent_blockhash";
+    if (before.staticAccountKeys.length !== after.staticAccountKeys.length || before.staticAccountKeys.some((key, index2) => !key.equals(after.staticAccountKeys[index2]))) {
+      return "account_keys";
+    }
+    if (before.compiledInstructions.length !== after.compiledInstructions.length) return "instruction_count";
+    for (let index2 = 0; index2 < before.compiledInstructions.length; index2 += 1) {
+      const previous = before.compiledInstructions[index2];
+      const current = after.compiledInstructions[index2];
+      if (previous.programIdIndex !== current.programIdIndex) return "instruction_program";
+      if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) return "instruction_accounts";
+      if (!sameBytes(previous.data, current.data)) return "instruction_data";
+    }
+    if (before.addressTableLookups.length !== after.addressTableLookups.length) return "address_table_lookups";
+    for (let index2 = 0; index2 < before.addressTableLookups.length; index2 += 1) {
+      const previous = before.addressTableLookups[index2];
+      const current = after.addressTableLookups[index2];
+      if (!previous.accountKey.equals(current.accountKey) || !sameNumbers(previous.writableIndexes, current.writableIndexes) || !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
+        return "address_table_lookups";
+      }
+    }
+    return "message_encoding";
+  }
   async function assertSellerAta(req, payer) {
     const isDevnet = req.network === SOLANA_DEVNET;
     const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
@@ -60990,7 +61025,7 @@ Message: ${transactionMessage}.
           const unsignedMessage = unsigned.message.serialize();
           const signedMessage = signedTransaction.message.serialize();
           if (unsignedMessage.length !== signedMessage.length || unsignedMessage.some((byte, index2) => byte !== signedMessage[index2])) {
-            throw new Error("wallet changed the Solana transaction while signing");
+            throw new Error(`wallet changed the Solana transaction while signing (${solanaMessageChangeKind(unsigned.message, signedTransaction.message)})`);
           }
           const signerIndex = Object.keys(transaction.signatures ?? {}).indexOf(signerAddress);
           if (signerIndex < 0 || signerIndex >= signedTransaction.signatures.length) throw new Error("wallet signer is not required by the transaction");

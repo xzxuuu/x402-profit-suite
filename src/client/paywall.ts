@@ -278,6 +278,70 @@ function readTokenAccount(info: RpcAccountInfo | null, tokenProgram: PublicKey):
   };
 }
 
+type SolanaMessageShape = {
+  version: string | number;
+  header: {
+    numRequiredSignatures: number;
+    numReadonlySignedAccounts: number;
+    numReadonlyUnsignedAccounts: number;
+  };
+  recentBlockhash: string;
+  staticAccountKeys: readonly PublicKey[];
+  compiledInstructions: readonly {
+    programIdIndex: number;
+    accountKeyIndexes: readonly number[];
+    data: Uint8Array;
+  }[];
+  addressTableLookups: readonly {
+    accountKey: PublicKey;
+    writableIndexes: readonly number[];
+    readonlyIndexes: readonly number[];
+  }[];
+};
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+function sameNumbers(left: readonly number[], right: readonly number[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function solanaMessageChangeKind(left: VersionedTransaction["message"], right: VersionedTransaction["message"]): string {
+  const before = left as SolanaMessageShape;
+  const after = right as SolanaMessageShape;
+  if (before.version !== after.version) return "version";
+  if (before.header.numRequiredSignatures !== after.header.numRequiredSignatures ||
+      before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ||
+      before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts) {
+    return "header";
+  }
+  if (before.recentBlockhash !== after.recentBlockhash) return "recent_blockhash";
+  if (before.staticAccountKeys.length !== after.staticAccountKeys.length ||
+      before.staticAccountKeys.some((key, index) => !key.equals(after.staticAccountKeys[index]!))) {
+    return "account_keys";
+  }
+  if (before.compiledInstructions.length !== after.compiledInstructions.length) return "instruction_count";
+  for (let index = 0; index < before.compiledInstructions.length; index += 1) {
+    const previous = before.compiledInstructions[index]!;
+    const current = after.compiledInstructions[index]!;
+    if (previous.programIdIndex !== current.programIdIndex) return "instruction_program";
+    if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) return "instruction_accounts";
+    if (!sameBytes(previous.data, current.data)) return "instruction_data";
+  }
+  if (before.addressTableLookups.length !== after.addressTableLookups.length) return "address_table_lookups";
+  for (let index = 0; index < before.addressTableLookups.length; index += 1) {
+    const previous = before.addressTableLookups[index]!;
+    const current = after.addressTableLookups[index]!;
+    if (!previous.accountKey.equals(current.accountKey) ||
+        !sameNumbers(previous.writableIndexes, current.writableIndexes) ||
+        !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
+      return "address_table_lookups";
+    }
+  }
+  return "message_encoding";
+}
+
 async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promise<void> {
   const isDevnet = req.network === SOLANA_DEVNET;
   const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
@@ -320,7 +384,7 @@ function phantomSigner(provider: PhantomProvider, payer: PublicKey) {
         const unsignedMessage = unsigned.message.serialize();
         const signedMessage = signedTransaction.message.serialize();
         if (unsignedMessage.length !== signedMessage.length || unsignedMessage.some((byte, index) => byte !== signedMessage[index])) {
-          throw new Error("wallet changed the Solana transaction while signing");
+          throw new Error(`wallet changed the Solana transaction while signing (${solanaMessageChangeKind(unsigned.message, signedTransaction.message)})`);
         }
         const signerIndex = Object.keys((transaction as { signatures?: unknown }).signatures ?? {}).indexOf(signerAddress);
         if (signerIndex < 0 || signerIndex >= signedTransaction.signatures.length) throw new Error("wallet signer is not required by the transaction");
