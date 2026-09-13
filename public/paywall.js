@@ -60432,6 +60432,10 @@ Message: ${transactionMessage}.
   var MAX_PAYMENT_ATOMIC_UNITS = 100000n;
   var SOLANA_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
   var SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+  var SOLANA_RPC_URLS = {
+    [SOLANA_MAINNET]: "https://solana-rpc.publicnode.com",
+    [SOLANA_DEVNET]: "https://api.devnet.solana.com"
+  };
   var paymentNode = document.getElementById("x402-payment-required");
   var paymentRequired = {};
   var expectedRecipients = { evm: "", solana: "" };
@@ -60492,6 +60496,11 @@ Message: ${transactionMessage}.
     if (typeof req.extra?.feePayer !== "string") throw new Error("Solana fee payer is missing");
     address(req.extra.feePayer);
   }
+  function solanaRpcUrl(network) {
+    const url = SOLANA_RPC_URLS[network];
+    if (!url) throw new Error("unsupported Solana cluster");
+    return url;
+  }
   function paymentPolicy(req) {
     return (_version, requirements) => requirements.filter(
       (candidate) => candidate.scheme === req.scheme && candidate.network === req.network && candidate.asset === req.asset && candidate.payTo === req.payTo && candidate.amount === req.amount
@@ -60535,7 +60544,7 @@ Message: ${transactionMessage}.
   }
   async function assertSellerAta(req, payer) {
     const isDevnet = req.network === SOLANA_DEVNET;
-    const connection = new Connection(isDevnet ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com", "confirmed");
+    const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
     const mint = new PublicKey(req.asset);
     const destination = new PublicKey(req.payTo);
     const mintInfo = await connection.getParsedAccountInfo(mint);
@@ -60576,7 +60585,7 @@ Message: ${transactionMessage}.
     if (!payer) throw new Error("Phantom did not expose a public key");
     await assertSellerAta(req, payer);
     const client = x402Client.fromConfig({
-      schemes: [{ network: req.network, client: new ExactSvmScheme(phantomSigner(provider, payer)) }],
+      schemes: [{ network: req.network, client: new ExactSvmScheme(phantomSigner(provider, payer), { rpcUrl: solanaRpcUrl(req.network) }) }],
       policies: [paymentPolicy(req)],
       spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] }
     });

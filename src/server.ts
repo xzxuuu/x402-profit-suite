@@ -33,10 +33,10 @@ app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   // Browser wallet code is built into same-origin assets; executable scripts
   // have no CDN or inline-script allowance. The payment object is inert JSON.
-  // Exfiltration targets remain limited to self + the two Solana RPCs.
+  // Exfiltration targets remain limited to self + the browser wallet RPCs.
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://solana-rpc.publicnode.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });

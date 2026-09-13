@@ -468,6 +468,10 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(paywallServerSource, /expectedRecipients/);
   assert.match(indexSource, /textContent/);
   assert.match(serverSource, /script-src 'self';/);
+  assert.match(paywallSource, /\[SOLANA_MAINNET\]: "https:\/\/solana-rpc\.publicnode\.com"/);
+  assert.match(paywallSource, /ExactSvmScheme\(phantomSigner\(provider, payer\), \{ rpcUrl: solanaRpcUrl\(req\.network\) \}\)/);
+  assert.match(serverSource, /connect-src 'self' https:\/\/solana-rpc\.publicnode\.com https:\/\/api\.devnet\.solana\.com/);
+  assert.doesNotMatch(serverSource, /connect-src[^;]*api\.mainnet-beta\.solana\.com/);
   assert.doesNotMatch(serverSource, /script-src[^\n]*cdn\.jsdelivr/);
   assert.doesNotMatch(serverSource, /script-src\s+[^;]*unsafe-inline/);
   assert.match(dockerfile, /COPY scripts \.\/scripts/);

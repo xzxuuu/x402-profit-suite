@@ -44,6 +44,13 @@ declare global {
 const MAX_PAYMENT_ATOMIC_UNITS = 100_000n;
 const SOLANA_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 const SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+// The Solana Labs public mainnet endpoint currently rejects browser-origin
+// JSON-RPC POSTs with HTTP 403. PublicNode is a fixed, read-only RPC boundary
+// for browser mint/account/blockhash reads; it does not receive wallet keys.
+const SOLANA_RPC_URLS: Record<string, string> = {
+  [SOLANA_MAINNET]: "https://solana-rpc.publicnode.com",
+  [SOLANA_DEVNET]: "https://api.devnet.solana.com",
+};
 
 const paymentNode = document.getElementById("x402-payment-required");
 let paymentRequired = {} as PaymentRequired;
@@ -116,6 +123,12 @@ function assertSolanaRequirement(req: PaymentRequirement): void {
   address(req.extra.feePayer);
 }
 
+function solanaRpcUrl(network: string): string {
+  const url = SOLANA_RPC_URLS[network];
+  if (!url) throw new Error("unsupported Solana cluster");
+  return url;
+}
+
 function paymentPolicy(req: PaymentRequirement) {
   return (_version: number, requirements: PaymentRequirement[]) => requirements.filter((candidate) =>
     candidate.scheme === req.scheme && candidate.network === req.network && candidate.asset === req.asset && candidate.payTo === req.payTo && candidate.amount === req.amount
@@ -163,7 +176,7 @@ function base64Bytes(value: string): Uint8Array {
 
 async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promise<void> {
   const isDevnet = req.network === SOLANA_DEVNET;
-  const connection = new Connection(isDevnet ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com", "confirmed");
+  const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
   const mint = new PublicKey(req.asset);
   const destination = new PublicKey(req.payTo);
   const mintInfo = await connection.getParsedAccountInfo(mint);
@@ -206,7 +219,7 @@ async function paySolana(): Promise<void> {
   if (!payer) throw new Error("Phantom did not expose a public key");
   await assertSellerAta(req, payer);
   const client = x402Client.fromConfig({
-    schemes: [{ network: req.network, client: new ExactSvmScheme(phantomSigner(provider, payer)) }],
+    schemes: [{ network: req.network, client: new ExactSvmScheme(phantomSigner(provider, payer), { rpcUrl: solanaRpcUrl(req.network) }) }],
     policies: [paymentPolicy(req)],
     spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] },
   });

@@ -30,9 +30,12 @@ and SHA-256 manifest; the jsdelivr executable-script residual is removed.
    8s timeout. Probe: DNS rebinding (resolve vs fetch TOCTOU — known residual risk),
    redirect-to-metadata, oversized/slowloris.
 4. **Trust boundaries** — CDP facilitator (verify/settle), public RPCs
-   (mainnet.base.org, api.mainnet-beta.solana.com), CoinGecko/DEX Screener/GitHub
+   (mainnet.base.org, api.mainnet-beta.solana.com, and the browser paywall's
+   CORS-enabled solana-rpc.publicnode.com), CoinGecko/DEX Screener/GitHub
    (read-only data), and locally generated wallet bundles. No custodied buyer
-   keys are placed server-side or in browser assets.
+   keys are placed server-side or in browser assets. The browser RPC is used
+   only for read-only mint/account/blockhash queries needed by the official SVM
+   client; wallet signing and settlement remain separate.
 5. **Ledger integrity** — file JSON at `data/` (Railway volume + repo seed).
    `recordEarn`/`recordSpend` and the reconciled load paths use synchronous
    temp-file-plus-rename persistence, so mutations and repaired derived units
