@@ -60815,20 +60815,29 @@ Message: ${transactionMessage}.
     if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
     return response;
   };
-  function safeSettlementReason(response) {
-    const encoded = response.headers.get("PAYMENT-RESPONSE");
-    if (!encoded || encoded.length > 4096) return "";
-    try {
-      const decoded = decodePaymentResponseHeader(encoded);
-      return typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason) ? decoded.errorReason : "";
-    } catch {
-      return "";
+  function safePaymentFailureReason(response) {
+    const settlement = response.headers.get("PAYMENT-RESPONSE") ?? response.headers.get("X-PAYMENT-RESPONSE");
+    if (settlement && settlement.length <= 4096) {
+      try {
+        const decoded = decodePaymentResponseHeader(settlement);
+        if (typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason)) return decoded.errorReason;
+      } catch {
+      }
     }
+    const required = response.headers.get("PAYMENT-REQUIRED");
+    if (required && required.length <= 4096) {
+      try {
+        const decoded = decodePaymentRequiredHeader(required);
+        if (typeof decoded.error === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.error)) return decoded.error;
+      } catch {
+      }
+    }
+    return "";
   }
   async function showPaymentResponse(response) {
     if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
     const body = (await response.text()).slice(0, 2e3);
-    const reason = safeSettlementReason(response);
+    const reason = safePaymentFailureReason(response);
     const status = response.status === 402 && !reason ? "payment failed without a protocol reason" : reason;
     output(`HTTP ${response.status}${status ? ` ${status}` : ""}${body ? ` ${body}` : ""}`);
   }

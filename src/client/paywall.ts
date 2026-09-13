@@ -1,7 +1,7 @@
 import { createWalletClient, custom, getAddress, type Hex } from "viem";
 import { base, baseSepolia } from "viem/chains";
 import { x402Client } from "@x402/core/client";
-import { decodePaymentResponseHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm";
 import { wrapFetchWithPayment } from "@x402/fetch";
@@ -120,23 +120,28 @@ const guardedBrowserFetch: typeof fetch = async (input, init) => {
   return response;
 };
 
-function safeSettlementReason(response: Response): string {
-  const encoded = response.headers.get("PAYMENT-RESPONSE");
-  if (!encoded || encoded.length > 4096) return "";
-  try {
-    const decoded = decodePaymentResponseHeader(encoded) as { errorReason?: unknown };
-    return typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason)
-      ? decoded.errorReason
-      : "";
-  } catch {
-    return "";
+function safePaymentFailureReason(response: Response): string {
+  const settlement = response.headers.get("PAYMENT-RESPONSE") ?? response.headers.get("X-PAYMENT-RESPONSE");
+  if (settlement && settlement.length <= 4096) {
+    try {
+      const decoded = decodePaymentResponseHeader(settlement) as { errorReason?: unknown };
+      if (typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason)) return decoded.errorReason;
+    } catch {}
   }
+  const required = response.headers.get("PAYMENT-REQUIRED");
+  if (required && required.length <= 4096) {
+    try {
+      const decoded = decodePaymentRequiredHeader(required) as { error?: unknown };
+      if (typeof decoded.error === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.error)) return decoded.error;
+    } catch {}
+  }
+  return "";
 }
 
 async function showPaymentResponse(response: Response): Promise<void> {
   if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
   const body = (await response.text()).slice(0, 2000);
-  const reason = safeSettlementReason(response);
+  const reason = safePaymentFailureReason(response);
   const status = response.status === 402 && !reason ? "payment failed without a protocol reason" : reason;
   output(`HTTP ${response.status}${status ? ` ${status}` : ""}${body ? ` ${body}` : ""}`);
 }

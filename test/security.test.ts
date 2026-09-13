@@ -466,7 +466,9 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.doesNotMatch(paywallSource, /innerHTML|document\.write/);
   assert.match(paywallSource, /textContent/);
   assert.match(paywallSource, /wrapFetchWithPayment\(guardedBrowserFetch, client\)/);
+  assert.match(paywallSource, /decodePaymentRequiredHeader/);
   assert.match(paywallSource, /decodePaymentResponseHeader/);
+  assert.match(paywallSource, /safePaymentFailureReason/);
   assert.doesNotMatch(paywallSource, /encodePaymentSignatureHeader|retryOptions\(/);
   assert.match(paywallSource, /payment failed without a protocol reason/);
   assert.match(paywallServerSource, /expectedRecipients/);
