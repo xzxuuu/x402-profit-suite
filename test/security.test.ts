@@ -470,8 +470,10 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(paywallSource, /decodePaymentResponseHeader/);
   assert.match(paywallSource, /safePaymentFailureReason/);
   assert.match(paywallSource, /protocolCode/);
-  assert.match(paywallSource, /unpackMint/);
-  assert.match(paywallSource, /unpackAccount/);
+  assert.match(paywallSource, /readMintDecimals/);
+  assert.match(paywallSource, /readTokenAccount/);
+  assert.match(paywallSource, /readU64Le/);
+  assert.doesNotMatch(paywallSource, /unpackMint|unpackAccount|getTokenAccountBalance/);
   assert.doesNotMatch(paywallSource, /getTokenAccountBalance/);
   assert.match(paywallSource, /Object\.keys\(\(transaction as \{ signatures\?: unknown \}\)\.signatures/);
   assert.doesNotMatch(paywallSource, /signedTransaction\.message\.staticAccountKeys\.findIndex/);

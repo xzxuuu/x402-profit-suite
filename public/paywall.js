@@ -472,14 +472,14 @@
   function getParameterCacheKey(param, type2, structs) {
     let structKey = "";
     if (structs)
-      for (const struct5 of Object.entries(structs)) {
-        if (!struct5)
+      for (const struct3 of Object.entries(structs)) {
+        if (!struct3)
           continue;
         let propertyKey = "";
-        for (const property of struct5[1]) {
+        for (const property of struct3[1]) {
           propertyKey += `[${property.type}${property.name ? `:${property.name}` : ""}]`;
         }
-        structKey += `(${struct5[0]}{${propertyKey}})`;
+        structKey += `(${struct3[0]}{${propertyKey}})`;
       }
     if (type2)
       return `${type2}:${param}${structKey}`;
@@ -13234,9 +13234,9 @@ ${prettyStateOverride(stateOverride)}`;
         getSizeFromValue: (value) => fields.map(([key, codec]) => getEncodedSize(value[key], codec)).reduce((all, one) => all + one, 0),
         maxSize
       } : { fixedSize },
-      write: (struct5, bytes, offset2) => {
+      write: (struct3, bytes, offset2) => {
         fields.forEach(([key, codec]) => {
-          offset2 = codec.write(struct5[key], bytes, offset2);
+          offset2 = codec.write(struct3[key], bytes, offset2);
         });
         return offset2;
       }
@@ -13249,13 +13249,13 @@ ${prettyStateOverride(stateOverride)}`;
     return createDecoder({
       ...fixedSize === null ? { maxSize } : { fixedSize },
       read: (bytes, offset2) => {
-        const struct5 = {};
+        const struct3 = {};
         fields.forEach(([key, codec]) => {
           const [value, newOffset] = codec.read(bytes, offset2);
           offset2 = newOffset;
-          struct5[key] = value;
+          struct3[key] = value;
         });
-        return [struct5, offset2];
+        return [struct3, offset2];
       }
     });
   }
@@ -21215,11 +21215,11 @@ ${prettyStateOverride(stateOverride)}`;
   var init_src = __esm({
     "node_modules/@solana-program/token-2022/dist/src/index.mjs"() {
       init_index_browser37();
-      AccountState = /* @__PURE__ */ ((AccountState22) => {
-        AccountState22[AccountState22["Uninitialized"] = 0] = "Uninitialized";
-        AccountState22[AccountState22["Initialized"] = 1] = "Initialized";
-        AccountState22[AccountState22["Frozen"] = 2] = "Frozen";
-        return AccountState22;
+      AccountState = /* @__PURE__ */ ((AccountState2) => {
+        AccountState2[AccountState2["Uninitialized"] = 0] = "Uninitialized";
+        AccountState2[AccountState2["Initialized"] = 1] = "Initialized";
+        AccountState2[AccountState2["Frozen"] = 2] = "Frozen";
+        return AccountState2;
       })(AccountState || {});
       TOKEN_2022_PROGRAM_ADDRESS = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
       ASSOCIATED_TOKEN_ERROR__INVALID_OWNER = 0;
@@ -34019,9 +34019,9 @@ ${prettyStateOverride(stateOverride)}`;
   init_stringify();
   function serializeTypedData(parameters) {
     const { domain: domain_, message: message_, primaryType, types } = parameters;
-    const normalizeData = (struct5, data_) => {
+    const normalizeData = (struct3, data_) => {
       const data = { ...data_ };
-      for (const param of struct5) {
+      for (const param of struct3) {
         const { name, type: type2 } = param;
         if (type2 === "address")
           data[name] = data[name].toLowerCase();
@@ -34044,8 +34044,8 @@ ${prettyStateOverride(stateOverride)}`;
   }
   function validateTypedData(parameters) {
     const { domain, message, primaryType, types } = parameters;
-    const validateData = (struct5, data) => {
-      for (const param of struct5) {
+    const validateData = (struct3, data) => {
+      for (const param of struct3) {
         const { name, type: type2 } = param;
         const value = data[name];
         const baseType = type2.replace(/(\[[0-9]*\])+$/, "");
@@ -34070,10 +34070,10 @@ ${prettyStateOverride(stateOverride)}`;
               givenSize: size(value)
             });
         }
-        const struct6 = types[type2];
-        if (struct6) {
+        const struct4 = types[type2];
+        if (struct4) {
           validateReference(type2);
-          validateData(struct6, value);
+          validateData(struct4, value);
         }
       }
     };
@@ -34627,14 +34627,14 @@ ${prettyStateOverride(stateOverride)}`;
   function getParameterCacheKey2(param, type2, structs) {
     let structKey = "";
     if (structs)
-      for (const struct5 of Object.entries(structs)) {
-        if (!struct5)
+      for (const struct3 of Object.entries(structs)) {
+        if (!struct3)
           continue;
         let propertyKey = "";
-        for (const property of struct5[1]) {
+        for (const property of struct3[1]) {
           propertyKey += `[${property.type}${property.name ? `:${property.name}` : ""}]`;
         }
-        structKey += `(${struct5[0]}{${propertyKey}})`;
+        structKey += `(${struct3[0]}{${propertyKey}})`;
       }
     if (type2)
       return `${type2}:${param}${structKey}`;
@@ -50974,7 +50974,7 @@ ${prettyStateOverride(stateOverride)}`;
     const { done, value } = input.next();
     return done ? void 0 : value;
   }
-  function toFailure(result, context, struct5, value) {
+  function toFailure(result, context, struct3, value) {
     if (result === true) {
       return;
     } else if (result === false) {
@@ -50983,7 +50983,7 @@ ${prettyStateOverride(stateOverride)}`;
       result = { message: result };
     }
     const { path, branch } = context;
-    const { type: type2 } = struct5;
+    const { type: type2 } = struct3;
     const { refinement, message = `Expected a value of type \`${type2}\`${refinement ? ` with refinement \`${refinement}\`` : ""}, but received: \`${print(value)}\`` } = result;
     return {
       value,
@@ -50996,30 +50996,30 @@ ${prettyStateOverride(stateOverride)}`;
       message
     };
   }
-  function* toFailures(result, context, struct5, value) {
+  function* toFailures(result, context, struct3, value) {
     if (!isIterable(result)) {
       result = [result];
     }
     for (const r of result) {
-      const failure = toFailure(r, context, struct5, value);
+      const failure = toFailure(r, context, struct3, value);
       if (failure) {
         yield failure;
       }
     }
   }
-  function* run(value, struct5, options = {}) {
+  function* run(value, struct3, options = {}) {
     const { path = [], branch = [value], coerce: coerce4 = false, mask: mask2 = false } = options;
     const ctx = { path, branch, mask: mask2 };
     if (coerce4) {
-      value = struct5.coercer(value, ctx);
+      value = struct3.coercer(value, ctx);
     }
     let status = "valid";
-    for (const failure of struct5.validator(value, ctx)) {
+    for (const failure of struct3.validator(value, ctx)) {
       failure.explanation = options.message;
       status = "not_valid";
       yield [failure, void 0];
     }
-    for (let [k, v, s] of struct5.entries(value, ctx)) {
+    for (let [k, v, s] of struct3.entries(value, ctx)) {
       const ts = run(v, s, {
         path: k === void 0 ? path : [...path, k],
         branch: k === void 0 ? branch : [...branch, v],
@@ -51047,7 +51047,7 @@ ${prettyStateOverride(stateOverride)}`;
       }
     }
     if (status !== "not_valid") {
-      for (const failure of struct5.refiner(value, ctx)) {
+      for (const failure of struct3.refiner(value, ctx)) {
         failure.explanation = options.message;
         status = "not_refined";
         yield [failure, void 0];
@@ -51121,34 +51121,34 @@ ${prettyStateOverride(stateOverride)}`;
       return validate6(value, this, options);
     }
   };
-  function assert8(value, struct5, message) {
-    const result = validate6(value, struct5, { message });
+  function assert8(value, struct3, message) {
+    const result = validate6(value, struct3, { message });
     if (result[0]) {
       throw result[0];
     }
   }
-  function create2(value, struct5, message) {
-    const result = validate6(value, struct5, { coerce: true, message });
-    if (result[0]) {
-      throw result[0];
-    } else {
-      return result[1];
-    }
-  }
-  function mask(value, struct5, message) {
-    const result = validate6(value, struct5, { coerce: true, mask: true, message });
+  function create2(value, struct3, message) {
+    const result = validate6(value, struct3, { coerce: true, message });
     if (result[0]) {
       throw result[0];
     } else {
       return result[1];
     }
   }
-  function is(value, struct5) {
-    const result = validate6(value, struct5);
+  function mask(value, struct3, message) {
+    const result = validate6(value, struct3, { coerce: true, mask: true, message });
+    if (result[0]) {
+      throw result[0];
+    } else {
+      return result[1];
+    }
+  }
+  function is(value, struct3) {
+    const result = validate6(value, struct3);
     return !result[0];
   }
-  function validate6(value, struct5, options = {}) {
-    const tuples = run(value, struct5, options);
+  function validate6(value, struct3, options = {}) {
+    const tuples = run(value, struct3, options);
     const tuple2 = shiftIterator(tuples);
     if (tuple2[0]) {
       const error = new StructError(tuple2[0], function* () {
@@ -51213,11 +51213,11 @@ ${prettyStateOverride(stateOverride)}`;
   function never() {
     return define("never", () => false);
   }
-  function nullable(struct5) {
+  function nullable(struct3) {
     return new Struct({
-      ...struct5,
-      validator: (value, ctx) => value === null || struct5.validator(value, ctx),
-      refiner: (value, ctx) => value === null || struct5.refiner(value, ctx)
+      ...struct3,
+      validator: (value, ctx) => value === null || struct3.validator(value, ctx),
+      refiner: (value, ctx) => value === null || struct3.refiner(value, ctx)
     });
   }
   function number() {
@@ -51225,11 +51225,11 @@ ${prettyStateOverride(stateOverride)}`;
       return typeof value === "number" && !isNaN(value) || `Expected a number, but received: ${print(value)}`;
     });
   }
-  function optional(struct5) {
+  function optional(struct3) {
     return new Struct({
-      ...struct5,
-      validator: (value, ctx) => value === void 0 || struct5.validator(value, ctx),
-      refiner: (value, ctx) => value === void 0 || struct5.refiner(value, ctx)
+      ...struct3,
+      validator: (value, ctx) => value === void 0 || struct3.validator(value, ctx),
+      refiner: (value, ctx) => value === void 0 || struct3.refiner(value, ctx)
     });
   }
   function record(Key, Value) {
@@ -51341,11 +51341,11 @@ ${prettyStateOverride(stateOverride)}`;
   function unknown() {
     return define("unknown", () => true);
   }
-  function coerce3(struct5, condition, coercer) {
+  function coerce3(struct3, condition, coercer) {
     return new Struct({
-      ...struct5,
+      ...struct3,
       coercer: (value, ctx) => {
-        return is(value, condition) ? struct5.coercer(coercer(value, ctx), ctx) : struct5.coercer(value, ctx);
+        return is(value, condition) ? struct3.coercer(coercer(value, ctx), ctx) : struct3.coercer(value, ctx);
       }
     });
   }
@@ -60722,36 +60722,6 @@ Message: ${transactionMessage}.
       super(message);
     }
   };
-  var TokenAccountNotFoundError = class extends TokenError {
-    constructor() {
-      super(...arguments);
-      this.name = "TokenAccountNotFoundError";
-    }
-  };
-  var TokenInvalidAccountError = class extends TokenError {
-    constructor() {
-      super(...arguments);
-      this.name = "TokenInvalidAccountError";
-    }
-  };
-  var TokenInvalidAccountOwnerError = class extends TokenError {
-    constructor() {
-      super(...arguments);
-      this.name = "TokenInvalidAccountOwnerError";
-    }
-  };
-  var TokenInvalidAccountSizeError = class extends TokenError {
-    constructor() {
-      super(...arguments);
-      this.name = "TokenInvalidAccountSizeError";
-    }
-  };
-  var TokenInvalidMintError = class extends TokenError {
-    constructor() {
-      super(...arguments);
-      this.name = "TokenInvalidMintError";
-    }
-  };
   var TokenOwnerOffCurveError = class extends TokenError {
     constructor() {
       super(...arguments);
@@ -60760,132 +60730,17 @@ Message: ${transactionMessage}.
   };
 
   // node_modules/@solana/spl-token/lib/esm/state/mint.js
-  var import_buffer_layout7 = __toESM(require_Layout(), 1);
-
-  // node_modules/@solana/spl-token/lib/esm/extensions/accountType.js
-  var AccountType;
-  (function(AccountType2) {
-    AccountType2[AccountType2["Uninitialized"] = 0] = "Uninitialized";
-    AccountType2[AccountType2["Mint"] = 1] = "Mint";
-    AccountType2[AccountType2["Account"] = 2] = "Account";
-  })(AccountType || (AccountType = {}));
-  var ACCOUNT_TYPE_SIZE = 1;
-
-  // node_modules/@solana/spl-token/lib/esm/state/account.js
-  var import_buffer_layout6 = __toESM(require_Layout(), 1);
-
-  // node_modules/@solana/spl-token/lib/esm/state/multisig.js
   var import_buffer_layout5 = __toESM(require_Layout(), 1);
-  var MultisigLayout = (0, import_buffer_layout5.struct)([
-    (0, import_buffer_layout5.u8)("m"),
-    (0, import_buffer_layout5.u8)("n"),
-    bool("isInitialized"),
-    publicKey2("signer1"),
-    publicKey2("signer2"),
-    publicKey2("signer3"),
-    publicKey2("signer4"),
-    publicKey2("signer5"),
-    publicKey2("signer6"),
-    publicKey2("signer7"),
-    publicKey2("signer8"),
-    publicKey2("signer9"),
-    publicKey2("signer10"),
-    publicKey2("signer11")
-  ]);
-  var MULTISIG_SIZE = MultisigLayout.span;
-
-  // node_modules/@solana/spl-token/lib/esm/state/account.js
-  var AccountState2;
-  (function(AccountState3) {
-    AccountState3[AccountState3["Uninitialized"] = 0] = "Uninitialized";
-    AccountState3[AccountState3["Initialized"] = 1] = "Initialized";
-    AccountState3[AccountState3["Frozen"] = 2] = "Frozen";
-  })(AccountState2 || (AccountState2 = {}));
-  var AccountLayout = (0, import_buffer_layout6.struct)([
-    publicKey2("mint"),
-    publicKey2("owner"),
-    u642("amount"),
-    (0, import_buffer_layout6.u32)("delegateOption"),
-    publicKey2("delegate"),
-    (0, import_buffer_layout6.u8)("state"),
-    (0, import_buffer_layout6.u32)("isNativeOption"),
-    u642("isNative"),
-    u642("delegatedAmount"),
-    (0, import_buffer_layout6.u32)("closeAuthorityOption"),
-    publicKey2("closeAuthority")
-  ]);
-  var ACCOUNT_SIZE = AccountLayout.span;
-  function unpackAccount(address2, info, programId = TOKEN_PROGRAM_ID) {
-    if (!info)
-      throw new TokenAccountNotFoundError();
-    if (!info.owner.equals(programId))
-      throw new TokenInvalidAccountOwnerError();
-    if (info.data.length < ACCOUNT_SIZE)
-      throw new TokenInvalidAccountSizeError();
-    const rawAccount = AccountLayout.decode(info.data.slice(0, ACCOUNT_SIZE));
-    let tlvData = Buffer.alloc(0);
-    if (info.data.length > ACCOUNT_SIZE) {
-      if (info.data.length === MULTISIG_SIZE)
-        throw new TokenInvalidAccountSizeError();
-      if (info.data[ACCOUNT_SIZE] != AccountType.Account)
-        throw new TokenInvalidAccountError();
-      tlvData = info.data.slice(ACCOUNT_SIZE + ACCOUNT_TYPE_SIZE);
-    }
-    return {
-      address: address2,
-      mint: rawAccount.mint,
-      owner: rawAccount.owner,
-      amount: rawAccount.amount,
-      delegate: rawAccount.delegateOption ? rawAccount.delegate : null,
-      delegatedAmount: rawAccount.delegatedAmount,
-      isInitialized: rawAccount.state !== AccountState2.Uninitialized,
-      isFrozen: rawAccount.state === AccountState2.Frozen,
-      isNative: !!rawAccount.isNativeOption,
-      rentExemptReserve: rawAccount.isNativeOption ? rawAccount.isNative : null,
-      closeAuthority: rawAccount.closeAuthorityOption ? rawAccount.closeAuthority : null,
-      tlvData
-    };
-  }
-
-  // node_modules/@solana/spl-token/lib/esm/state/mint.js
-  var MintLayout = (0, import_buffer_layout7.struct)([
-    (0, import_buffer_layout7.u32)("mintAuthorityOption"),
+  var MintLayout = (0, import_buffer_layout5.struct)([
+    (0, import_buffer_layout5.u32)("mintAuthorityOption"),
     publicKey2("mintAuthority"),
     u642("supply"),
-    (0, import_buffer_layout7.u8)("decimals"),
+    (0, import_buffer_layout5.u8)("decimals"),
     bool("isInitialized"),
-    (0, import_buffer_layout7.u32)("freezeAuthorityOption"),
+    (0, import_buffer_layout5.u32)("freezeAuthorityOption"),
     publicKey2("freezeAuthority")
   ]);
   var MINT_SIZE = MintLayout.span;
-  function unpackMint(address2, info, programId = TOKEN_PROGRAM_ID) {
-    if (!info)
-      throw new TokenAccountNotFoundError();
-    if (!info.owner.equals(programId))
-      throw new TokenInvalidAccountOwnerError();
-    if (info.data.length < MINT_SIZE)
-      throw new TokenInvalidAccountSizeError();
-    const rawMint = MintLayout.decode(info.data.slice(0, MINT_SIZE));
-    let tlvData = Buffer.alloc(0);
-    if (info.data.length > MINT_SIZE) {
-      if (info.data.length <= ACCOUNT_SIZE)
-        throw new TokenInvalidAccountSizeError();
-      if (info.data.length === MULTISIG_SIZE)
-        throw new TokenInvalidAccountSizeError();
-      if (info.data[ACCOUNT_SIZE] != AccountType.Mint)
-        throw new TokenInvalidMintError();
-      tlvData = info.data.slice(ACCOUNT_SIZE + ACCOUNT_TYPE_SIZE);
-    }
-    return {
-      address: address2,
-      mintAuthority: rawMint.mintAuthorityOption ? rawMint.mintAuthority : null,
-      supply: rawMint.supply,
-      decimals: rawMint.decimals,
-      isInitialized: rawMint.isInitialized,
-      freezeAuthority: rawMint.freezeAuthorityOption ? rawMint.freezeAuthority : null,
-      tlvData
-    };
-  }
   async function getAssociatedTokenAddress(mint, owner, allowOwnerOffCurve = false, programId = TOKEN_PROGRAM_ID, associatedTokenProgramId = ASSOCIATED_TOKEN_PROGRAM_ID) {
     if (!allowOwnerOffCurve && !PublicKey.isOnCurve(owner.toBuffer()))
       throw new TokenOwnerOffCurveError();
@@ -61063,6 +60918,37 @@ Message: ${transactionMessage}.
     for (let i2 = 0; i2 < binary.length; i2++) bytes[i2] = binary.charCodeAt(i2);
     return bytes;
   }
+  var MINT_BASE_SIZE = 82;
+  var MINT_DECIMALS_OFFSET = 44;
+  var TOKEN_ACCOUNT_SIZE = 165;
+  var TOKEN_ACCOUNT_STATE_OFFSET = 108;
+  function readU64Le(bytes, offset2) {
+    if (bytes.length < offset2 + 8) throw new Error("Solana token account data is malformed");
+    let value = 0n;
+    for (let index2 = offset2 + 7; index2 >= offset2; index2 -= 1) value = value << 8n | BigInt(bytes[index2] ?? 0);
+    return value;
+  }
+  function readPublicKey(bytes, offset2) {
+    if (bytes.length < offset2 + 32) throw new Error("Solana token account data is malformed");
+    return new PublicKey(bytes.slice(offset2, offset2 + 32));
+  }
+  function readMintDecimals(info, tokenProgram) {
+    if (!info || !info.owner.equals(tokenProgram)) throw new Error("cannot read Solana mint metadata");
+    const bytes = new Uint8Array(info.data);
+    if (bytes.length < MINT_BASE_SIZE || bytes[MINT_DECIMALS_OFFSET] === void 0) throw new Error("cannot read Solana mint metadata");
+    return bytes[MINT_DECIMALS_OFFSET];
+  }
+  function readTokenAccount(info, tokenProgram) {
+    if (!info || !info.owner.equals(tokenProgram)) throw new Error("Solana token account uses an unexpected token program");
+    const bytes = new Uint8Array(info.data);
+    if (bytes.length < TOKEN_ACCOUNT_SIZE || bytes[TOKEN_ACCOUNT_STATE_OFFSET] === void 0) throw new Error("Solana token account data is malformed");
+    return {
+      mint: readPublicKey(bytes, 0),
+      owner: readPublicKey(bytes, 32),
+      amount: readU64Le(bytes, 64),
+      state: bytes[TOKEN_ACCOUNT_STATE_OFFSET]
+    };
+  }
   async function assertSellerAta(req, payer) {
     const isDevnet = req.network === SOLANA_DEVNET;
     const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
@@ -61072,20 +60958,19 @@ Message: ${transactionMessage}.
     if (!mintInfo) throw new Error("cannot read Solana mint metadata");
     const tokenProgram = mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : mintInfo.owner.equals(TOKEN_PROGRAM_ID) ? TOKEN_PROGRAM_ID : void 0;
     if (!tokenProgram) throw new Error("unsupported Solana token program");
-    const mintAccount = unpackMint(mint, mintInfo, tokenProgram);
-    if (mintAccount.decimals !== 6) throw new Error("Solana mint precision is not six decimals");
+    if (readMintDecimals(mintInfo, tokenProgram) !== 6) throw new Error("Solana mint precision is not six decimals");
     const destinationAta = await getAssociatedTokenAddress(mint, destination, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
     const destinationInfo = await connection.getAccountInfo(destinationAta);
     if (!destinationInfo) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
-    const destinationAccount = unpackAccount(destinationAta, destinationInfo, tokenProgram);
-    if (!destinationAccount.mint.equals(mint) || !destinationAccount.owner.equals(destination) || !destinationAccount.isInitialized || destinationAccount.isFrozen) {
+    const destinationAccount = readTokenAccount(destinationInfo, tokenProgram);
+    if (!destinationAccount.mint.equals(mint) || !destinationAccount.owner.equals(destination) || destinationAccount.state !== 1) {
       throw new Error("seller USDC account is not a valid account for the configured recipient");
     }
     const sourceAta = await getAssociatedTokenAddress(mint, payer, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
     const sourceInfo = await connection.getAccountInfo(sourceAta);
     if (!sourceInfo) throw new Error("connected Phantom account has no USDC token account on the selected Solana cluster");
-    const sourceAccount = unpackAccount(sourceAta, sourceInfo, tokenProgram);
-    if (!sourceAccount.mint.equals(mint) || !sourceAccount.owner.equals(payer) || !sourceAccount.isInitialized || sourceAccount.isFrozen) {
+    const sourceAccount = readTokenAccount(sourceInfo, tokenProgram);
+    if (!sourceAccount.mint.equals(mint) || !sourceAccount.owner.equals(payer) || sourceAccount.state !== 1) {
       throw new Error("connected Phantom account has an invalid USDC token account on the selected Solana cluster");
     }
     if (sourceAccount.amount < BigInt(req.amount)) {

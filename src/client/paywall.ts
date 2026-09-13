@@ -17,8 +17,6 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   getAssociatedTokenAddress,
-  unpackMint,
-  unpackAccount,
 } from "@solana/spl-token";
 import {
   address,
@@ -234,6 +232,52 @@ function base64Bytes(value: string): Uint8Array {
   return bytes;
 }
 
+type RpcAccountInfo = {
+  owner: PublicKey;
+  data: Uint8Array;
+};
+
+const MINT_BASE_SIZE = 82;
+const MINT_DECIMALS_OFFSET = 44;
+const TOKEN_ACCOUNT_SIZE = 165;
+const TOKEN_ACCOUNT_STATE_OFFSET = 108;
+
+function readU64Le(bytes: Uint8Array, offset: number): bigint {
+  if (bytes.length < offset + 8) throw new Error("Solana token account data is malformed");
+  let value = 0n;
+  for (let index = offset + 7; index >= offset; index -= 1) value = (value << 8n) | BigInt(bytes[index] ?? 0);
+  return value;
+}
+
+function readPublicKey(bytes: Uint8Array, offset: number): PublicKey {
+  if (bytes.length < offset + 32) throw new Error("Solana token account data is malformed");
+  return new PublicKey(bytes.slice(offset, offset + 32));
+}
+
+function readMintDecimals(info: RpcAccountInfo | null, tokenProgram: PublicKey): number {
+  if (!info || !info.owner.equals(tokenProgram)) throw new Error("cannot read Solana mint metadata");
+  const bytes = new Uint8Array(info.data);
+  if (bytes.length < MINT_BASE_SIZE || bytes[MINT_DECIMALS_OFFSET] === undefined) throw new Error("cannot read Solana mint metadata");
+  return bytes[MINT_DECIMALS_OFFSET];
+}
+
+function readTokenAccount(info: RpcAccountInfo | null, tokenProgram: PublicKey): {
+  mint: PublicKey;
+  owner: PublicKey;
+  amount: bigint;
+  state: number;
+} {
+  if (!info || !info.owner.equals(tokenProgram)) throw new Error("Solana token account uses an unexpected token program");
+  const bytes = new Uint8Array(info.data);
+  if (bytes.length < TOKEN_ACCOUNT_SIZE || bytes[TOKEN_ACCOUNT_STATE_OFFSET] === undefined) throw new Error("Solana token account data is malformed");
+  return {
+    mint: readPublicKey(bytes, 0),
+    owner: readPublicKey(bytes, 32),
+    amount: readU64Le(bytes, 64),
+    state: bytes[TOKEN_ACCOUNT_STATE_OFFSET],
+  };
+}
+
 async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promise<void> {
   const isDevnet = req.network === SOLANA_DEVNET;
   const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
@@ -243,20 +287,19 @@ async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promi
   if (!mintInfo) throw new Error("cannot read Solana mint metadata");
   const tokenProgram = mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : mintInfo.owner.equals(TOKEN_PROGRAM_ID) ? TOKEN_PROGRAM_ID : undefined;
   if (!tokenProgram) throw new Error("unsupported Solana token program");
-  const mintAccount = unpackMint(mint, mintInfo, tokenProgram);
-  if (mintAccount.decimals !== 6) throw new Error("Solana mint precision is not six decimals");
+  if (readMintDecimals(mintInfo, tokenProgram) !== 6) throw new Error("Solana mint precision is not six decimals");
   const destinationAta = await getAssociatedTokenAddress(mint, destination, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
   const destinationInfo = await connection.getAccountInfo(destinationAta);
   if (!destinationInfo) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
-  const destinationAccount = unpackAccount(destinationAta, destinationInfo, tokenProgram);
-  if (!destinationAccount.mint.equals(mint) || !destinationAccount.owner.equals(destination) || !destinationAccount.isInitialized || destinationAccount.isFrozen) {
+  const destinationAccount = readTokenAccount(destinationInfo, tokenProgram);
+  if (!destinationAccount.mint.equals(mint) || !destinationAccount.owner.equals(destination) || destinationAccount.state !== 1) {
     throw new Error("seller USDC account is not a valid account for the configured recipient");
   }
   const sourceAta = await getAssociatedTokenAddress(mint, payer, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
   const sourceInfo = await connection.getAccountInfo(sourceAta);
   if (!sourceInfo) throw new Error("connected Phantom account has no USDC token account on the selected Solana cluster");
-  const sourceAccount = unpackAccount(sourceAta, sourceInfo, tokenProgram);
-  if (!sourceAccount.mint.equals(mint) || !sourceAccount.owner.equals(payer) || !sourceAccount.isInitialized || sourceAccount.isFrozen) {
+  const sourceAccount = readTokenAccount(sourceInfo, tokenProgram);
+  if (!sourceAccount.mint.equals(mint) || !sourceAccount.owner.equals(payer) || sourceAccount.state !== 1) {
     throw new Error("connected Phantom account has an invalid USDC token account on the selected Solana cluster");
   }
   if (sourceAccount.amount < BigInt(req.amount)) {
