@@ -62,6 +62,11 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2"
   },
+  "overrides": {
+    "@coinbase/cdp-sdk": {
+      "axios": "1.20.0"
+    }
+  },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
     "@types/cors": "^2.8.17",
