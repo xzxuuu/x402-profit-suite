@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writ
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createJournal, journalIsBalanced, loadLedgerFromDatabase, recordEarnMicrosInDatabase } from "../src/kernel/accounting.js";
+import { recordTrade } from "../src/ledger.js";
 import { databaseReadiness, getDatabase, openDatabase, resetDatabaseForTests, closeDatabaseForTests } from "../src/kernel/database.js";
 import { migrateDirectory } from "../src/kernel/migration.js";
 import { approveProposal, createProposal, executeApprovedProposal, getProposal } from "../src/kernel/proposals.js";
@@ -70,6 +71,8 @@ test("SQLite migration is balanced, hashed, archived, and idempotent", () => {
     const second = migrateDirectory(root, dbFile);
     assert.equal(second.status, "already-complete");
     assert.deepEqual(second.counts, first.counts);
+    writeFileSync(path.join(root, "ledger.json"), JSON.stringify({ ...legacyFixture(), spends: legacyFixture().spends.map((entry, index) => index === 0 ? { ...entry, note: "tampered" } : entry) }));
+    assert.throws(() => migrateDirectory(root, dbFile), /existing database spends do not reconcile/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -207,6 +210,7 @@ test("job locks serialize cycle work and vertical boundaries remain explicit", (
   assert.equal(assertAuthorizedTarget(target.id, "repo:fixture/project", "code-review").id, target.id);
   assert.throws(() => assertAuthorizedTarget(target.id, "repo:other/project", "code-review"), /outside/);
   assert.equal(openPaperPosition({ asset: "BTC", chain: "bitcoin", side: "long", quantityAtomic: "1", decimals: 8, entryUsdMicros: 100_000_000 }).unitId, "markets");
+  assert.throws(() => recordTrade("BTC", "long", 6, 0, "oversize direct paper trade"), /size \$6/);
 });
 
 test.after(() => {

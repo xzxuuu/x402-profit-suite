@@ -100,6 +100,16 @@ function existingLedgerMatches(db: SqlDatabase, legacy: LegacyLedger): void {
     const got = currentUnits[unit] ?? { spent: 0, earned: 0 };
     if (!close(got.spent, want.spent) || !close(got.earned, want.earned)) throw new Error(`existing database unit totals do not reconcile for ${unit}`);
   }
+  const normalizeSpend = (entry: { ts: string; bucket: string; amount: number; note: string; unit?: string }) => JSON.stringify([entry.ts, entry.bucket, amountToMicros(entry.amount, "legacy spend"), entry.note, normalizeUnit(entry.unit)]);
+  const normalizeEarn = (entry: { ts: string; source: string; amount: number; note: string; unit?: string }) => JSON.stringify([entry.ts, entry.source, amountToMicros(entry.amount, "legacy earn"), entry.note, normalizeUnit(entry.unit)]);
+  const currentSpends = (db.prepare("SELECT ts, bucket, amount_micros, note, unit FROM spends").all() as { ts: string; bucket: string; amount_micros: number; note: string; unit: string }[])
+    .map((entry) => JSON.stringify([entry.ts, entry.bucket, entry.amount_micros, entry.note, entry.unit])).sort();
+  const legacySpends = (legacy.spends ?? []).map(normalizeSpend).sort();
+  if (currentSpends.length !== legacySpends.length || currentSpends.some((value, index) => value !== legacySpends[index])) throw new Error("existing database spends do not reconcile with the ledger seed");
+  const currentEarns = (db.prepare("SELECT ts, source, amount_micros, note, unit FROM earns").all() as { ts: string; source: string; amount_micros: number; note: string; unit: string }[])
+    .map((entry) => JSON.stringify([entry.ts, entry.source, entry.amount_micros, entry.note, entry.unit])).sort();
+  const legacyEarns = (legacy.earns ?? []).map(normalizeEarn).sort();
+  if (currentEarns.length !== legacyEarns.length || currentEarns.some((value, index) => value !== legacyEarns[index])) throw new Error("existing database earns do not reconcile with the ledger seed");
   const normalizeTrade = (trade: { ts: string; symbol: string; side: string; sizeUsdc: number; pnl: number; note: string }) => JSON.stringify([trade.ts, trade.symbol, trade.side, trade.sizeUsdc, trade.pnl, trade.note]);
   const currentTrades = current.trades.map(normalizeTrade).sort();
   const legacyTrades = (legacy.trades ?? []).map((trade) => normalizeTrade(trade)).sort();

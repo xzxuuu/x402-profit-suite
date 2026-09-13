@@ -187,23 +187,24 @@ export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?
 }
 
 export function canTrade(s: LedgerState, sizeUsdc: number): { ok: boolean; reason?: string } {
+  const policy = tradePolicy(s, sizeUsdc);
+  if (policy.ok) return policy;
+  if (policy.haltReason) {
+    try {
+      withWriteTransaction((db) => setHaltedInDatabase(db, true, policy.haltReason));
+    } catch {}
+  }
+  return { ok: false, reason: policy.reason };
+}
+
+function tradePolicy(s: LedgerState, sizeUsdc: number): { ok: true } | { ok: false; reason: string; haltReason?: string } {
   if (!Number.isFinite(sizeUsdc) || sizeUsdc < 0) return { ok: false, reason: "trade size must be finite and nonnegative" };
   if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason ?? "stop hit"}` };
   const maxSize = (BUDGETS.tradingBankroll * BUDGETS.maxTradeRiskPct) / 100;
   if (sizeUsdc > maxSize) return { ok: false, reason: `size $${sizeUsdc} > ${BUDGETS.maxTradeRiskPct}% of $${BUDGETS.tradingBankroll} = $${maxSize}` };
   const dayLoss = s.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
-  if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100) {
-    try {
-      withWriteTransaction((db) => setHaltedInDatabase(db, true, `daily stop -${BUDGETS.dailyStopPct}% hit`));
-    } catch {}
-    return { ok: false, reason: "daily stop — trading halted" };
-  }
-  if (-s.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) {
-    try {
-      withWriteTransaction((db) => setHaltedInDatabase(db, true, `weekly stop -${BUDGETS.weeklyStopPct}% hit`));
-    } catch {}
-    return { ok: false, reason: "weekly stop — trading halted" };
-  }
+  if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100) return { ok: false, reason: "daily stop — trading halted", haltReason: `daily stop -${BUDGETS.dailyStopPct}% hit` };
+  if (-s.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) return { ok: false, reason: "weekly stop — trading halted", haltReason: `weekly stop -${BUDGETS.weeklyStopPct}% hit` };
   return { ok: true };
 }
 
@@ -287,6 +288,12 @@ export function recordTrade(symbol: string, side: string, sizeUsdc: number, pnl:
   assertMoney(sizeUsdc, "trade size");
   if (!Number.isFinite(pnl)) throw new Error("trade pnl must be finite");
   return withWriteTransaction((db) => {
+    const current = loadLedgerFromDatabase(db);
+    const policy = tradePolicy(current, sizeUsdc);
+    if (!policy.ok) {
+      if (policy.haltReason) return setHaltedInDatabase(db, true, policy.haltReason);
+      throw new Error(policy.reason);
+    }
     const state = recordTradeInDatabase(db, symbol, side, sizeUsdc, pnl, note);
     const dayLoss = state.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
     if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100) {
