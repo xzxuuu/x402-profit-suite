@@ -52,7 +52,12 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     try {
       mkdirSync("data", { recursive: true });
-      appendFileSync("data/access.jsonl", JSON.stringify({ ts: new Date().toISOString(), id, m: req.method, p: req.path, s: res.statusCode, ms: Date.now() - start }) + "\n");
+      const hasPaymentHeader = Boolean(req.get("payment-signature") ?? req.get("x-payment"));
+      const hasPaymentRequired = res.getHeader("PAYMENT-REQUIRED") !== undefined;
+      const hasPaymentResponse = res.getHeader("PAYMENT-RESPONSE") !== undefined || res.getHeader("X-PAYMENT-RESPONSE") !== undefined;
+      const access = { ts: new Date().toISOString(), id, m: req.method, p: req.path, s: res.statusCode, ms: Date.now() - start, ph: hasPaymentHeader, pr: hasPaymentRequired, ps: hasPaymentResponse };
+      appendFileSync("data/access.jsonl", JSON.stringify(access) + "\n");
+      if (hasPaymentHeader) console.log(`[x402] request id=${id} method=${req.method} path=${req.path} status=${res.statusCode} paymentRequired=${hasPaymentRequired} paymentResponse=${hasPaymentResponse}`);
     } catch {}
   });
   next();
@@ -76,17 +81,18 @@ function fail(res: any, code: number, e: any, pub: string) {
   res.status(code).json({ error: pub });
 }
 
-function safeSettlementDiagnostic(error: unknown): string {
+function safeProtocolFailureCategory(error: unknown): string {
   const reason = error && typeof error === "object" && "errorReason" in error
     ? (error as { errorReason?: unknown }).errorReason
     : undefined;
-  if (typeof reason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(reason)) return reason;
-  return String(error instanceof Error ? error.message : error)
-    .replace(/(bearer\s+)[^\s"']+/gi, "$1[REDACTED]")
-    .replace(/(EVM_PRIVATE_KEY|SOL_PAYER_KEY|CDP_API_KEY_ID|CDP_API_KEY_SECRET)\s*[:=]?\s*[^\s,;]+/gi, "$1=[REDACTED]")
-    .replace(/0x[0-9a-fA-F]{64}/g, "0x[REDACTED]")
-    .replace(/\b[1-9A-HJ-NP-Za-km-z]{64,}\b/g, "[REDACTED]")
-    .slice(0, 400);
+  const text = typeof reason === "string" ? reason : String(error instanceof Error ? error.message : error);
+  if (/^[A-Za-z0-9_.:-]{1,160}$/.test(text)) return text;
+  if (/facilitator\s+verify\s+failed/i.test(text)) return "facilitator_verify_failed";
+  if (/facilitator\s+settle\s+failed/i.test(text)) return "facilitator_settle_failed";
+  if (/no matching payment requirements/i.test(text)) return "no_matching_payment_requirements";
+  if (/payment\s+verification\s+failed/i.test(text)) return "payment_verification_failed";
+  if (/invalid[^\n]{0,80}payload/i.test(text)) return "invalid_payment_payload";
+  return "payment_rejected";
 }
 
 async function handleSummarize(req: any, res: any) {
@@ -183,8 +189,11 @@ async function armX402() {
         extensions: { ...declareDiscoveryExtension({ input: { amount: "100" }, inputSchema: { properties: { amount: { type: "string", description: "USDC amount to quote" } }, required: [] }, output: { example: { apyPct: 3.51, projectedYearlyUsdc: 3.51 } } }) } },
     },
   });
+  server.server.onVerifyFailure(async ({ error }: { error: unknown }) => {
+    console.error(`[x402] verification failure: ${safeProtocolFailureCategory(error)}`);
+  });
   server.server.onSettleFailure(async ({ error }: { error: unknown }) => {
-    console.error(`[x402] settlement failure: ${safeSettlementDiagnostic(error)}`);
+    console.error(`[x402] settlement failure: ${safeProtocolFailureCategory(error)}`);
   });
   app.use(paymentMiddlewareFromHTTPServer(server, { appName: "Being Human", testnet: ENV !== "production" }, beingHumanPaywall));
   app.get("/api/summarize", handleSummarize);

@@ -60816,11 +60816,22 @@ Message: ${transactionMessage}.
     return response;
   };
   function safePaymentFailureReason(response) {
+    const safeCategory = (value) => {
+      if (typeof value !== "string") return "";
+      if (/^[A-Za-z0-9_.:-]{1,160}$/.test(value)) return value;
+      if (/facilitator\s+verify\s+failed/i.test(value)) return "facilitator_verify_failed";
+      if (/facilitator\s+settle\s+failed/i.test(value)) return "facilitator_settle_failed";
+      if (/no matching payment requirements/i.test(value)) return "no_matching_payment_requirements";
+      if (/payment\s+verification\s+failed/i.test(value)) return "payment_verification_failed";
+      if (/invalid[^\n]{0,80}payload/i.test(value)) return "invalid_payment_payload";
+      return "payment_rejected";
+    };
     const settlement = response.headers.get("PAYMENT-RESPONSE") ?? response.headers.get("X-PAYMENT-RESPONSE");
     if (settlement && settlement.length <= 4096) {
       try {
         const decoded = decodePaymentResponseHeader(settlement);
-        if (typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason)) return decoded.errorReason;
+        const category = safeCategory(decoded.errorReason);
+        if (category) return category;
       } catch {
       }
     }
@@ -60828,7 +60839,8 @@ Message: ${transactionMessage}.
     if (required && required.length <= 4096) {
       try {
         const decoded = decodePaymentRequiredHeader(required);
-        if (typeof decoded.error === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.error)) return decoded.error;
+        const category = safeCategory(decoded.error);
+        if (category) return category;
       } catch {
       }
     }
