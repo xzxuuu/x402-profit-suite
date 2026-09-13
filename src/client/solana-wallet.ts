@@ -167,8 +167,10 @@ function assertSignerLayout(before: SolanaMessageShape, after: SolanaMessageShap
 /**
  * Validate the narrowly defined message mutation Phantom performs for x402:
  * priority/compute-budget instructions may be replaced and one Lighthouse
- * instruction may be added. Payment instructions are compared by public
- * program/account addresses and bytes, rather than by unstable numeric indexes.
+ * instruction may be added. Phantom has used both a suffix placement and a
+ * pre-payment placement for that instruction, so those two exact layouts are
+ * allowlisted. Payment instructions are compared by public program/account
+ * addresses and bytes, rather than by unstable numeric indexes.
  */
 export function assertSafePhantomModification(
   beforeMessage: VersionedMessage,
@@ -200,8 +202,28 @@ export function assertSafePhantomModification(
 
   const beforeTransfer = before.compiledInstructions[2];
   const beforeMemo = before.compiledInstructions[3];
-  const afterTransfer = after.compiledInstructions[2];
   if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
+
+  const afterTransfer = after.compiledInstructions[2];
+  if (afterTransfer && isProgram(after, afterTransfer, SOLANA_LIGHTHOUSE_PROGRAM)) {
+    // Some Phantom versions insert Lighthouse immediately before the payment
+    // rather than appending it after the payment. Keep this compatibility
+    // path exact: no other instruction may be present or move, and the
+    // transfer and memo must remain byte-for-byte unchanged.
+    if (after.compiledInstructions.length !== 5) fail("wallet_payment_layout");
+    const shiftedTransfer = after.compiledInstructions[3];
+    const shiftedMemo = after.compiledInstructions[4];
+    if (!shiftedTransfer) fail("wallet_payment_missing");
+    if (!isTokenProgram(after, shiftedTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, shiftedTransfer))}`);
+    if (shiftedTransfer.data.length < 10 || shiftedTransfer.data[0] !== 12) fail("wallet_payment_data_format");
+    if (!sameCompiledInstruction(before, beforeTransfer, after, shiftedTransfer)) {
+      if (!sameInstructionAccounts(before, beforeTransfer, after, shiftedTransfer)) fail("wallet_payment_accounts");
+      fail("wallet_payment_data");
+    }
+    if (!shiftedMemo || !sameCompiledInstruction(before, beforeMemo, after, shiftedMemo)) fail("memo_instruction");
+    return;
+  }
+
   if (!afterTransfer) fail("wallet_payment_missing");
   if (!isTokenProgram(after, afterTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, afterTransfer))}`);
   if (afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");

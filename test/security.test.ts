@@ -317,6 +317,14 @@ test("Phantom Lighthouse augmentation is accepted only when payment semantics st
   const fixture = phantomMessageFixture();
   assert.doesNotThrow(() => assertSafePhantomModification(fixture.before as unknown as VersionedMessage, fixture.after as unknown as VersionedMessage, fixture.payer));
 
+  const lighthouseBeforePayment = phantomMessageFixture();
+  const [limit, price, insertedTransfer, lighthouse, insertedMemo] = lighthouseBeforePayment.after.compiledInstructions;
+  lighthouseBeforePayment.after = {
+    ...lighthouseBeforePayment.after,
+    compiledInstructions: [limit!, price!, lighthouse!, insertedTransfer!, insertedMemo!],
+  };
+  assert.doesNotThrow(() => assertSafePhantomModification(lighthouseBeforePayment.before as unknown as VersionedMessage, lighthouseBeforePayment.after as unknown as VersionedMessage, lighthouseBeforePayment.payer));
+
   const unknownProgram = phantomMessageFixture();
   unknownProgram.after = {
     ...unknownProgram.after,
