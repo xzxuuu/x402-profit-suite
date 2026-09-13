@@ -60797,7 +60797,7 @@ Message: ${transactionMessage}.
     return isTokenProgram(message, instruction) && instruction.data.length >= 10 && instruction.data[0] === 12;
   }
   function readU32Le(bytes) {
-    return (bytes[1] ?? 0) | (bytes[2] ?? 0) << 8 | (bytes[3] ?? 0) << 16 | (bytes[4] ?? 0) << 24 >>> 0;
+    return ((bytes[1] ?? 0) | (bytes[2] ?? 0) << 8 | (bytes[3] ?? 0) << 16 | (bytes[4] ?? 0) << 24) >>> 0;
   }
   function readU64Le(bytes) {
     let value = 0n;
