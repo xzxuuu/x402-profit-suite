@@ -60818,6 +60818,8 @@ Message: ${transactionMessage}.
   function safePaymentFailureReason(response) {
     const safeCategory = (value) => {
       if (typeof value !== "string") return "";
+      const protocolCode = value.match(/\b(?:invalid|settle|transaction|insufficient|duplicate|unsupported|network|scheme|payment)_[A-Za-z0-9_.-]{1,159}\b/)?.[0];
+      if (protocolCode) return protocolCode;
       if (/^[A-Za-z0-9_.:-]{1,160}$/.test(value)) return value;
       if (/facilitator\s+verify\s+failed/i.test(value)) return "facilitator_verify_failed";
       if (/facilitator\s+settle\s+failed/i.test(value)) return "facilitator_settle_failed";
@@ -60929,6 +60931,12 @@ Message: ${transactionMessage}.
     if (!tokenProgram) throw new Error("unsupported Solana token program");
     const destinationAta = await getAssociatedTokenAddress(mint, destination, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
     if (!await connection.getAccountInfo(destinationAta)) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
+    const sourceAta = await getAssociatedTokenAddress(mint, payer, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
+    if (!await connection.getAccountInfo(sourceAta)) throw new Error("connected Phantom account has no USDC token account on the selected Solana cluster");
+    const sourceBalance = await connection.getTokenAccountBalance(sourceAta);
+    if (!/^\d+$/.test(sourceBalance.value.amount) || BigInt(sourceBalance.value.amount) < BigInt(req.amount)) {
+      throw new Error("connected Phantom account does not have enough USDC for this payment");
+    }
   }
   function phantomSigner(provider, payer) {
     const signerAddress = address(payer.toBase58());
@@ -60940,8 +60948,14 @@ Message: ${transactionMessage}.
           const wire = getBase64EncodedWireTransaction(transaction);
           const unsigned = VersionedTransaction.deserialize(base64Bytes(wire));
           const signedTransaction = await provider.signTransaction(unsigned);
-          const index2 = signedTransaction.message.staticAccountKeys.findIndex((key) => key.equals(payer));
-          const signature3 = signedTransaction.signatures[index2];
+          const unsignedMessage = unsigned.message.serialize();
+          const signedMessage = signedTransaction.message.serialize();
+          if (unsignedMessage.length !== signedMessage.length || unsignedMessage.some((byte, index2) => byte !== signedMessage[index2])) {
+            throw new Error("wallet changed the Solana transaction while signing");
+          }
+          const signerIndex = Object.keys(transaction.signatures ?? {}).indexOf(signerAddress);
+          if (signerIndex < 0 || signerIndex >= signedTransaction.signatures.length) throw new Error("wallet signer is not required by the transaction");
+          const signature3 = signedTransaction.signatures[signerIndex];
           if (!signature3 || signature3.every((byte) => byte === 0)) throw new Error("wallet did not return a payer signature");
           signed.push({ [signerAddress]: signatureBytes(signature3) });
         }

@@ -82,10 +82,12 @@ function fail(res: any, code: number, e: any, pub: string) {
 }
 
 function safeProtocolFailureCategory(error: unknown): string {
-  const reason = error && typeof error === "object" && "errorReason" in error
-    ? (error as { errorReason?: unknown }).errorReason
+  const reason = error && typeof error === "object" && ("errorReason" in error || "invalidReason" in error)
+    ? (error as { errorReason?: unknown; invalidReason?: unknown }).errorReason ?? (error as { invalidReason?: unknown }).invalidReason
     : undefined;
   const text = typeof reason === "string" ? reason : String(error instanceof Error ? error.message : error);
+  const protocolCode = text.match(/\b(?:invalid|settle|transaction|insufficient|duplicate|unsupported|network|scheme|payment)_[A-Za-z0-9_.-]{1,159}\b/)?.[0];
+  if (protocolCode) return protocolCode;
   if (/^[A-Za-z0-9_.:-]{1,160}$/.test(text)) return text;
   if (/facilitator\s+verify\s+failed/i.test(text)) return "facilitator_verify_failed";
   if (/facilitator\s+settle\s+failed/i.test(text)) return "facilitator_settle_failed";
