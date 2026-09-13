@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDatabase, withWriteTransaction } from "./database.js";
 import { assertProposalPolicy, canExecuteProposal, hashProposal, requiresApproval, type ProposalPolicyInput } from "./policy.js";
 import { assertUnitId } from "./units.js";
+import { assertUnitOperational } from "./unit-state.js";
 import type { Approval, Proposal, ProposalStatus, UnitId } from "./types.js";
 
 interface ProposalRow {
@@ -78,6 +79,7 @@ export function createProposal(input: CreateProposalInput): Proposal {
   if (input.id !== undefined && !/^[A-Za-z0-9:_-]{1,160}$/.test(input.id)) throw new Error("proposal id is invalid");
   if (input.model !== undefined && (!input.model || typeof input.model !== "object" || typeof input.model.provider !== "string" || typeof input.model.model !== "string" || typeof input.model.runId !== "string" || input.model.provider.length > 80 || input.model.model.length > 160 || input.model.runId.length > 160)) throw new Error("proposal model metadata is invalid");
   assertProposalPolicy(input);
+  assertUnitOperational(input.unitId);
   const proposal: Proposal = {
     id: input.id ?? `proposal-${crypto.randomUUID()}`,
     unitId: input.unitId,

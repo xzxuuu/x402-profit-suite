@@ -222,9 +222,11 @@ test("unit lifecycle state persists and paused or killed units do not cycle", as
   assert.equal(setUnitStatus("data", "paused").status, "paused");
   assert.equal(getUnitState("data").status, "paused");
   assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
+  assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "must not be created", evidenceRefs: [], idempotencyKey: "proposal-paused-unit" }), /unit data is paused/);
   assert.throws(() => setUnitStatus("kernel", "paused"), /kernel unit cannot/);
   assert.equal(setUnitStatus("data", "killed").status, "killed");
   assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
+  assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "must not be created", evidenceRefs: [], idempotencyKey: "proposal-killed-unit" }), /unit data is killed/);
 });
 
 test.after(() => {

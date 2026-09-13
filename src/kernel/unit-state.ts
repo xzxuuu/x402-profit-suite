@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDatabase, withWriteTransaction } from "./database.js";
 import { assertUnitId } from "./units.js";
-import type { UnitId, UnitManifest, UnitStatus } from "./types.js";
+import type { UnitManifest, UnitStatus } from "./types.js";
 
 const UNIT_STATUSES = new Set<UnitStatus>(["active", "incubating", "paused", "killed"]);
 
@@ -30,6 +30,12 @@ export function getUnitState(rawId: string): UnitManifest {
   const row = getDatabase().prepare("SELECT id, name, mandate, status, default_risk, capabilities_json, budget_micros, kill_criteria, policy_version FROM units WHERE id=?").get(id);
   if (!row) throw new Error(`unit not found: ${id}`);
   return parseRow(row);
+}
+
+export function assertUnitOperational(rawId: string): UnitManifest {
+  const unit = getUnitState(rawId);
+  if (unit.status === "paused" || unit.status === "killed") throw new Error(`unit ${unit.id} is ${unit.status}`);
+  return unit;
 }
 
 export function setUnitStatus(rawId: string, status: UnitStatus): UnitManifest {
