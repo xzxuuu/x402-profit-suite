@@ -60959,9 +60959,12 @@ Message: ${transactionMessage}.
     const before = left;
     const after = right;
     if (before.version !== after.version) return "version";
-    if (before.header.numRequiredSignatures !== after.header.numRequiredSignatures || before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts || before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts) {
-      return "header";
-    }
+    const headerChanges = [
+      before.header.numRequiredSignatures !== after.header.numRequiredSignatures ? "required_signatures" : "",
+      before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ? "readonly_signed" : "",
+      before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts ? "readonly_unsigned" : ""
+    ].filter(Boolean);
+    if (headerChanges.length > 0) return `header_${headerChanges.join("+")}`;
     if (before.recentBlockhash !== after.recentBlockhash) return "recent_blockhash";
     if (before.staticAccountKeys.length !== after.staticAccountKeys.length || before.staticAccountKeys.some((key, index2) => !key.equals(after.staticAccountKeys[index2]))) {
       return "account_keys";
