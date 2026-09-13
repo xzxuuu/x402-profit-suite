@@ -34,8 +34,9 @@ function assertModelInput(request: ModelRequest): void {
   if (!request.task || !/^[a-z][a-z0-9_-]{1,63}$/.test(request.task)) throw new Error("model task is invalid");
   const serialized = JSON.stringify(request.input);
   if (Buffer.byteLength(serialized, "utf8") > 64 * 1024) throw new Error("model input is too large");
-  if (SECRET_PATTERN.test(serialized)) throw new Error("secret-like content is not allowed in model input");
   if (!Array.isArray(request.constraints) || request.constraints.length > 32 || request.constraints.some((value) => typeof value !== "string" || value.length > 500)) throw new Error("model constraints are invalid");
+  const serializedConstraints = JSON.stringify(request.constraints);
+  if (SECRET_PATTERN.test(serialized) || SECRET_PATTERN.test(serializedConstraints)) throw new Error("secret-like content is not allowed in model input");
   if (request.maxOutputBytes !== undefined && (!Number.isSafeInteger(request.maxOutputBytes) || request.maxOutputBytes < 1 || request.maxOutputBytes > 128 * 1024)) throw new Error("model output limit is invalid");
 }
 

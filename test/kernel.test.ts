@@ -142,6 +142,7 @@ test("proposal approval, canonical hash verification, expiry policy, and paper-o
   const waiting = createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: { source: "fixture" }, payload: {}, expectedResult: "read", evidenceRefs: [], idempotencyKey: "proposal-waiting" });
   await assert.rejects(() => executeApprovedProposal(waiting.id, async () => ({ receipt: { unexpected: true } })), /matching owner approval|not approved/);
   await assert.rejects(() => runModel({ task: "fixture", input: { CDP_API_KEY_ID: "synthetic-not-a-secret" }, constraints: [] }), /secret-like/);
+  await assert.rejects(() => runModel({ task: "fixture", input: { value: "synthetic" }, constraints: ["GITHUB_TOKEN=synthetic-not-a-secret"] }), /secret-like/);
   const local = connector("local-artifact");
   assert.throws(() => assertConnectorUse(local, "unexpected-destination", "local_artifact", true, "connector-fixture"), /destination/);
 
