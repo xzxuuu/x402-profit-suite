@@ -115,7 +115,11 @@ The console binds to `127.0.0.1` on port `8403` by default. The public Express
 server exposes neither its files nor its mutation endpoints. Write mode still
 requires a same-origin browser session, proposal hash, expiry, and idempotency
 key, while the local `units set` command requires explicit `--write-mode` and
-`--confirm` flags. Paused or killed units cannot create proposals or run cycles.
+`--confirm` flags. Paused or killed units cannot create proposals, run cycles,
+or start execution of already-approved proposals. Blocked execution leaves the
+approval intact; an explicit reactivation permits execution if the proposal
+and approval are still valid. Status changes do not cancel execution already
+in progress.
 No remote admin API is deployed.
 
 ## Unit map

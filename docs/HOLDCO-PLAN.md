@@ -90,6 +90,10 @@ npm run reconcile -- base <verified-base-transaction-hash>
 local/allowlisted data, stores a hashed snapshot, optionally calls the
 configured provider-neutral model, and stops at `pending_approval`. Financial
 actions are rejected by policy even if a caller attempts to create one.
+Execution checks persisted unit status inside the execution-start transaction.
+Paused or killed units cannot start already-approved proposals; a blocked
+attempt preserves the approval for an explicit reactivation, subject to the
+existing hash and expiry checks. In-progress execution is not cancelled.
 
 ## Revenue engine
 

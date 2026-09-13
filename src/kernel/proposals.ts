@@ -245,6 +245,7 @@ export async function executeApprovedProposal(id: string, executor: ProposalExec
     if (!decision.ok) throw new Error(decision.reason);
     const parsed = parseRow(row);
     if (hashProposal(parsed) !== row.proposal_hash || parsed.proposalHash !== row.proposal_hash) throw new Error("proposal hash mismatch");
+    assertUnitOperational(parsed.unitId);
     const startedAt = new Date().toISOString();
     const updated = db.prepare("UPDATE proposals SET status='executing', updated_at=? WHERE id=? AND status='approved'").run(startedAt, id);
     if (updated.changes !== 1) throw new Error("proposal changed while execution was being started");

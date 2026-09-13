@@ -238,6 +238,33 @@ test("unit lifecycle state persists and paused or killed units do not cycle", as
   assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "must not be created", evidenceRefs: [], idempotencyKey: "proposal-killed-unit" }), /unit data is killed/);
 });
 
+test("paused or killed units cannot start approved proposals and can resume after reactivation", async () => {
+  for (const blockedStatus of ["paused", "killed"] as const) {
+    resetDatabaseForTests();
+    setUnitStatus("data", "active", "synthetic execution fixture setup");
+    const proposal = createProposal({ unitId: "data", actionType: "create_artifact", riskClass: "local_artifact", target: { report: "lifecycle-fixture" }, payload: {}, expectedResult: "create synthetic artifact", evidenceRefs: ["fixture:lifecycle"], idempotencyKey: `execution-unit-${blockedStatus}` });
+    const approved = approveProposal(proposal.id, "owner", "synthetic review", proposal.proposalHash);
+    setUnitStatus("data", blockedStatus, "synthetic stop before execution");
+    const eventsBefore = getDatabase().prepare("SELECT * FROM events ORDER BY id").all();
+    const approvalsBefore = getDatabase().prepare("SELECT * FROM approvals ORDER BY id").all();
+    let calls = 0;
+    const executor = async () => { calls += 1; return { receipt: { kind: "synthetic" } }; };
+
+    await assert.rejects(() => executeApprovedProposal(proposal.id, executor, "owner", proposal.proposalHash), new RegExp(`unit data is ${blockedStatus}`));
+    assert.equal(calls, 0);
+    assert.deepEqual(getProposal(proposal.id), approved);
+    assert.deepEqual(getDatabase().prepare("SELECT * FROM events ORDER BY id").all(), eventsBefore);
+    assert.deepEqual(getDatabase().prepare("SELECT * FROM approvals ORDER BY id").all(), approvalsBefore);
+
+    setUnitStatus("data", "active", "synthetic explicit reactivation");
+    assert.equal((await executeApprovedProposal(proposal.id, executor, "owner", proposal.proposalHash)).status, "completed");
+    assert.equal(calls, 1);
+    assert.equal(getProposal(proposal.id)?.status, "completed");
+    await assert.rejects(() => executeApprovedProposal(proposal.id, executor), /not approved/);
+    assert.equal(calls, 1);
+  }
+});
+
 test.after(() => {
   closeDatabaseForTests();
 });
