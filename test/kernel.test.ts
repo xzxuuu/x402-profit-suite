@@ -7,7 +7,7 @@ import { createJournal, journalIsBalanced, loadLedgerFromDatabase, recordEarnMic
 import { recordTrade } from "../src/ledger.js";
 import { databaseReadiness, getDatabase, openDatabase, resetDatabaseForTests, closeDatabaseForTests } from "../src/kernel/database.js";
 import { migrateDirectory } from "../src/kernel/migration.js";
-import { approveProposal, createProposal, executeApprovedProposal, getProposal } from "../src/kernel/proposals.js";
+import { approveProposal, createProposal, executeApprovedProposal, expireProposals, getProposal } from "../src/kernel/proposals.js";
 import { assertProposalPolicy } from "../src/kernel/policy.js";
 import { acquireJobLock, releaseJobLock } from "../src/kernel/locks.js";
 import { createFreelanceJob, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
@@ -152,6 +152,13 @@ test("proposal approval, canonical hash verification, expiry policy, and paper-o
   approveProposal(alreadyApproved.id, "owner", "first approval", alreadyApproved.proposalHash, "approval-hash-check");
   assert.throws(() => approveProposal(alreadyApproved.id, "owner", "wrong hash", "0".repeat(64), "approval-hash-check-replay"), /proposal hash mismatch/);
   assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "read", evidenceRefs: [], idempotencyKey: "proposal-invalid-expiry", expiresAt: "not-a-timestamp" }), /valid future timestamp/);
+  const expiring = createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: { source: "expiry-fixture" }, payload: {}, expectedResult: "expire", evidenceRefs: ["fixture:expiry"], idempotencyKey: "proposal-expiry-fixture" });
+  getDatabase().prepare("UPDATE proposals SET expires_at=? WHERE id=?").run(new Date(Date.now() - 1_000).toISOString(), expiring.id);
+  assert.equal(expireProposals(), 1);
+  assert.equal(getProposal(expiring.id)?.status, "expired");
+  const expiryEvent = getDatabase().prepare("SELECT payload_json FROM events WHERE action='proposal_expired' AND idempotency_key=?").get(`proposal-expired:${expiring.id}`) as { payload_json: string };
+  assert.match(expiryEvent.payload_json, new RegExp(expiring.proposalHash));
+  assert.equal(expireProposals(), 0);
 });
 
 test("migration rejects conflicting re-imports instead of returning stale source rows", () => {

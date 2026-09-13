@@ -153,10 +153,18 @@ function latestApproval(db: ReturnType<typeof getDatabase>, proposalId: string):
   return row ? approvalFromRow(row) : undefined;
 }
 
+function expireRow(db: ReturnType<typeof getDatabase>, row: ProposalRow, expiredAt = new Date().toISOString()): ProposalRow {
+  const updated = db.prepare("UPDATE proposals SET status='expired', updated_at=? WHERE id=? AND status IN ('pending_approval','approved')").run(expiredAt, row.id);
+  if (updated.changes !== 1) return row;
+  db.prepare("INSERT INTO events(id, unit_id, actor, action, idempotency_key, outcome, payload_json, evidence_json, created_at) VALUES (?, ?, 'system', 'proposal_expired', ?, 'completed', ?, ?, ?)").run(
+    `event-proposal-expired-${row.id}`, row.unit_id, `proposal-expired:${row.id}`, JSON.stringify({ proposalId: row.id, proposalHash: row.proposal_hash, previousStatus: row.status }), row.evidence_json, expiredAt,
+  );
+  return { ...row, status: "expired", updated_at: expiredAt };
+}
+
 function expireIfNeeded(db: ReturnType<typeof getDatabase>, row: ProposalRow): ProposalRow {
   if (["pending_approval", "approved"].includes(row.status) && Date.parse(row.expires_at) <= Date.now()) {
-    db.prepare("UPDATE proposals SET status='expired', updated_at=? WHERE id=?").run(new Date().toISOString(), row.id);
-    return { ...row, status: "expired", updated_at: new Date().toISOString() };
+    return expireRow(db, row);
   }
   return row;
 }
@@ -269,8 +277,11 @@ export async function executeApprovedProposal(id: string, executor: ProposalExec
 
 export function expireProposals(): number {
   return withWriteTransaction((db) => {
-    const result = db.prepare("UPDATE proposals SET status='expired', updated_at=? WHERE status IN ('pending_approval','approved') AND expires_at <= ?").run(new Date().toISOString(), new Date().toISOString());
-    return result.changes;
+    const expiredAt = new Date().toISOString();
+    const rows = db.prepare("SELECT * FROM proposals WHERE status IN ('pending_approval','approved') AND expires_at <= ? ORDER BY expires_at, id").all(expiredAt) as ProposalRow[];
+    let count = 0;
+    for (const row of rows) if (expireRow(db, row, expiredAt).status === "expired") count += 1;
+    return count;
   });
 }
 

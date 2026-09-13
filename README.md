@@ -105,6 +105,7 @@ npm run proposals -- list
 npm run proposals -- show <proposal-id>
 npm run proposals -- approve <proposal-id> --reason "reviewed locally"
 npm run proposals -- execute <proposal-id>
+npm run proposals -- expire
 
 # Revenue reconciliation uses a verified public Base transaction and rejects duplicates
 npm run reconcile -- base <base-transaction-hash>

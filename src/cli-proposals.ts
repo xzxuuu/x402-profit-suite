@@ -1,5 +1,6 @@
-import { approvalFor, approveProposal, getProposal, listProposals, rejectProposal } from "./kernel/proposals.js";
+import { approvalFor, approveProposal, expireProposals, getProposal, listProposals, rejectProposal } from "./kernel/proposals.js";
 import { executeLocalProposal } from "./kernel/artifacts.js";
+import { assertRuntimeDatabaseReady } from "./kernel/database.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 
 const [command, id, ...rest] = process.argv.slice(2);
@@ -8,6 +9,7 @@ const reason = reasonIndex >= 0 ? rest[reasonIndex + 1] ?? "" : "";
 const status = rest.find((value) => !value.startsWith("--"));
 
 try {
+  assertRuntimeDatabaseReady();
   if (command === "list") {
     const rows = listProposals(status as any);
     for (const proposal of rows) {
@@ -33,8 +35,11 @@ try {
     if (!proposal) throw new Error(`proposal not found: ${id}`);
     const result = await executeLocalProposal(id, "owner", proposal.proposalHash, `execution:${id}`);
     console.log(JSON.stringify(result));
+  } else if (command === "expire") {
+    if (id || rest.length) throw new Error("usage: expire");
+    console.log(`expired=${expireProposals()}`);
   } else {
-    console.log("usage: npm run proposals -- list [status] | show <id> | approve <id> [--reason text] | reject <id> --reason text | execute <id>");
+    console.log("usage: npm run proposals -- list [status] | show <id> | approve <id> [--reason text] | reject <id> --reason text | execute <id> | expire");
   }
 } catch (error) {
   console.error("proposal command failed:", safeErrorMessage(error));

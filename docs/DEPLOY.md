@@ -94,6 +94,7 @@ npm run units -- list               # persisted unit status, read-only
 npm run units -- set data paused --write-mode --confirm --reason "..."
 npm run cycle -- --unit payments,data,freelance --once
 npm run proposals -- list
+npm run proposals -- expire
 npm run db:check
 npm run reconcile -- base <base-transaction-hash>
 ```
