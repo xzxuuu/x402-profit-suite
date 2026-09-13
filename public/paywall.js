@@ -60786,6 +60786,13 @@ Message: ${transactionMessage}.
     }
     return sameBytes(left.data, right.data);
   }
+  function sameInstructionAccounts(leftMessage, left, rightMessage, right) {
+    return left.accountKeyIndexes.length === right.accountKeyIndexes.length && left.accountKeyIndexes.every((index2, position) => {
+      const leftKey = leftMessage.staticAccountKeys[index2];
+      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]];
+      return leftKey !== void 0 && rightKey !== void 0 && leftKey.equals(rightKey);
+    });
+  }
   function isProgram(message, instruction, expected) {
     return programId(message, instruction)?.equals(expected) ?? false;
   }
@@ -60869,8 +60876,11 @@ Message: ${transactionMessage}.
     const beforeTransfer = before.compiledInstructions[2];
     const beforeMemo = before.compiledInstructions[3];
     const afterTransfer = after.compiledInstructions[2];
-    if (!beforeTransfer || !beforeMemo || !afterTransfer || !isTransferChecked(before, beforeTransfer) || before.compiledInstructions.length !== 4 || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM) || !isTransferChecked(after, afterTransfer) || !sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
-      fail("payment_instruction");
+    if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
+    if (!afterTransfer || !isTransferChecked(after, afterTransfer)) fail("wallet_payment_program");
+    if (!sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
+      if (!sameInstructionAccounts(before, beforeTransfer, after, afterTransfer)) fail("wallet_payment_accounts");
+      fail("wallet_payment_data");
     }
     const afterTail = after.compiledInstructions.slice(3);
     const memoIndex = afterTail.findIndex((instruction) => sameCompiledInstruction(before, beforeMemo, after, instruction));

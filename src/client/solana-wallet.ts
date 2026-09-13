@@ -72,6 +72,20 @@ function sameCompiledInstruction(
   return sameBytes(left.data, right.data);
 }
 
+function sameInstructionAccounts(
+  leftMessage: SolanaMessageShape,
+  left: SolanaMessageShape["compiledInstructions"][number],
+  rightMessage: SolanaMessageShape,
+  right: SolanaMessageShape["compiledInstructions"][number],
+): boolean {
+  return left.accountKeyIndexes.length === right.accountKeyIndexes.length &&
+    left.accountKeyIndexes.every((index, position) => {
+      const leftKey = leftMessage.staticAccountKeys[index];
+      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]!];
+      return leftKey !== undefined && rightKey !== undefined && leftKey.equals(rightKey);
+    });
+}
+
 function isProgram(message: SolanaMessageShape, instruction: SolanaMessageShape["compiledInstructions"][number], expected: PublicKey): boolean {
   return programId(message, instruction)?.equals(expected) ?? false;
 }
@@ -181,11 +195,11 @@ export function assertSafePhantomModification(
   const beforeTransfer = before.compiledInstructions[2];
   const beforeMemo = before.compiledInstructions[3];
   const afterTransfer = after.compiledInstructions[2];
-  if (!beforeTransfer || !beforeMemo || !afterTransfer || !isTransferChecked(before, beforeTransfer) ||
-      before.compiledInstructions.length !== 4 ||
-      !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM) || !isTransferChecked(after, afterTransfer) ||
-      !sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
-    fail("payment_instruction");
+  if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
+  if (!afterTransfer || !isTransferChecked(after, afterTransfer)) fail("wallet_payment_program");
+  if (!sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
+    if (!sameInstructionAccounts(before, beforeTransfer, after, afterTransfer)) fail("wallet_payment_accounts");
+    fail("wallet_payment_data");
   }
 
   const afterTail = after.compiledInstructions.slice(3);

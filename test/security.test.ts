@@ -332,7 +332,7 @@ test("Phantom Lighthouse augmentation is accepted only when payment semantics st
     compiledInstructions: changedTransfer.after.compiledInstructions.map((instruction, index) => index === 2 ? { ...instruction, data: Uint8Array.from([12, 0x11, 0x27, 0, 0, 0, 0, 0, 0, 6]) } : instruction),
   };
   assert.notDeepEqual(changedTransfer.after.compiledInstructions[2]!.data, transfer.data);
-  assert.throws(() => assertSafePhantomModification(changedTransfer.before as unknown as VersionedMessage, changedTransfer.after as unknown as VersionedMessage, changedTransfer.payer), /payment_instruction|optional_instruction/);
+  assert.throws(() => assertSafePhantomModification(changedTransfer.before as unknown as VersionedMessage, changedTransfer.after as unknown as VersionedMessage, changedTransfer.payer), /wallet_payment_(program|accounts|data)|optional_instruction/);
 
   const changedSignerHeader = phantomMessageFixture();
   changedSignerHeader.after = {
