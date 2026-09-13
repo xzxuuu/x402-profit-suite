@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createJournal, journalIsBalanced, loadLedgerFromDatabase, recordEarnMicrosInDatabase } from "../src/kernel/accounting.js";
+import { databaseReadiness, getDatabase, openDatabase, resetDatabaseForTests, closeDatabaseForTests } from "../src/kernel/database.js";
+import { migrateDirectory } from "../src/kernel/migration.js";
+import { approveProposal, createProposal, executeApprovedProposal, getProposal } from "../src/kernel/proposals.js";
+import { assertProposalPolicy } from "../src/kernel/policy.js";
+import { acquireJobLock, releaseJobLock } from "../src/kernel/locks.js";
+import { createFreelanceJob, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
+import { registerSecurityTarget, assertAuthorizedTarget } from "../src/kernel/security.js";
+import { openPaperPosition } from "../src/kernel/assets.js";
+import { connector, assertConnectorUse } from "../src/kernel/connectors.js";
+import { runModel } from "../src/agents/model.js";
+
+function tempRoot(prefix: string): string {
+  return mkdtempSync(path.join(tmpdir(), prefix));
+}
+
+function legacyFixture() {
+  return {
+    startedAt: "2026-01-01T00:00:00.000Z",
+    startingCapital: 100,
+    opsSpent: 1,
+    x402Spent: 0.02,
+    tradingPnl: -0.01,
+    sellerEarned: 0.03,
+    bountyEarned: 0,
+    freelanceEarned: 0,
+    spends: [{ ts: "2026-01-02T00:00:00.000Z", bucket: "ops", amount: 1, note: "synthetic ops", unit: "data" }, { ts: "2026-01-02T00:00:01.000Z", bucket: "x402", amount: 0.02, note: "synthetic buyer", unit: "payments" }],
+    earns: [{ ts: "2026-01-03T00:00:00.000Z", source: "seller", amount: 0.03, note: "synthetic sale", unit: "payments" }],
+    trades: [{ ts: "2026-01-04T00:00:00.000Z", symbol: "BTC", side: "long", sizeUsdc: 1, pnl: -0.01, note: "paper only" }],
+    units: { stale: { spent: 999, earned: 999 } },
+    halted: false,
+  };
+}
+
+test("SQLite migration is balanced, hashed, archived, and idempotent", () => {
+  const root = tempRoot("holdco-migration-");
+  const examples = path.join(root, "examples");
+  const dbFile = path.join(root, "runtime", "holdco.sqlite");
+  mkdirSync(examples, { recursive: true });
+  writeFileSync(path.join(root, "ledger.json"), JSON.stringify(legacyFixture()));
+  writeFileSync(path.join(root, "meter.jsonl"), `${JSON.stringify({ ts: "2026-01-05T00:00:00.000Z", route: "GET /api/github-stats", network: "eip155:8453", amountUsdc: 0.02, ok: true, ms: 12, ref: "fixture" })}\n${JSON.stringify({ ts: "2026-01-05T00:00:01.000Z", route: "GET /api/github-stats", network: "eip155:8453", amountUsdc: 0.02, ok: false, ms: 4, ref: "fixture" })}\n`);
+  writeFileSync(path.join(root, "queue.json"), JSON.stringify([{ id: "post-fixture", channel: "blog", text: "synthetic draft", status: "pending" }]));
+  writeFileSync(path.join(examples, "fixture.md"), "synthetic immutable artifact\n");
+  try {
+    const first = migrateDirectory(root, dbFile);
+    assert.equal(first.status, "completed");
+    assert.equal(first.counts.meter, 2);
+    const archive = path.join(root, "runtime", "archive", first.importId);
+    assert.equal(readFileSync(path.join(archive, "ledger.json"), "utf8"), readFileSync(path.join(root, "ledger.json"), "utf8"));
+    assert.equal(statSync(path.join(archive, "ledger.json")).mode & 0o777, 0o444);
+    const db = openDatabase(dbFile, false);
+    assert.equal(databaseReadiness(db).ready, true);
+    assert.equal(journalIsBalanced(db), true);
+    const ledger = loadLedgerFromDatabase(db);
+    assert.equal(ledger.startingCapital, 100);
+    assert.equal(ledger.opsSpent, 1);
+    assert.equal(ledger.x402Spent, 0.02);
+    assert.equal(ledger.sellerEarned, 0.03);
+    assert.equal(ledger.tradingPnl, -0.01);
+    assert.deepEqual(ledger.units, { data: { spent: 1, earned: 0 }, payments: { spent: 0.02, earned: 0.03 } });
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM meter_events").get() as { n: number }).n, 2);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM artifacts").get() as { n: number }).n, 1);
+    db.close();
+    const second = migrateDirectory(root, dbFile);
+    assert.equal(second.status, "already-complete");
+    assert.deepEqual(second.counts, first.counts);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("empty-volume migration creates and persists the balanced opening journal", () => {
+  const root = tempRoot("holdco-empty-");
+  const dbFile = path.join(root, "holdco.sqlite");
+  try {
+    const result = migrateDirectory(root, dbFile);
+    assert.equal(result.status, "completed");
+    const db = openDatabase(dbFile, false);
+    const ledger = loadLedgerFromDatabase(db);
+    assert.equal(ledger.startingCapital, 100);
+    assert.equal(journalIsBalanced(db), true);
+    assert.equal(databaseReadiness(db).ready, true);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM journal_transactions").get() as { n: number }).n, 1);
+    db.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("journal validation occurs before insertion and failed transactions do not leave partial rows", () => {
+  resetDatabaseForTests();
+  const db = getDatabase();
+  assert.throws(() => createJournal(db, {
+    id: "bad-journal",
+    unitId: "data",
+    source: "fixture",
+    note: "bad fixture",
+    createdAt: new Date().toISOString(),
+    lines: [
+      { account: "cash", unitId: "data", currency: "USDC", amountMicros: 1, direction: "debit" },
+      { account: "broken", unitId: "data", currency: "USDC", amountMicros: -1, direction: "credit" },
+    ],
+  }));
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM journal_transactions WHERE id='bad-journal'").get() as { n: number }).n, 0);
+  assert.equal(journalIsBalanced(db), true);
+  assert.throws(() => createJournal(db, {
+    id: "mixed-currency-journal",
+    unitId: "data",
+    source: "fixture",
+    note: "currency mismatch",
+    createdAt: new Date().toISOString(),
+    lines: [
+      { account: "cash", unitId: "data", currency: "USD", amountMicros: 1, direction: "debit" },
+      { account: "revenue", unitId: "data", currency: "USDC", amountMicros: 1, direction: "credit" },
+    ],
+  }), /not balanced/);
+  assert.equal(journalIsBalanced(db), true);
+});
+
+test("proposal approval, canonical hash verification, expiry policy, and paper-only policy are enforced", async () => {
+  resetDatabaseForTests();
+  const proposal = createProposal({ unitId: "data", actionType: "create_artifact", riskClass: "local_artifact", target: { report: "fixture" }, payload: { value: "synthetic" }, expectedResult: "create one local artifact", evidenceRefs: ["fixture:1"], idempotencyKey: "proposal-fixture-1" });
+  const approved = approveProposal(proposal.id, "owner", "synthetic approval", proposal.proposalHash, "approval-fixture-1");
+  assert.equal(approved.status, "approved");
+  const result = await executeApprovedProposal(proposal.id, async () => ({ receipt: { kind: "synthetic" } }), "owner", proposal.proposalHash);
+  assert.equal(result.status, "completed");
+  assert.equal(getProposal(proposal.id)?.status, "completed");
+
+  const tampered = createProposal({ unitId: "data", actionType: "create_artifact", riskClass: "local_artifact", target: { report: "tampered" }, payload: { value: "synthetic" }, expectedResult: "create one local artifact", evidenceRefs: ["fixture:2"], idempotencyKey: "proposal-fixture-2" });
+  getDatabase().prepare("UPDATE proposals SET proposal_hash='0000000000000000000000000000000000000000000000000000000000000000' WHERE id=?").run(tampered.id);
+  assert.throws(() => approveProposal(tampered.id, "owner", "bad", tampered.proposalHash, "approval-fixture-2"), /proposal hash mismatch/);
+  assert.throws(() => assertProposalPolicy({ unitId: "markets", actionType: "financial_trade", riskClass: "financial", target: {}, payload: {}, expectedResult: "no", evidenceRefs: [] }), /financial/);
+  const waiting = createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: { source: "fixture" }, payload: {}, expectedResult: "read", evidenceRefs: [], idempotencyKey: "proposal-waiting" });
+  await assert.rejects(() => executeApprovedProposal(waiting.id, async () => ({ receipt: { unexpected: true } })), /matching owner approval|not approved/);
+  await assert.rejects(() => runModel({ task: "fixture", input: { CDP_API_KEY_ID: "synthetic-not-a-secret" }, constraints: [] }), /secret-like/);
+  const local = connector("local-artifact");
+  assert.throws(() => assertConnectorUse(local, "unexpected-destination", "local_artifact", true, "connector-fixture"), /destination/);
+});
+
+test("job locks serialize cycle work and vertical boundaries remain explicit", () => {
+  resetDatabaseForTests();
+  const first = acquireJobLock("cycle:data", 60_000, "fixture-owner-1");
+  assert.throws(() => acquireJobLock("cycle:data", 60_000, "fixture-owner-2"), /already held/);
+  releaseJobLock(first);
+  const second = acquireJobLock("cycle:data", 60_000, "fixture-owner-2");
+  releaseJobLock(second);
+
+  const job = createFreelanceJob({ platform: "fixture-platform", title: "Synthetic delivery", scope: "fixture scope", acceptanceCriteria: ["fixture passes"], amountMicros: 100_000, currency: "USDC" });
+  assert.equal(transitionFreelanceJob(job.id, "qualified").status, "qualified");
+  assert.throws(() => transitionFreelanceJob(job.id, "paid"), /invalid job transition/);
+  for (const status of ["proposal", "accepted", "in_progress", "review"] as const) transitionFreelanceJob(job.id, status);
+  assert.throws(() => transitionFreelanceJob(job.id, "delivered"), /approved human review/);
+  setFreelanceReviewStatus(job.id, "approved");
+  transitionFreelanceJob(job.id, "delivered");
+  assert.equal(transitionFreelanceJob(job.id, "paid", { paymentRef: "public-payment-fixture" }).status, "paid");
+  const reconciled = reconcileFreelancePayment(job.id, "public-payment-fixture");
+  assert.equal(reconciled.reconciliationStatus, "reconciled");
+  assert.equal(loadLedgerFromDatabase(getDatabase()).freelanceEarned, 0.1);
+  assert.equal(recordEarnMicrosInDatabase(getDatabase(), "freelance", 100_000, "same payment", "freelance", "freelance:public-payment-fixture").inserted, false);
+  const target = registerSecurityTarget({ id: "fixture-target", program: "synthetic-program", owner: "synthetic-owner", inScope: ["repo:fixture/project"], outOfScope: ["prod:fixture"], allowedMethods: ["code-review"], rateLimitPerMinute: 10, disclosureChannel: "https://example.test/disclose", authorizationEvidence: "fixture-authorization", authorizationExpiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+  assert.equal(assertAuthorizedTarget(target.id, "repo:fixture/project", "code-review").id, target.id);
+  assert.throws(() => assertAuthorizedTarget(target.id, "repo:other/project", "code-review"), /outside/);
+  assert.equal(openPaperPosition({ asset: "BTC", chain: "bitcoin", side: "long", quantityAtomic: "1", decimals: 8, entryUsdMicros: 100_000_000 }).unitId, "markets");
+});
+
+test.after(() => {
+  closeDatabaseForTests();
+});

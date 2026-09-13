@@ -60932,8 +60932,8 @@ Message: ${transactionMessage}.
     if (amount <= 0n || amount > MAX_PAYMENT_ATOMIC_UNITS) throw new Error("payment exceeds the fixed $0.10 USDC cap");
     if (!Number.isSafeInteger(req.maxTimeoutSeconds) || req.maxTimeoutSeconds <= 0) throw new Error("payment timeout is invalid");
     if (typeof req.payTo !== "string" || !req.payTo) throw new Error("payment recipient is missing");
-    if (!paymentRequired.resource?.url) throw new Error("payment resource is missing");
-    const resource = new URL(paymentRequired.resource.url, location.href);
+    if (!required.resource?.url) throw new Error("payment resource is missing");
+    const resource = new URL(required.resource.url, location.href);
     if (resource.username || resource.password || resource.origin !== location.origin || resource.pathname !== location.pathname || resource.search !== location.search || resource.hash) {
       throw new Error("payment resource does not match this page");
     }

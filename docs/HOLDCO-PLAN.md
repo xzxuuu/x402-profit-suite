@@ -1,70 +1,153 @@
-# Being Human Holdings ⊙ — per-package sub-plans
+# Being Human Holdings ⊙ — operating architecture
 
-Source-of-truth for scope. Kernel first; units plug in. Code map: kernel lives in
-`src/` today (`ledger.ts`, `meter.ts`, `identity.ts`, `paywall.ts`, `config.ts`);
-each package dir owns its mandate, metrics, and interface docs. Physical
-`packages/` migration happens when a unit outgrows one file.
+This document is the implementation boundary for the modular operating
+system. Revenue comes first: payments, data, and freelance are the first deep
+units. All other units feed research, evidence, or paper records until a
+separate approval cycle changes the boundary.
 
-## packages/kernel (build FIRST)
-- Mandate: shared truth + guardrails every unit inherits. No revenue, all leverage.
-- Milestones: (1) sub-ledgers per unit in `ledger.ts` (backward-compatible, default
-  unit `holdco`); (2) `meter.ts` append-only JSONL per paid call + `/stats` totals;
-  (3) risk governor: unit spend caps + global halts surfaced in one `riskStatus()`.
-- Metrics: verify green, zero unlogged spends, halt latency < 1 call.
-- Kill: never killed; simplified only.
-- Deps: none. Everyone deps on kernel.
+The shared loop is:
 
-## packages/payments
-- Mandate: x402 seller network. Base-mainnet endpoints live; additional payment
-  rails stay paused until separately verified → RHC testnet.
-- Milestones: metering on all routes → guarded Base paywall and buyer → RHC
-  46630 scaffold (USDG constants, thirdweb/Dexter facilitator).
-- Metrics: paid calls/week/route, fail rate, unique payers.
-- Kill per route: < 2 paid calls in 30 days → deprecate (keep code, drop from pricing).
-- Needs: RHC testnet faucet (free).
+`read → score → propose → human approval → narrowly execute → record evidence`
 
-## packages/data
-- Mandate: productize outputs (signal packs, arb scans, audit reports) into subscribable feeds.
-- Milestones: dataset schemas + sample bundles in `examples/` → weekly flagship report flow → subscription pricing (weekly $80 tier live in GIGS.md).
-- Metrics: recurring data revenue, report open/repeat rate.
-- Kill: a feed with zero buyers after 4 issues → archive.
+Agents and connectors stop at the boundary that their policy permits. They do
+not receive implicit network, filesystem, wallet, or publishing authority.
 
-## packages/freelance
-- Mandate: gig delivery dogfooding payments+data. GIGS.md + PITCH.md are the storefront.
-- Milestones: 2 posted gigs → first delivery → review → repeat rate.
-- Metrics: $/week, turnaround time, reviews.
-- Kill: no first client in 21 days → pause outreach, keep assets warm.
-- Needs: user accounts (Upwork/Fiverr/X) — only user-gated item.
+## Kernel
 
-## packages/markets
-- Mandate: momentum core + memecoin desk (separate sleeve). Paper → live only on proof.
-- Milestones: spiral sizing routed everywhere → memecoin filters (liquidity ≥$35k, volume ≥10× size) enforced in code → defined experiments only (≤2x majors, written thesis).
-- Metrics: sleeve P&L risk-adjusted, max drawdown, halt compliance.
-- Rails: memecoin desk ≤10% of Markets sleeve; sleeve −30% → desk dissolved to paper.
-- Kill: core halted twice in a month → back to paper a month.
+`src/kernel/` is the shared transactional layer. It uses pinned
+`better-sqlite3` on Node 22, `data/holdco.sqlite`, foreign keys, WAL,
+`synchronous=FULL`, a bounded busy timeout, `BEGIN IMMEDIATE`, and a process
+job lock. Schema migrations are numbered and append-only.
 
-## packages/treasury
-- Mandate: capital preservation + tranche releases. Yield is habit, not engine.
-- Milestones: sub-ledger + reserve-coverage metric → Aave v3 Base pilot scaffolding (funding gated on Tranche 1: $500 external revenue) →anti-exotic rule (high-rep venues only).
-- Metrics: weeks-of-burn coverage, yield logged separately from operating P&L.
-- Kill: any venue depeg/exploit rumor → withdraw to cold USDC immediately, review.
+The schema contains:
 
-## packages/bounties
-- Mandate: scoped audit contests + recon; findings harden kernel.
-- Milestones: contest pipeline (one at a time, time-boxed) → recon worker (`bounty.ts` + watch) → disclosure log.
-- Metrics: valid submissions/quarter, $/hour realized.
-- Kill: two scoreless contests → 1-quarter pause.
+- unit manifests and policy versions;
+- proposals, exact-hash approvals, append-only events, and idempotency keys;
+- double-entry journal transactions and lines with integer micro-USDC/USD;
+- spends, earns, paper trades, asset lots, and paper positions;
+- meter events, product catalog rows, artifacts, source snapshots, and model
+  telemetry;
+- freelance jobs, authorized security targets, migration runs/records, and job
+  locks.
 
-## packages/growth
-- Mandate: approval-queue marketing. 2026 X rules: originals auto-OK, replies need approval.
-- Milestones: landing/explorer on bh.dev → x402scan + x402data registration → campaign attribution via meter (`ref` param) → launch loops.
-- Metrics: paid-call attribution per campaign, follower→call conversion.
-- Kill: campaign with zero attributed calls after 2 weeks → cut.
+The compatibility functions `loadLedger`, `summary`, `recordSpend`,
+`recordEarn`, `recordCall`, and `meterSummary` remain available. Existing
+decimal callers are validated at the boundary and converted to integer
+micro-units. New kernel APIs use integer atomic units or typed money fields.
 
-## packages/labs
-- Mandate: 2-week paper incubation for new service ideas. Graduate at 20 paid calls; die otherwise.
-- Metrics: graduation rate, time-to-kill (fast kills are wins).
-- Kill: the unit itself never dies; its experiments do — that is the job.
+`npm run db:migrate -- --source ./data` validates and imports the legacy
+ledger, meter, queue, experiment, contest, lab, recon, scan, and report
+metadata. It records source hashes, stable source IDs and row numbers, checks
+balanced accounting and summary equivalence, indexes existing reports without
+rewriting them, and keeps the source files in a read-only archive. A fresh or
+empty volume receives a balanced $100 opening journal in the same transaction.
+Production refuses to start until this migration is complete.
 
-## Build order (agreed)
-kernel → payments+data (Base) → growth (landing) → treasury pilot scaffold → bounties pipeline → markets desk + RHC testnet → labs loop live.
+## Unit map and policy
+
+| Unit | Mandate | Boundary |
+| --- | --- | --- |
+| `kernel` | Truth, policy, accounting, evidence, locks | Never killed; no external writes |
+| `payments` | Existing Base x402 seller and reconciliation | Base only; duplicate-safe settlement records |
+| `data` | Versioned source-backed products and reports | Allowlisted reads and local artifacts |
+| `freelance` | Reviewed delivery workflow | External platforms remain manual |
+| `growth` | Drafts, attribution, approval queue | No post/reply without a configured narrow connector and approval |
+| `security` | Authorized defensive/bounty work | Exact authorization, scope, methods, rate, expiry, disclosure channel |
+| `markets` | Market observations and paper positions | No wallet, live order, leverage, or borrowing |
+| `treasury` | Reserve coverage and read-only rate quotes | No deposit, withdrawal, bridge, lending, or rebalance |
+| `labs` | Time-boxed experiments and kill criteria | Default graduation gate is 20 paid calls in 14 days |
+
+The public API remains the existing Base routes and prices. No public paid
+route, payment rail, or pricing change is introduced by the kernel.
+
+## Control plane
+
+`npm run ops` starts a separate local console on `127.0.0.1:8403`, read-only by
+default. `npm run ops -- --write-mode` enables local approval mutations. The
+console uses a per-process in-memory session cookie, same-origin POST checks,
+proposal hashes, expiry validation, and idempotency keys. The public Express
+server does not expose the console or its mutation endpoints.
+
+Commands:
+
+```text
+npm run db:migrate -- --source ./data
+npm run db:check
+npm run ops
+npm run ops -- --write-mode
+npm run cycle -- --unit payments,data,freelance --once
+npm run proposals -- list
+npm run proposals -- approve <id> --reason "..."
+npm run proposals -- reject <id> --reason "..."
+npm run proposals -- execute <id>
+npm run reconcile -- base <verified-base-transaction-hash>
+```
+
+`cycle` is one-shot and proposal-only. It acquires a job lock, reads bounded
+local/allowlisted data, stores a hashed snapshot, optionally calls the
+configured provider-neutral model, and stops at `pending_approval`. Financial
+actions are rejected by policy even if a caller attempts to create one.
+
+## Revenue engine
+
+Payments keeps Base x402 v2 and the current product prices. A product catalog,
+meter funnel metrics, sanitized receipts, and exact settlement reconciliation
+sit beside the public compatibility endpoints. Settlement requires Base
+network, exact USDC, positive amount at or below the fixed $0.10 smoke cap,
+configured recipient, verified transaction status, and a unique transaction
+reference.
+
+Data services remain the source primitives. Reviewed artifacts carry schema
+version, sources, retrieval time, freshness, disclaimer, content hash,
+deterministic fixture reference, and delivery format. Existing API response
+shapes are not changed.
+
+Freelance jobs use:
+
+`lead → qualified → proposal → accepted → in_progress → review → delivered → paid → closed`
+
+Jobs keep scope, acceptance criteria, amount/currency in integer units, due
+date, artifacts, payment reference, review state, and reconciliation state.
+
+## Growth and security
+
+Growth may research and draft. Queue approval does not itself post: the current
+build has no external social connector. X replies and mentions remain more
+restricted than original drafts. Any future connector must declare exact
+destinations, read/write capability, approval class, credential name,
+idempotency, timeout/retry, receipt, and redaction behavior.
+
+Security target intake requires program/owner identity, exact in-scope and
+out-of-scope rules, allowed methods, rate limit, disclosure channel,
+authorization evidence, and expiry. The system rejects expired, paused,
+out-of-scope, or unauthorized methods before any future connector can act.
+Models may classify and draft defensive evidence; they may not select targets,
+run exploits, submit reports, or publish findings.
+
+## Markets, treasury, and labs
+
+Markets store observations, paper fills, paper positions, and paper P&L only.
+Token-launch, pump.fun, Robinhood-chain, and cross-venue data are read-only
+inputs. Treasury stores reserve and read-only quote observations; RHC remains a
+testnet scaffold. There is no live trading, yield farming, lending, leverage,
+bridging, deposit, withdrawal, or automatic rebalance path.
+
+Labs retain the default 20-paid-call/14-day incubation rule. Every experiment
+records a hypothesis, invalidation condition, maximum paper budget, target
+metric, duration, and graduate/pause/kill outcome.
+
+## Operational boundary and rollout
+
+Production is Railway-only because the public server uses `trust proxy 1` and
+depends on Railway's verified forwarded-header behavior. A different host is
+not equivalent until separately configured and verified.
+
+Rollout is staged: kernel migration, local control plane, payments/data/
+freelance revenue engine, provider-neutral proposal loop, growth/security
+approval workflows, paper markets/treasury, then operational hardening. Take
+a read-only Railway volume backup, migrate a copy, compare old/new summaries
+and meter totals, deploy with loops disabled, verify `/health`, `/pricing`,
+`/stats`, and the existing Base 402 flow, then enable only read→propose cycles.
+
+The remaining accepted SSRF residual is DNS resolve/fetch TOCTOU. Literal
+ambiguity, private ranges, redirects, and batch deadlines remain enforced.

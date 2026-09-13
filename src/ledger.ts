@@ -1,5 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } from "node:fs";
-import { BUDGETS } from "./config.js";
+import { BUDGETS, PAY_TO } from "./config.js";
+import { getDatabase, withWriteTransaction } from "./kernel/database.js";
+import {
+  journalIsBalanced,
+  loadLedgerFromDatabase,
+  recordEarnInDatabase,
+  recordEarnMicrosInDatabase,
+  recordSpendInDatabase,
+  recordTradeInDatabase,
+  roundMoney,
+  setHaltedInDatabase,
+} from "./kernel/accounting.js";
+import { MICROS_PER_USDC, amountToMicros } from "./kernel/legacy.js";
+import type { SqlDatabase } from "./kernel/database.js";
 
 export const UNITS = [
   "holdco", "payments", "data", "freelance", "markets", "treasury", "bounties", "growth", "labs",
@@ -27,8 +40,6 @@ export interface LedgerState {
 
 const LEDGER_PATH = new URL("../data/ledger.json", import.meta.url);
 const LOG_PATH = new URL("../data/pnl.log", import.meta.url);
-// Railway volume mounts shadow build-time files: seed live state from the
-// repo copy on first boot so history survives across deploys.
 const SEED_PATH = new URL("../data-seed/ledger.json", import.meta.url);
 
 export interface LedgerStorage {
@@ -44,8 +55,7 @@ function ensureDataDir(ledgerPath: URL = LEDGER_PATH) {
   } catch {}
 }
 
-// Units are derived-only: rebuilt from entries on every load so the persisted
-// cache can never disagree with the event log (Codex round-2 #17).
+/** Compatibility-only JSON reconciliation for explicit legacy-file callers. */
 export function reconcile(s: LedgerState): LedgerState {
   if (!s.units) s.units = {};
   for (const e of [...(s.spends ?? []), ...(s.earns ?? [])]) {
@@ -55,26 +65,22 @@ export function reconcile(s: LedgerState): LedgerState {
   for (const e of s.spends ?? []) {
     const u = (e as any).unit as string;
     rebuilt[u] ??= { spent: 0, earned: 0 };
-    rebuilt[u].spent = round(rebuilt[u].spent + e.amount);
+    rebuilt[u].spent = roundMoney(rebuilt[u].spent + e.amount);
   }
   for (const e of s.earns ?? []) {
     const u = (e as any).unit as string;
     rebuilt[u] ??= { spent: 0, earned: 0 };
-    rebuilt[u].earned = round(rebuilt[u].earned + e.amount);
+    rebuilt[u].earned = roundMoney(rebuilt[u].earned + e.amount);
   }
   s.units = rebuilt;
   return s;
 }
 
-export function loadLedger(storage: LedgerStorage = {}): LedgerState {
+function loadLegacyLedger(storage: LedgerStorage): LedgerState {
   const ledgerPath = storage.ledgerPath ?? LEDGER_PATH;
   const seedPath = storage.seedPath ?? SEED_PATH;
   ensureDataDir(ledgerPath);
   if (!existsSync(ledgerPath)) {
-    // First boot: parse seed (or fresh init) IN MEMORY, reconcile, then persist
-    // exactly once through the atomic writer. No raw-seed file is ever written,
-    // and a failed first persist throws (fail closed) rather than claiming a
-    // repaired state that never landed (Codex round-3).
     let s: LedgerState;
     if (existsSync(seedPath)) {
       s = JSON.parse(readFileSync(seedPath, "utf-8")) as LedgerState;
@@ -101,23 +107,13 @@ export function loadLedger(storage: LedgerStorage = {}): LedgerState {
   }
   const s = JSON.parse(readFileSync(ledgerPath, "utf-8")) as LedgerState;
   reconcile(s);
-  // Persist the reconciled cache atomically: raw-file consumers (and the seed
-  // path on other boots) must never observe stale units (Codex round-2 #17).
-  // Failures here are loud: a silently stale cache is worse than a crash.
   atomicWriteState(s, ledgerPath);
   return s;
 }
 
-function bookUnit(s: LedgerState, unit: string, spent: number, earned: number) {
-  const u = UNITS.includes(unit as any) ? unit : "holdco";
-  const b = s.units[u] ?? { spent: 0, earned: 0 };
-  b.spent = round(b.spent + spent);
-  b.earned = round(b.earned + earned);
-  s.units[u] = b;
-}
-
-export function isValidUnit(u: string): boolean {
-  return (UNITS as readonly string[]).includes(u);
+export function loadLedger(storage: LedgerStorage = {}): LedgerState {
+  if (storage.ledgerPath || storage.logPath || storage.seedPath) return loadLegacyLedger(storage);
+  return loadLedgerFromDatabase(getDatabase());
 }
 
 function assertMoney(amount: number, what: string) {
@@ -130,14 +126,14 @@ function assertMoney(amount: number, what: string) {
 }
 
 export function atomicWriteState(s: LedgerState, ledgerPath: URL = LEDGER_PATH) {
-  // Crash-atomic ledger replace: write tmp in same dir, flush, rename.
+  // Legacy compatibility writer: runtime mutations use SQLite transactions.
   const tmp = ledgerPath.toString().replace(/\.json$/, ".tmp.json");
   const tmpPath = new URL(tmp);
   writeFileSync(tmpPath, JSON.stringify(s, null, 2));
   renameSync(tmpPath, ledgerPath);
 }
 
-function save(s: LedgerState, storage: LedgerStorage = {}) {
+function saveLegacy(s: LedgerState, storage: LedgerStorage = {}) {
   const ledgerPath = storage.ledgerPath ?? LEDGER_PATH;
   const logPath = storage.logPath ?? LOG_PATH;
   atomicWriteState(s, ledgerPath);
@@ -154,18 +150,18 @@ export function summary(s: LedgerState) {
   const equity = s.startingCapital - spent + earned + s.tradingPnl;
   const units: Record<string, { spent: number; earned: number; pnl: number }> = {};
   for (const [u, b] of Object.entries(s.units ?? {})) {
-    units[u] = { spent: b.spent, earned: b.earned, pnl: round(b.earned - b.spent) };
+    units[u] = { spent: b.spent, earned: b.earned, pnl: roundMoney(b.earned - b.spent) };
   }
-  return { equity: round(equity), spent: round(spent), earned: round(earned), tradingPnl: round(s.tradingPnl), halted: s.halted, units };
+  return { equity: roundMoney(equity), spent: roundMoney(spent), earned: roundMoney(earned), tradingPnl: roundMoney(s.tradingPnl), halted: s.halted, units };
 }
 
-/** Risk governor: one view over every guard. Halt latency target: < 1 call. */
+/** Risk governor: one view over every guard. */
 export function riskStatus() {
   const s = loadLedger();
   return {
     halted: s.halted,
     haltReason: s.haltReason ?? null,
-    daySpend: round(daySpend(s)),
+    daySpend: roundMoney(daySpend(s)),
     dayCap: BUDGETS.maxDaySpend,
     maxTx: BUDGETS.maxTxUsdc,
     tradingPnl: s.tradingPnl,
@@ -173,7 +169,6 @@ export function riskStatus() {
   };
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function daySpend(s: LedgerState): number {
@@ -183,6 +178,7 @@ export function daySpend(s: LedgerState): number {
 
 /** Global guard: per-tx cap + daily cap + halt flag. */
 export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?: string } {
+  if (!Number.isFinite(amount) || amount < 0) return { ok: false, reason: "amount must be finite and nonnegative" };
   if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason ?? "stop hit"}` };
   if (amount > BUDGETS.maxTxUsdc) return { ok: false, reason: `tx $${amount} > MAX_TX $${BUDGETS.maxTxUsdc}` };
   if (daySpend(s) + amount > BUDGETS.maxDaySpend)
@@ -190,87 +186,126 @@ export function canSpend(s: LedgerState, amount: number): { ok: boolean; reason?
   return { ok: true };
 }
 
+export function canTrade(s: LedgerState, sizeUsdc: number): { ok: boolean; reason?: string } {
+  if (!Number.isFinite(sizeUsdc) || sizeUsdc < 0) return { ok: false, reason: "trade size must be finite and nonnegative" };
+  if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason ?? "stop hit"}` };
+  const maxSize = (BUDGETS.tradingBankroll * BUDGETS.maxTradeRiskPct) / 100;
+  if (sizeUsdc > maxSize) return { ok: false, reason: `size $${sizeUsdc} > ${BUDGETS.maxTradeRiskPct}% of $${BUDGETS.tradingBankroll} = $${maxSize}` };
+  const dayLoss = s.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
+  if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100) {
+    try {
+      withWriteTransaction((db) => setHaltedInDatabase(db, true, `daily stop -${BUDGETS.dailyStopPct}% hit`));
+    } catch {}
+    return { ok: false, reason: "daily stop — trading halted" };
+  }
+  if (-s.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) {
+    try {
+      withWriteTransaction((db) => setHaltedInDatabase(db, true, `weekly stop -${BUDGETS.weeklyStopPct}% hit`));
+    } catch {}
+    return { ok: false, reason: "weekly stop — trading halted" };
+  }
+  return { ok: true };
+}
+
+export function isValidUnit(u: string): boolean {
+  const canonical = u === "bounties" ? "security" : u;
+  return canonical === "holdco" || (UNITS as readonly string[]).includes(canonical);
+}
+
+function canonicalUnit(u: string): string {
+  return u === "bounties" ? "security" : u;
+}
+
+function usesDatabase(storage?: LedgerStorage): boolean {
+  return !storage || (!storage.ledgerPath && !storage.logPath && !storage.seedPath);
+}
+
 export function recordSpend(bucket: "ops" | "x402", amount: number, note: string, unit: string = "holdco"): LedgerState {
   if (bucket !== "ops" && bucket !== "x402") throw new Error(`bucket must be ops|x402 (got ${bucket})`);
   assertMoney(amount, "spend amount");
   if (!isValidUnit(unit)) throw new Error(`unknown unit ${JSON.stringify(unit)} (want one of: ${UNITS.join(", ")})`);
-  const s = loadLedger();
-  const chk = canSpend(s, amount);
-  if (!chk.ok) throw new Error(chk.reason);
-  if (bucket === "ops") s.opsSpent = round(s.opsSpent + amount);
-  else s.x402Spent = round(s.x402Spent + amount);
-  s.spends.push({ ts: new Date().toISOString(), bucket, amount, note, unit });
-  bookUnit(s, unit, amount, 0);
-  save(s);
-  return s;
+  unit = canonicalUnit(unit);
+  if (!usesDatabase()) {
+    const s = loadLegacyLedger({});
+    const chk = canSpend(s, amount);
+    if (!chk.ok) throw new Error(chk.reason);
+    if (bucket === "ops") s.opsSpent = roundMoney(s.opsSpent + amount);
+    else s.x402Spent = roundMoney(s.x402Spent + amount);
+    s.spends.push({ ts: new Date().toISOString(), bucket, amount, note, unit });
+    const book = s.units[unit] ??= { spent: 0, earned: 0 };
+    book.spent = roundMoney(book.spent + amount);
+    saveLegacy(s);
+    return s;
+  }
+  return withWriteTransaction((db) => {
+    const current = loadLedgerFromDatabase(db);
+    const chk = canSpend(current, amount);
+    if (!chk.ok) throw new Error(chk.reason);
+    return recordSpendInDatabase(db, bucket, amount, note, unit);
+  });
 }
 
-export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string, unit: string = "holdco"): LedgerState {
+export function recordEarn(source: "seller" | "bounty" | "freelance", amount: number, note: string, unit: string = "holdco", externalRef?: string): LedgerState {
   if (source !== "seller" && source !== "bounty" && source !== "freelance") throw new Error(`source must be seller|bounty|freelance (got ${source})`);
   assertMoney(amount, "earn amount");
   if (!isValidUnit(unit)) throw new Error(`unknown unit ${JSON.stringify(unit)} (want one of: ${UNITS.join(", ")})`);
-  const s = loadLedger();
-  if (source === "seller") s.sellerEarned = round(s.sellerEarned + amount);
-  if (source === "bounty") s.bountyEarned = round(s.bountyEarned + amount);
-  if (source === "freelance") s.freelanceEarned = round(s.freelanceEarned + amount);
-  s.earns.push({ ts: new Date().toISOString(), source, amount, note, unit });
-  bookUnit(s, unit, 0, amount);
-  save(s);
-  return s;
+  unit = canonicalUnit(unit);
+  return withWriteTransaction((db) => recordEarnInDatabase(db, source, amount, note, unit, externalRef).state);
 }
 
-/** Trader guard: max % of bankroll per position + daily/weekly stops. */
-export function canTrade(s: LedgerState, sizeUsdc: number): { ok: boolean; reason?: string } {
-  if (s.halted) return { ok: false, reason: `HALTED: ${s.haltReason}` };
-  const maxSize = (BUDGETS.tradingBankroll * BUDGETS.maxTradeRiskPct) / 100;
-  if (sizeUsdc > maxSize) return { ok: false, reason: `size $${sizeUsdc} > ${BUDGETS.maxTradeRiskPct}% of $${BUDGETS.tradingBankroll} = $${maxSize}` };
-  const dayLoss = s.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
-  if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100)
-    return halt(s, `daily stop -${BUDGETS.dailyStopPct}% hit`), { ok: false, reason: "daily stop — trading halted" };
-  if (-s.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100)
-    return halt(s, `weekly stop -${BUDGETS.weeklyStopPct}% hit`), { ok: false, reason: "weekly stop — trading halted" };
-  return { ok: true };
+export interface SellerSettlementInput {
+  network: "eip155:8453";
+  txHash: string;
+  token: string;
+  amountAtomic: string;
+  recipient: string;
+  verificationStatus: "verified";
+  note?: string;
+  unit?: string;
+}
+
+const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+
+/** Record a previously verified public settlement exactly once. No RPC call occurs here. */
+export function recordSellerSettlement(input: SellerSettlementInput): { state: LedgerState; inserted: boolean } {
+  if (input.network !== "eip155:8453") throw new Error("only verified Base mainnet settlements are accepted");
+  if (!/^0x[0-9a-fA-F]{64}$/.test(input.txHash)) throw new Error("settlement transaction hash is invalid");
+  if (input.verificationStatus !== "verified") throw new Error("settlement must be verified before ledger entry");
+  if (input.token.toLowerCase() !== BASE_USDC.toLowerCase()) throw new Error("settlement token is not Base USDC");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(input.recipient)) throw new Error("settlement recipient is invalid");
+  if (!PAY_TO || input.recipient.toLowerCase() !== PAY_TO.toLowerCase()) throw new Error("settlement recipient does not match configured seller");
+  if (!/^\d+$/.test(input.amountAtomic)) throw new Error("settlement amount must be atomic integer text");
+  const amount = BigInt(input.amountAtomic);
+  if (amount <= 0n || amount > 100_000n) throw new Error("settlement amount exceeds the fixed $0.10 cap");
+  const unit = input.unit ?? "payments";
+  if (!isValidUnit(unit)) throw new Error(`unknown unit ${JSON.stringify(unit)}`);
+  const externalRef = `base:${input.txHash.toLowerCase()}`;
+  return withWriteTransaction((db) => recordEarnMicrosInDatabase(db, "seller", Number(amount), input.note ?? "verified Base x402 settlement", unit, externalRef));
 }
 
 export function recordTrade(symbol: string, side: string, sizeUsdc: number, pnl: number, note: string): LedgerState {
-  const s = loadLedger();
-  s.trades.push({ ts: new Date().toISOString(), symbol, side, sizeUsdc, pnl: round(pnl), note });
-  s.tradingPnl = round(s.tradingPnl + pnl);
-  // re-check stops after recording
-  canTrade(s, 0.01);
-  save(loadLedgerPatch(s));
-  return loadLedger();
-}
-
-// canTrade may halt via side-effect on a stale copy; reload before save
-function loadLedgerPatch(s: LedgerState): LedgerState {
-  const cur = loadLedger();
-  cur.trades = s.trades;
-  cur.tradingPnl = s.tradingPnl;
-  // evaluate stops on merged state
-  const dayLoss = cur.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
-  if (-dayLoss >= (cur.startingCapital * 0 + (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100)) {
-    cur.halted = true;
-    cur.haltReason = `daily stop -${BUDGETS.dailyStopPct}% hit`;
-  }
-  if (-cur.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) {
-    cur.halted = true;
-    cur.haltReason = `weekly stop -${BUDGETS.weeklyStopPct}% hit`;
-  }
-  return cur;
-}
-
-function halt(s: LedgerState, reason: string) {
-  const cur = loadLedger();
-  cur.halted = true;
-  cur.haltReason = reason;
-  save(cur);
+  assertMoney(sizeUsdc, "trade size");
+  if (!Number.isFinite(pnl)) throw new Error("trade pnl must be finite");
+  return withWriteTransaction((db) => {
+    const state = recordTradeInDatabase(db, symbol, side, sizeUsdc, pnl, note);
+    const dayLoss = state.trades.filter((t) => t.ts.startsWith(today())).reduce((a, b) => a + b.pnl, 0);
+    if (-dayLoss >= (BUDGETS.tradingBankroll * BUDGETS.dailyStopPct) / 100) {
+      return setHaltedInDatabase(db, true, `daily stop -${BUDGETS.dailyStopPct}% hit`);
+    }
+    if (-state.tradingPnl >= (BUDGETS.tradingBankroll * BUDGETS.weeklyStopPct) / 100) {
+      return setHaltedInDatabase(db, true, `weekly stop -${BUDGETS.weeklyStopPct}% hit`);
+    }
+    return state;
+  });
 }
 
 export function unhalt(): LedgerState {
-  const s = loadLedger();
-  s.halted = false;
-  delete s.haltReason;
-  save(s);
-  return s;
+  return withWriteTransaction((db) => setHaltedInDatabase(db, false));
 }
+
+export function databaseIntegrity(): { journalBalanced: boolean } {
+  return { journalBalanced: journalIsBalanced(getDatabase()) };
+}
+
+// Kept exported for compatibility with callers that need the exact precision constant.
+export { MICROS_PER_USDC, amountToMicros };

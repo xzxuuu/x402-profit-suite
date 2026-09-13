@@ -1,18 +1,17 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadLedger } from "./ledger.js";
 import { spiralSize } from "./identity.js";
+import { listRecords, newRecordId, putRecord, updateRecord } from "./kernel/records.js";
+import { safeErrorMessage } from "./kernel/log-safe.js";
 
-// Markets desk hardening: spiral sizing + memecoin filters + defined experiments.
-// - Core positions: size suggested by spiral state (wins widen, losses tighten).
-// - Memecoin desk: separate sleeve, filters enforced in code, experiment required.
-// - Aggressive sleeves allowed only as pre-declared experiments (≤2x majors).
+// Markets desk: paper-only sizing, filters, and experiments. No wallet or
+// exchange writer exists in this unit.
 export const MEME_RULES = {
-  sleeveCapPctOfMarkets: 10, // memecoin desk ≤10% of Markets sleeve
+  sleeveCapPctOfMarkets: 10,
   maxPositionUsdc: 3,
   minLiquidityUsdc: 35_000,
-  minVolumeMultiple: 10, // 24h volume ≥ 10× size
+  minVolumeMultiple: 10,
   timeExitHours: 24,
-  maxLeverage: 2, // majors only, experiment only
+  maxLeverage: 2,
 };
 
 export interface MemeGate { pass: boolean; reasons: string[] }
@@ -35,45 +34,30 @@ export function spiralTicketSize(baseRisk: number): { size: number; wins: number
   return { size: Math.round(spiralSize(baseRisk, wins, losses) * 100) / 100, wins, losses };
 }
 
-// Defined experiments: { id, thesis, invalidation, maxLossUsdc, status }
 export interface Experiment { id: string; thesis: string; invalidation: string; maxLossUsdc: number; openedAt: string; status: "open" | "won" | "lost" | "invalidated"; closedAt?: string }
-const EXP_PATH = new URL("../data/experiments.json", import.meta.url);
+const COLLECTION = "experiments";
 
-function loadExp(): Experiment[] {
-  try {
-    mkdirSync(new URL("../data/", import.meta.url), { recursive: true });
-  } catch {}
-  if (!existsSync(EXP_PATH)) {
-    writeFileSync(EXP_PATH, "[]");
-    return [];
-  }
-  return JSON.parse(readFileSync(EXP_PATH, "utf-8")) as Experiment[];
+export function loadExperiments(): Experiment[] {
+  return listRecords<Experiment>(COLLECTION).map((record) => record.value);
 }
-const saveExp = (e: Experiment[]) => writeFileSync(EXP_PATH, JSON.stringify(e, null, 2));
 
 export function openExperiment(thesis: string, invalidation: string, maxLossUsdc: number): Experiment {
   if (!thesis || !invalidation) throw new Error("thesis + invalidation required");
   if (!(maxLossUsdc > 0 && maxLossUsdc <= 25)) throw new Error("maxLoss 0–25");
-  const all = loadExp();
-  const exp: Experiment = { id: `exp-${Date.now().toString(36)}`, thesis, invalidation, maxLossUsdc, openedAt: new Date().toISOString(), status: "open" };
-  all.push(exp);
-  saveExp(all);
+  const exp: Experiment = { id: newRecordId("exp"), thesis, invalidation, maxLossUsdc, openedAt: new Date().toISOString(), status: "open" };
+  putRecord(COLLECTION, exp.id, exp);
   return exp;
 }
 
 export function closeExperiment(id: string, outcome: string): Experiment {
-  const all = loadExp();
-  const e = all.find((x) => x.id === id && x.status === "open");
-  if (!e) throw new Error(`no open experiment ${id}`);
+  const current = loadExperiments().find((experiment) => experiment.id === id && experiment.status === "open");
+  if (!current) throw new Error(`no open experiment ${id}`);
   if (!["won", "lost", "invalidated"].includes(outcome)) throw new Error("outcome: won|lost|invalidated");
-  e.status = outcome as Experiment["status"];
-  e.closedAt = new Date().toISOString();
-  saveExp(all);
-  return e;
+  return updateRecord<Experiment>(COLLECTION, id, (experiment) => ({ ...experiment, status: outcome as Experiment["status"], closedAt: new Date().toISOString() })).value;
 }
 
 export function getExperiment(id: string): Experiment | undefined {
-  return loadExp().find((x) => x.id === id);
+  return loadExperiments().find((experiment) => experiment.id === id);
 }
 
 async function main() {
@@ -85,10 +69,10 @@ async function main() {
     const e = closeExperiment(a[0] ?? "", (a[1] ?? "") as Experiment["status"]);
     console.log(`experiment ${e.id} ${e.status}`);
   } else if (cmd === "list") {
-    for (const e of loadExp()) console.log(`${e.status.toUpperCase()} ${e.id} maxLoss=$${e.maxLossUsdc} :: ${e.thesis.slice(0, 80)}`);
+    for (const e of loadExperiments()) console.log(`${e.status.toUpperCase()} ${e.id} maxLoss=$${e.maxLossUsdc} :: ${e.thesis.slice(0, 80)}`);
   } else if (cmd === "size") {
     const s = spiralTicketSize(Number(a[0] ?? 5));
-    console.log(`spiral ticket: $${s.size} (wins=${s.wins} losses=${s.losses})`);
+    console.log(`spiral ticket: $${s.size} (wins=${s.wins}, losses=${s.losses})`);
   } else {
     console.log("usage: npm run desk -- plan <thesis> <invalidation> <maxLoss> | close-exp <id> <won|lost|invalidated> | list | size [baseRisk]");
   }
@@ -96,6 +80,6 @@ async function main() {
 
 const isMain = process.argv[1]?.endsWith("markets.ts");
 if (isMain) main().catch((e) => {
-  console.error("desk error:", (e as Error).message);
+  console.error("desk error:", safeErrorMessage(e));
   process.exit(1);
 });

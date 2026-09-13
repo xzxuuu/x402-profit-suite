@@ -619,6 +619,8 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(serverSource, /onVerifyFailure/);
   assert.match(serverSource, /"invalidReason" in error/);
   assert.match(serverSource, /protocolCode/);
+  assert.ok(serverSource.indexOf('app.use("/api/", (req, res, next) =>') < serverSource.indexOf("await armX402();"));
+  assert.ok(serverSource.indexOf('app.use("/api/", apiLimiter);') < serverSource.indexOf("await armX402();"));
   assert.match(paywallSource, /\[SOLANA_MAINNET\]: "https:\/\/solana-rpc\.publicnode\.com"/);
   assert.match(paywallSource, /ExactSvmScheme\(phantomSigner\(provider, payer\), \{ rpcUrl: solanaRpcUrl\(req\.network\) \}\)/);
   assert.match(paywallSource, /window\.phantom\?\.solana \?\? window\.solana/);

@@ -1,1 +1,2 @@
-# treasury — reserves + yield pilot (Aave v3 Base, gated on Tranche 1). Tracked in kernel sub-ledger `treasury`.
+# treasury — reserve coverage and read-only rate quotes. There is no deposit,
+# withdrawal, lending, bridging, rebalance, or yield-farming path.

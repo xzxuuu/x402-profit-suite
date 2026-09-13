@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { loadLedger, recordEarn, recordSpend, summary, unhalt } from "./ledger.js";
+import { safeErrorMessage } from "./kernel/log-safe.js";
 
 const [cmd, a, b, ...rest] = process.argv.slice(2);
 try {
@@ -15,6 +16,6 @@ try {
   } else if (cmd === "unhalt") console.log(unhalt());
   else console.log("usage: npm run ledger -- show | spend <ops|x402> <amt> <note> [unit] | earn <seller|bounty|freelance> <amt> <note> [unit] | unhalt");
 } catch (e: any) {
-  console.error("ledger error:", e.message);
+  console.error("ledger error:", safeErrorMessage(e));
   process.exit(1);
 }

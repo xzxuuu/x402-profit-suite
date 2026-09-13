@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Being Human — operator console</title>
+  <link rel="stylesheet" href="/ops.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><span class="mark">⊙</span><span class="eyebrow">Being Human Holdings</span></div>
+      <span id="mode" class="pill">loading</span>
+    </header>
+    <section class="hero">
+      <p class="eyebrow">Local operator console</p>
+      <h1>Turn evidence into<br>approved motion.</h1>
+      <p class="lede">A private view of units, proposals, artifacts, and the shared book. This console never ships with the public API.</p>
+    </section>
+    <section id="summary" class="grid" aria-label="Holdings summary"></section>
+    <section class="section">
+      <div class="section-head"><h2>Pending proposals</h2><button id="refresh" class="quiet" type="button">Refresh</button></div>
+      <div id="proposals" class="stack"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Units</h2></div>
+      <div id="units" class="unit-grid"></div>
+    </section>
+    <footer>Read → score → propose → approve → execute → record. Financial actions are disabled.</footer>
+  </main>
+  <script src="/ops.js" defer></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { privateKeyToAccount } from "viem/accounts";
@@ -26,6 +26,7 @@ import { assertDestinationAtaExists, loadSolanaSigner } from "./solana.js";
 import { safeErrorMessage } from "./log-safe.js";
 
 const MAX_402_BODY_BYTES = 256 * 1024;
+const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 const MAINNET_CONFIRMATION = "--confirm-mainnet";
 const SPEND_FLAG = "--spend";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -102,8 +103,10 @@ export function parseBuyerArgs(argv: string[], rail: BuyerRail): BuyerCliOptions
       throw new Error("--body-file must be inside the repository");
     }
     try {
+      if (statSync(resolved).size > MAX_REQUEST_BODY_BYTES) throw new Error("request body is too large");
       body = readFileSync(resolved, "utf8");
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "request body is too large") throw error;
       throw new Error("--body-file could not be read");
     }
   }

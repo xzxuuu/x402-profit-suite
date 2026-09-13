@@ -1,41 +1,119 @@
-# Deploy checklist — Railway HTTPS required for x402 + Bazaar indexing
+# Production deployment — Railway only
 
-## 0. Prereqs (you)
-- CDP keys in env: `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET` (portal.cdp.coinbase.com)
-- `X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76` (public recipient)
-- Current production advertises Base mainnet only. Do not add another payment
-  rail to production without a separate compatibility and security review.
-- Current production host: **Railway only**. The application uses `trust proxy 1`
-  because Railway is the verified TLS/proxy ingress; forwarded-header behavior
-  on Fly.io, Render, or another host is not an equivalent deployment and must
-  be separately configured and verified before use.
+The public service is a Base-mainnet x402 seller. The current `trust proxy 1`
+configuration depends on Railway's verified TLS/proxy ingress and forwarded
+header behavior. Fly.io, Render, a direct VM, or another host must not be
+presented as an equivalent deployment until its forwarded-header behavior is
+separately configured and verified.
 
-## 1. Build locally first
+## Preconditions
+
+- Node 22.x and the committed lockfile.
+- A Railway persistent volume mounted at `/app/data`.
+- `X402_ENV=production`.
+- A valid public Base recipient in `X402_PAY_TO`.
+- `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` supplied by Railway's secret
+  store; never place them in the repository or image.
+- `PUBLIC_BASE_URL=https://<railway-host>/api`.
+
+Do not set `SOL_PAY_TO` as a way to enable public payments. Solana is disabled
+on the public route catalog in this release; its read-only/testnet tooling is
+separate.
+
+## Volume migration
+
+Before the first production migration, create a read-only backup/snapshot of
+the Railway volume. Run the migration against a copy first and retain the
+original JSON/JSONL files as evidence.
+
 ```bash
-npm run build && PORT=8402 node dist/server.js
-curl -s http://localhost:8402/health
+npm ci
+npm run build
+npm run db:migrate -- --source ./data --db ./data/holdco.sqlite
+npm run db:check
 ```
 
-## 2. Deploy env vars (set on host, never commit)
+The container startup path performs the same one-time migration: it uses the
+existing `/app/data` legacy files when present, otherwise the image's validated
+`/app/data-seed` copy. It refuses to start the production server if the
+migration is incomplete or the journal is unbalanced. The migration records
+source hashes and stores an immutable read-only archive; it does not rewrite
+the source files.
+
+Verify before deploy:
+
+```bash
+npm run verify
+npm run build
 ```
+
+The verification command is deterministic and does not call an RPC,
+facilitator, model provider, social service, bounty service, or payment route.
+
+## Railway environment
+
+```text
 X402_ENV=production
-X402_PAY_TO=0xF51dA7C3BCA830477Dc780F5917f4EB7d3B0dc76
-CDP_API_KEY_ID=...  CDP_API_KEY_SECRET=...
-PUBLIC_BASE_URL=https://<your-host>/api
-PORT=8402 (or host default)
+X402_PAY_TO=0x<40-hex Base recipient>
+CDP_API_KEY_ID=<Railway secret>
+CDP_API_KEY_SECRET=<Railway secret>
+PUBLIC_BASE_URL=https://<railway-host>/api
+PORT=8402
+HOLDCO_DB_PATH=/app/data/holdco.sqlite
 ```
 
-## 3. Confirm paid + discovery
+The Docker image is `node:22-bookworm-slim` because `better-sqlite3` is a
+native dependency. The image build excludes `.env`, keys, local databases,
+archives, and runtime logs through `.dockerignore`.
+
+## Post-deploy checks
+
+Run only read-only checks first:
+
 ```bash
-curl -i "$PUBLIC_BASE_URL/summarize?url=https://example.com"  # want 402
-npm run bazaar   # regenerates bazaar.json with real URLs
-# check: x402-bazaar.com, x402scan.com, Agentic.Market (CDP auto-indexes; allow hours)
-# list: Agent Bazaar / proxy402 with bazaar.json endpoints
+curl -sS https://<railway-host>/health
+curl -sS https://<railway-host>/pricing
+curl -sS https://<railway-host>/stats
+curl -i "https://<railway-host>/api/github-stats?repo=coinbase/x402"
 ```
 
-## 4. Flip live
-- Start `X402_ENV=development` (Base Sepolia) → run the guarded buyer dry run
-  and testnet payment → then `production` (Base mainnet).
-- Confirm the configured receiving address can get USDC on the selected network
-  (Base mainnet ≠ Base Sepolia).
-- Ledger logs every earn: `npm run ledger -- earn seller <amt> "<note>"`
+The last request must remain HTTP 402 and advertise Base mainnet only. Confirm
+the public prices and `/stats` totals match the pre-migration record. Confirm
+`/ops` is not an admin surface; the operator console is a separate local
+process, bound to `127.0.0.1:8403`, and is not deployed by the public server.
+
+## Private operations
+
+Run the console from the Railway execution environment or a local copy of the
+volume:
+
+```bash
+npm run ops                         # read-only
+npm run ops -- --write-mode        # local approval mode only
+npm run cycle -- --unit payments,data,freelance --once
+npm run proposals -- list
+npm run db:check
+npm run reconcile -- base <base-transaction-hash>
+```
+
+`cycle` stops at `pending_approval`. There is no scheduled external-write or
+financial loop. Approvals require the exact proposal hash, expiry checks, and
+idempotency keys. Markets and treasury remain paper/read-only, and external
+freelance, social, and bounty connectors are disabled until individually
+allowlisted and approved.
+
+## Rollout gates
+
+1. Back up the volume read-only.
+2. Migrate a copy and compare equity, seller earnings, unit totals, trading P&L,
+   meter totals, and route outcomes with the legacy summary.
+3. Confirm source hashes and the retained archive.
+4. Deploy with no scheduled agent loop.
+5. Recheck `/health`, `/pricing`, `/stats`, and the existing Base 402 flow.
+6. Observe accounting and failed-write metrics.
+7. Enable read → propose cycles only after compatibility remains stable.
+8. Enable any future external connector separately, with an exact destination
+   allowlist and a manual approval test.
+
+No market order, yield deposit, bridge, withdrawal, wallet signing, or Solana
+mainnet action is part of this rollout.

@@ -34,13 +34,12 @@ if (rawEnv !== "development" && rawEnv !== "production") {
   throw new Error(`[config] X402_ENV=${JSON.stringify(rawEnv)} invalid (want development|production)`);
 }
 export const ENV = rawEnv;
-// Base is the current public rail; the optional second rail remains gated by
-// its receiving-address configuration for separately verified re-enablement.
+// Base is the only public x402 rail in this release. Solana constants remain
+// available to read-only/test tooling, but configuring SOL_PAY_TO cannot
+// silently re-enable a public payment path.
 export const SOL_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const SOL_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
-export const NETWORKS = (
-  ENV === "production" ? ["eip155:8453", SOL_MAINNET] : ["eip155:84532", SOL_DEVNET]
-).filter((n) => (n.startsWith("solana:") ? HAS_SOL_PAY_TO : true));
+export const NETWORKS = ENV === "production" ? ["eip155:8453"] : ["eip155:84532"];
 export const HAS_SELLER_KEYS =
   Boolean(process.env.CDP_API_KEY_ID) &&
   Boolean(process.env.CDP_API_KEY_SECRET) &&
@@ -78,7 +77,7 @@ export const BAZAAR_URLS = (process.env.BAZAAR_URLS ?? "")
   .filter(Boolean);
 
 const rawTrader = process.env.TRADER_MODE ?? "paper";
-if (rawTrader !== "paper" && rawTrader !== "live") {
-  throw new Error(`[config] TRADER_MODE=${JSON.stringify(rawTrader)} invalid (want paper|live)`);
+if (rawTrader !== "paper") {
+  throw new Error(`[config] TRADER_MODE=${JSON.stringify(rawTrader)} invalid (paper-only release)`);
 }
 export const TRADER_MODE = rawTrader;

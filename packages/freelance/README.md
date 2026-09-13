@@ -1,1 +1,3 @@
-# freelance — gig delivery. Storefront: docs/GIGS.md, docs/PITCH.md. Delivery runs on payments+data outputs.
+# freelance — reviewed gig delivery. Jobs and the lead → paid lifecycle live in
+# src/kernel/jobs.ts. External platforms remain manual; delivery artifacts use
+# the payments and data units.

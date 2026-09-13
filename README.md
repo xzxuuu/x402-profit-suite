@@ -1,101 +1,165 @@
-# x402 Profit Suite ($100 → profit, 1 week)
+# Being Human Holdings ⊙
 
-Repo: https://github.com/xzxuuu/x402-profit-suite ·
-Live demo: https://x402-profit-suite-production.up.railway.app
+Revenue-first operating system around a single transactional kernel. The live
+public surface remains the existing Base x402 API and its current prices. The
+private operating surface records proposals, approvals, evidence, artifacts,
+metering, and double-entry accounting in SQLite.
 
-Balanced portfolio: **x402 seller services + buyer agent + bounty hunter + rule-bound trader**, all guarded by a **ledger**.
+The operating rule is:
 
-## Quickstart (5 min, development only)
+> Read → score → propose → human approval → narrowly execute → record evidence.
+
+The first 90 days focus on Base API usage, reviewed data/report deliverables,
+and freelance delivery. Markets, treasury, yield, Solana, and token-launch
+research are read-only or paper-only. There is no unattended financial
+execution, wallet custody, arbitrary-URL action connector, or public admin API.
+
+## Quickstart
+
+Node 22 is required. The supported production image is Debian-slim because the
+SQLite driver is native.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
-npm run verify      # offline typecheck, security tests, frontend and bundle checks
-npm run build       # local wallet bundles + application build
-npm run verify:live # optional best-effort read-only API/RPC checks
-npm run dev         # http://localhost:8402/health /pricing /ledger
-```
-
-With `X402_ENV=development`, leaving the seller CDP keys unset starts the
-development-only free-mode routes. Production refuses to boot unless the
-seller credentials and a valid EVM recipient are present; it can never fall
-back to free mode.
-
-Development free-mode endpoints (no payment until seller keys are set):
-- `GET /api/summarize?url=https://example.com`
-- `GET /api/github-stats?repo=coinbase/x402`
-- `GET /api/signal-pack?assets=bitcoin,ethereum`
-
-## Arm real x402 payments
-
-```bash
-# in .env:
-CDP_API_KEY_ID=...        # portal.cdp.coinbase.com
-CDP_API_KEY_SECRET=...
-X402_PAY_TO=0xYourBaseAddress
-X402_ENV=development       # Base Sepolia; production uses Base mainnet
+npm run verify
+npm run build
+npm run db:migrate -- --source ./data
+npm run db:check
 npm run dev
-curl -i "http://localhost:8402/api/summarize?url=https://example.com"  # expect 402
 ```
 
-### Guarded buyer commands
+With `X402_ENV=development`, leaving seller CDP keys unset keeps the existing
+development-only free mode. Production refuses to boot without valid seller
+credentials, a valid Base recipient, and a completed database migration; it
+cannot fall back to free mode.
 
-Both buyer commands are dry-run by default. A dry run fetches and validates the
-402 response and prints only public payment metadata; it never loads a private
-key, creates a signer, signs, or retries with payment. Every payment is limited
-in code to 100,000 atomic USDC units ($0.10), and that ceiling cannot be raised
-by configuration or a command-line option.
+The public routes and prices are unchanged:
+
+- `GET /api/summarize` — `$0.03`
+- `GET /api/github-stats` — `$0.02`
+- `GET /api/signal-pack` — `$0.05`
+- `GET /api/readme-audit` — `$0.03`
+- `POST /api/summarize-batch` — `$0.10`
+- `GET /api/arb-scan` — `$0.05` (paper signal)
+- `GET /api/treasury-quote` — `$0.02` (read-only quote)
+
+Production advertises Base mainnet only. Solana is not a public payment rail
+in this release.
+
+## Guarded buyer
+
+Buyer commands are dry-run by default. Dry run fetches and validates one 402
+response and prints only public payment metadata. It does not load a private
+key, create a signer, call a signing method, or retry with payment.
 
 ```bash
-# EVM: Base Sepolia dry run (no signing)
+# Base Sepolia dry run
 npm run paytest -- https://api.example.com/api/summarize?url=https://example.com --network base-sepolia
 
-# EVM: Base Sepolia spend
+# Base Sepolia spend: the key is read from the local process environment only
 EVM_PRIVATE_KEY=0x... npm run paytest -- https://api.example.com/api/summarize?url=https://example.com --network base-sepolia --spend
 
-# POST retry: the body is read locally and preserved by the official wrapper
+# Mainnet requires both explicit flags
+EVM_PRIVATE_KEY=0x... npm run paytest -- https://api.example.com/api/summarize?url=https://example.com --network base --spend --confirm-mainnet
+
+# POST method/body survive the official x402 retry
 npm run paytest -- https://api.example.com/api/summarize-batch --network base-sepolia --method POST --body-file ./fixtures/batch.json
 ```
 
-`--network` is mandatory and must be `base` or `base-sepolia`; there is no
-implicit mainnet. Mainnet spending requires both `--spend` and
-`--confirm-mainnet`:
+`--network` is mandatory. The fixed ceiling is 100,000 atomic USDC units
+($0.10), and no CLI option or environment variable can raise it. Only x402 v2,
+the `exact` scheme, official six-decimal USDC, the selected network, the
+configured recipient, the exact requested resource, HTTPS (or loopback HTTP
+for local tests), and redirect-free requests pass the buyer policy.
+
+The browser paywall uses locally built wallet bundles. It has no runtime CDN
+script dependency and does not contain keys or server configuration.
+
+## Private control plane
+
+SQLite lives at `data/holdco.sqlite` on the Railway volume. Runtime mutations
+use `BEGIN IMMEDIATE`, WAL, `synchronous=FULL`, foreign keys, and a bounded
+busy timeout. Original JSON/JSONL files are imported once, hashed, and kept as
+read-only migration evidence under the database archive.
 
 ```bash
-EVM_PRIVATE_KEY=0x... npm run paytest -- https://api.example.com/api/summarize?url=https://example.com --network base --spend --confirm-mainnet
+# Import current legacy history; safe to repeat after a source change
+npm run db:migrate -- --source ./data
+npm run db:check
+
+# Localhost-only console; read-only by default
+npm run ops
+npm run ops -- --write-mode
+
+# Read → score → propose, once by default; never executes external writes
+npm run cycle -- --unit payments,data,freelance --once
+
+# Proposal lifecycle
+npm run proposals -- list
+npm run proposals -- show <proposal-id>
+npm run proposals -- approve <proposal-id> --reason "reviewed locally"
+npm run proposals -- execute <proposal-id>
+
+# Revenue reconciliation uses a verified public Base transaction and rejects duplicates
+npm run reconcile -- base <base-transaction-hash>
 ```
 
-The buyer rejects wrong x402 versions, schemes, networks, assets, decimals,
-recipients, resources, amounts, unsafe URLs, and redirects before signing.
-`EVM_PRIVATE_KEY` is a local buyer credential; do not commit it or place it in
-browser assets. Mainnet smoke payments are a separate, explicit rollout step
-and are not part of the normal verification command.
+The console binds to `127.0.0.1` on port `8403` by default. The public Express
+server exposes neither its files nor its mutation endpoints. Write mode still
+requires a same-origin browser session, proposal hash, expiry, and idempotency
+key. No remote admin API is deployed.
 
-## Money ops
+## Unit map
+
+- `kernel` — policy, migrations, evidence, accounting, locks.
+- `payments` — Base x402 routes, meter/product reconciliation, settlement
+  receipts.
+- `data` — versioned source-backed reports and artifacts.
+- `freelance` — lead → qualified → proposal → accepted → in progress → review
+  → delivered → paid → closed.
+- `growth` — drafts and attribution; external posts require a narrow connector
+  and human approval.
+- `security` — explicitly authorized defensive/bounty scopes only; no arbitrary
+  scanning or offensive tooling.
+- `markets` — paper positions, paper fills, and paper P&L only.
+- `treasury` — reserve and read-only rate observations only.
+- `labs` — bounded experiments with hypothesis, invalidation, budget, and kill
+  criteria.
+
+Model providers are optional and provider-neutral. The default deterministic
+mock is sufficient for local tests. Provider credentials come from the host
+environment or secret manager and are never committed, persisted in prompts,
+printed, or bundled.
+
+## Existing compatibility commands
 
 ```bash
 npm run ledger -- show
-npm run ledger -- earn bounty 40 "tb_4f2a pagination"
-npm run ledger -- earn seller 5 "summarize x20 calls"
-npm run bounty             # triage checklist
-npm run trader -- bitcoin long 5            # paper ticket (max 10% of $50 = $5)
-npm run trader -- bitcoin long 5 --close 1.2
-npm run bazaar             # writes bazaar.json (set PUBLIC_BASE_URL first)
+npm run ledger -- earn seller 5 "reviewed Base revenue" payments
+npm run freelance -- list
+npm run security -- list
+npm run labs -- list
+npm run desk -- list
+npm run queue -- list
+npm run report
+npm run bazaar
 ```
 
-## $100 buckets (configurable in .env)
+The trader remains paper-only, and the growth queue refuses to claim an item
+was posted without a configured external connector. External freelance
+platforms, social destinations, bounty submissions, exchange orders, deposits,
+withdrawals, bridging, lending, and yield-farming are not enabled by this
+build.
 
-- $15 ops / $35 x402 float / $50 trading bankroll
-- Guards: max $5/tx, max $20/day, daily stop -15%, weekly stop -30% → halt
+## Deployment boundary
 
-## Deploy → get discovered
+Production is Railway-only for the current `trust proxy 1` configuration. The
+application depends on Railway's verified forwarded-header behavior for the
+client-IP and HTTPS resource invariant; another host is not an equivalent
+deployment until separately configured and verified. See
+[`docs/DEPLOY.md`](docs/DEPLOY.md) and [`docs/HOLDCO-PLAN.md`](docs/HOLDCO-PLAN.md).
 
-1. Deploy on the supported Railway production ingress with `X402_ENV=production`, real `X402_PAY_TO`, and `PUBLIC_BASE_URL=https://<host>/api`
-2. `curl -i $PUBLIC_BASE_URL/summarize?url=...` → 402 confirms paid
-3. CDP facilitator auto-indexes to Bazaar; confirm on x402-bazaar.com, x402scan.com, Agentic.Market
-4. List on Agent Bazaar / proxy402 using `bazaar.json`
-
-## Safety
-
-- Paper trader by default. Live mode prints a manual ticket — no auto-orders.
-- Never commit `.env`. Never share seed phrases; `X402_PAY_TO` is a public receiving address only.
+Never commit `.env`, seed phrases, private keys, API keys, or bearer tokens.
+If historical filesystem access to a credential-bearing checkout cannot be
+ruled out, rotate the CDP key and GitHub token in their dashboards.

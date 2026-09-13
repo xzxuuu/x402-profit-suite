@@ -1,71 +1,87 @@
-# Codex security review — closure brief (2026-09-13)
+# Codex security review — closure and operating boundary
 
-Repo: private. Stack: Express 4 + TS, x402 v2 (CDP facilitator), Railway + volume.
-Live: https://api.bh.dev (production, Base only). Money moved: $0.09 USDC in,
-$0 out. Equity $100.01.
+Repo: private. Stack: Node 22 + TypeScript + Express 4 + x402 v2, Railway
+volume, SQLite kernel. Live: `https://api.bh.dev`, Base only. No Solana public
+payment path.
 
 ## Closure state
 
-Round two #17 (stale derived ledger units) and the round-three seed/empty-volume
-extension are closed: every load path reconciles units in memory and atomically
-persists the corrected state before returning it. The guarded buyer now defaults
-to dry run, requires explicit `--spend`, requires `--confirm-mainnet` for
-mainnet, enforces a fixed 100,000-atomic-unit ($0.10) ceiling, and uses the
-official `@x402/fetch`, `@x402/core`, `@x402/evm`, and `@x402/svm` construction.
-The browser wallet implementation is locally bundled with a generated version
-and SHA-256 manifest; the jsdelivr executable-script residual is removed.
+Round-two #17 and the round-three seed/empty-volume extension remain closed:
+ledger-derived unit books are rebuilt from source rows before a compatibility
+load returns, and SQLite first boot/empty-volume initialization journals the
+opening state transactionally. The buyer remains dry-run by default, requires
+explicit `--spend`, requires `--confirm-mainnet` for mainnet, enforces the
+fixed 100,000 atomic-unit ($0.10) ceiling, and uses official x402 v2 clients.
 
-## What remains in scope for regression review
+The browser wallet implementation is built into same-origin static bundles
+with a generated dependency-version/SHA-256 manifest. There is no executable
+jsdelivr residual. `script-src` is same-origin without `unsafe-inline`.
 
-1. **Buyer and browser payment boundary** — `scripts/lib/` and `src/client/`
-   enforce exact x402 v2, official USDC, exact selected network, configured
-   recipient, same-origin resource, safe target URL, refusal of redirects,
-   fixed amount cap. `src/paywall.ts` carries
-   only escaped inert JSON and a same-origin script reference.
-2. **Key handling** — `.env` is gitignored and ignored by Docker builds; buyer
-   dry runs do not load secret env values. `scripts/pay-official.ts`,
-   and `scripts/diag-facilitator.ts` are log-safe.
-3. **SSRF surface** — `src/services/summarize.ts` fetches user URLs post-payment.
-   Guard: DNS-resolve + private-range block per hop, 3 manual redirects, 2MB cap,
-   8s timeout. Probe: DNS rebinding (resolve vs fetch TOCTOU — known residual risk),
-   redirect-to-metadata, oversized/slowloris.
-4. **Trust boundaries** — CDP facilitator (verify/settle), public RPCs
-   (mainnet.base.org), CoinGecko/DEX Screener/GitHub (read-only data), and
-   locally generated wallet bundles. No custodied buyer
-   keys are placed server-side or in browser assets. The browser RPC is used
-   only for read-only mint/account/blockhash queries needed by the official SVM
-   client; wallet signing and settlement remain separate.
-5. **Ledger integrity** — file JSON at `data/` (Railway volume + repo seed).
-   `recordEarn`/`recordSpend` and the reconciled load paths use synchronous
-   temp-file-plus-rename persistence, so mutations and repaired derived units
-   have no async gap between load and save. Confirm no alternate writer bypasses
-   the atomic path.
-6. **Rate limiting** — in-memory Map, 180/min global + 60/min /api. Check bypasses
-   (XFF spoofing under `trust proxy 1`, Map exhaustion guard).
+The modular operating system now uses a pinned `better-sqlite3` kernel with
+WAL, `synchronous=FULL`, foreign keys, bounded busy timeout, `BEGIN IMMEDIATE`,
+numbered migrations, source-file hashes, read-only migration archives,
+double-entry journal lines, proposals, approvals, events, artifacts, source
+snapshots, meter events, unit manifests, and process job locks. The public API
+paths and prices are unchanged.
+
+## Regression scope
+
+1. Buyer/browser payment boundary: exact x402 v2, official USDC, exact selected
+   network, configured recipient, same-origin resource, safe target URL,
+   redirect refusal, fixed amount cap, and POST method/body preservation.
+2. Key handling: `.env` is ignored by Git and Docker; dry runs never load buyer
+   credentials; diagnostics and model telemetry redact secrets.
+3. SSRF surface: URL summarization resolves and blocks private ranges per hop,
+   refuses redirects, caps response size, and applies the batch deadline. The
+   DNS resolve/fetch TOCTOU limitation remains explicit.
+4. Trust boundaries: CDP facilitator, public RPCs, GitHub/CoinGecko/DEX reads,
+   local wallet bundles, and allowlisted source adapters. No custodied buyer
+   keys or model credentials are placed in browser assets or the repository.
+5. Ledger integrity: compatibility functions project from SQLite repositories;
+   mutations are synchronous transactional writes; journal entries are
+   balanced; seller settlement is verified, recipient-bound, capped, and
+   duplicate-safe by external reference.
+6. Limiting and ingress: per-policy limiter stores remain isolated and bounded;
+   `trust proxy 1` is preserved for Railway-only ingress.
+7. Control plane: localhost-only, read-only by default, exact proposal hash,
+   approval/expiry/idempotency checks, no financial execution, no arbitrary URL
+   connector, and no public admin route.
 
 ## Accepted risks
 
-- qs advisories remain via Express 4; request sizes and the bounded rate limiter reduce practical exposure. Express 5 migration remains queued.
-- CORS is open because the API is intentionally public and does not use cookie-based authentication.
+- Express 4/`qs` advisories remain; request-size limits and bounded limiters
+  reduce practical exposure. Express 5 remains queued.
+- CORS is open because the API is intentionally public and does not use
+  cookie-based authentication.
 - RHC remains a read-only testnet scaffold; no mainnet money path exists.
-- DNS resolve/fetch TOCTOU remains a residual SSRF risk. Literal IPv4/IPv6 ambiguity, private-range, redirect, and batch-deadline protections are enforced separately.
-- `trust proxy` is intentionally scoped to Railway-only ingress. Direct origin access is blocked, Railway supplies the trusted proxy hop, and spoofed inbound XFF values are not used as the effective client IP. Any ingress change must preserve this invariant.
+- DNS resolve/fetch TOCTOU remains a residual SSRF risk. Literal IPv4/IPv6
+  ambiguity, private-range checks, redirect refusal, and batch deadlines are
+  enforced separately.
+- Production ingress is Railway-only. The `trust proxy 1` invariant depends on
+  Railway's verified forwarded-header behavior; another host is not equivalent
+  until separately configured and verified.
+- Markets and treasury are intentionally paper/read-only. Social, freelance,
+  and bounty external writes are not enabled until individually allowlisted and
+  approved.
 
-## Operational boundary
+No accepted-risk item is changed by the SQLite/control-plane work. Any future
+ingress, CDN, payment rail, public route, or connector change requires a new
+review.
 
-- Production is currently **Railway-only**. The `trust proxy 1` setting depends
-  on the verified Railway ingress behavior; another host must not be presented
-  as equivalent until its forwarded-header behavior is separately configured
-  and verified.
-- The remaining SSRF limitation is DNS resolve/fetch TOCTOU. Literal IPv4/IPv6
-  ambiguity, private-range, redirect, and batch-deadline protections remain
-  enforced; this residual is not claimed fixed by the buyer work.
+## Operational caveat (still open)
 
-## Operational caveat (not an accepted risk — action stays open)
-If historical access to the credential-bearing local `.env` cannot be ruled out, rotate the CDP API key and GitHub token. File mode 0600 protects the current checkout but does not revoke previously copied credentials.
+If historical access to the credential-bearing local `.env` cannot be ruled
+out, rotate the CDP API key and GitHub token in their dashboards. File mode
+0600 protects the current checkout but does not revoke previously copied
+credentials.
 
 ## Out of scope
-Profitability opinions, tokenomics, freelance/bounty ops docs.
+
+Profitability opinions, tokenomics, unapproved targets, unauthorized scanning,
+weaponization, exploit brokerage, unattended financial execution, and public
+admin APIs.
 
 ## How to report
-File-by-file findings with severity + exploit sketch + minimal fix. No refactors.
+
+File-by-file findings with severity, exploit sketch, and minimal fix. Closed
+findings should not be reopened without new evidence.

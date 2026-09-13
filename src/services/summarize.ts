@@ -118,7 +118,9 @@ export async function summarizeUrl(url: string, parentSignal?: AbortSignal) {
         }
         html = Buffer.concat(chunks).toString("utf-8");
       } else {
-        html = await r.text();
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        if (bytes.byteLength > 2_000_000) throw new Error("page too large");
+        html = new TextDecoder().decode(bytes);
       }
       break;
     } finally {

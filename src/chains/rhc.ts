@@ -3,6 +3,7 @@
 // NOT USDC. CDP facilitator does not support 4663 → thirdweb/PayAI/Dexter
 // or self-hosted facilitator required at mainnet cutover. Nothing here signs,
 // sends, or funds anything: read-only chain status + constants + checklist.
+import { safeErrorMessage } from "../kernel/log-safe.js";
 export const RHC = {
   mainnet: { chainId: 4663, rpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com" },
   testnet: { chainId: 46630, rpc: "https://rpc.testnet.chain.robinhood.com", explorer: "https://explorer.testnet.chain.robinhood.com" },
@@ -42,7 +43,7 @@ async function main() {
         const expect = name === "testnet" ? 46630 : 4663;
         console.log(`${name}: chainId=${id} ${id === expect ? "OK" : `MISMATCH(want ${expect})`} block=${parseInt(blockHex, 16)}`);
       } catch (e) {
-        console.log(`${name}: UNREACHABLE (${(e as Error).message.slice(0, 80)})`);
+        console.log(`${name}: UNREACHABLE (${safeErrorMessage(e).slice(0, 80)})`);
       }
     }
     console.log("facilitators:", RHC.facilitators.join(" | "));
@@ -56,7 +57,7 @@ async function main() {
 
 if (process.argv[1]?.endsWith("rhc.ts")) {
   main().catch((e) => {
-    console.error("rhc error:", (e as Error).message);
+    console.error("rhc error:", safeErrorMessage(e));
     process.exit(1);
   });
 }

@@ -1,1 +1,3 @@
-# growth — approval-queue marketing. Assets: docs/LAUNCH-THREAD.md, docs/OUTREACH.md. Landing: bh.dev (Phase 3).
+# growth — draft-first approval-queue marketing. Queue state is in the kernel;
+# no external social connector is enabled. Assets: docs/LAUNCH-THREAD.md and
+# docs/OUTREACH.md.

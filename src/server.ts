@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, SOL_PAY_TO, HAS_SOL_PAY_TO, PORT, PRICES } from "./config.js";
+import { ENV, HAS_SELLER_KEYS, NETWORKS, PAY_TO, HAS_SOL_PAY_TO, PORT, PRICES } from "./config.js";
 import { loadLedger, summary, riskStatus } from "./ledger.js";
 import { recordCall, meterSummary, routeAmount } from "./meter.js";
 import { IDENTITY } from "./identity.js";
@@ -18,6 +18,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { createLimiter } from "./ratelimit.js";
+import { assertRuntimeDatabaseReady } from "./kernel/database.js";
+import { safeErrorMessage } from "./kernel/log-safe.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 
@@ -64,10 +66,14 @@ app.use((req, res, next) => {
 });
 app.use(globalLimiter); // global abuse throttle
 // Landing + explorer (bh.dev-ready static; served free, never paywalled)
+// The operator console is a separate localhost-only process. Keep its static
+// files out of the public Express surface even though the Docker image carries
+// the shared public directory.
+app.use("/ops", (_req, res) => res.status(404).end());
 app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
 // ---- free routes ----
-app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, uptimeSec: Math.round(process.uptime()), networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solPayTo: HAS_SOL_PAY_TO ? SOL_PAY_TO : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
+app.get("/health", (_req, res) => res.json({ ok: true, env: ENV, uptimeSec: Math.round(process.uptime()), networks: NETWORKS, x402: HAS_SELLER_KEYS ? "armed" : "free-mode", payTo: PAY_TO || "(unset)", solana: "disabled", solPayTo: HAS_SOL_PAY_TO ? "configured-but-disabled" : "(unset)", needCdpKeys: !HAS_SELLER_KEYS, identity: IDENTITY.name, symbol: IDENTITY.symbol }));
 app.get("/identity", (_req, res) => res.json(IDENTITY));
 app.get("/pricing", (_req, res) => res.json({ env: ENV, networks: NETWORKS, prices: PRICES }));
 app.get("/ledger", (_req, res) => res.json(summary(loadLedger())));
@@ -77,7 +83,7 @@ app.get("/risk", (_req, res) => res.json(riskStatus()));
 // ---- paid handlers (shared by both modes) ----
 // Client-facing errors are generic; details go to server logs only.
 function fail(res: any, code: number, e: any, pub: string) {
-  console.error(`[handler] ${pub}:`, String(e?.message ?? e).slice(0, 200));
+  console.error(`[handler] ${pub}:`, safeErrorMessage(e));
   res.status(code).json({ error: pub });
 }
 
@@ -173,7 +179,7 @@ async function armX402() {
   const { paymentMiddlewareFromHTTPServer } = await import("@x402/express");
   const server: any = await createX402Server({
     environment: ENV as "development" | "production",
-    payToConfig: { type: "address", evm: PAY_TO, ...(HAS_SOL_PAY_TO ? { solana: SOL_PAY_TO } : {}) },
+    payToConfig: { type: "address", evm: PAY_TO },
     routes: {
       "GET /api/summarize": { price: PRICES["GET /api/summarize"], networks: NETWORKS as any, description: "Summarize any public URL into key points. Use when you need the gist of a page without reading it.",
         extensions: { ...declareDiscoveryExtension({ input: { url: "https://example.com" }, inputSchema: { properties: { url: { type: "string", description: "Public http(s) URL to summarize" } }, required: ["url"] }, output: { example: { url: "https://example.com/", title: "Example Domain", summary: "...", keyPoints: ["..."] } } }) } },
@@ -209,9 +215,8 @@ async function armX402() {
 }
 
 // Metering middleware: records every /api/* outcome (402 funnel + 200 serves).
-// Registered before the x402 middleware; uses res finish hook. No PII.
-// Paid endpoints cost upstream quota, so they get a tighter throttle.
-app.use("/api/", apiLimiter);
+// It must be registered before armX402 attaches its route handlers so matched
+// paid routes cannot bypass the limiter or the 402 funnel meter. No PII.
 app.use("/api/", (req, res, next) => {
   const start = Date.now();
   res.on("finish", () => {
@@ -224,6 +229,11 @@ app.use("/api/", (req, res, next) => {
   });
   next();
 });
+// Paid endpoints cost upstream quota, so they get a tighter throttle. Keep it
+// after the meter so rejected requests remain observable without adding any
+// payment or credential data to the record.
+app.use("/api/", apiLimiter);
 
 await armX402();
+assertRuntimeDatabaseReady();
 app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));

@@ -1,1 +1,2 @@
-# markets — momentum core + memecoin desk (capped sleeve). Impl: src/trader.ts, src/services/arb-scan.ts, src/services/signal-pack.ts. Doctrine: docs/TRADER-DOCTRINE.md.
+# markets — read-only observations and paper positions. No wallet, live order,
+# leverage, borrowing, or token purchase path exists. Doctrine: docs/TRADER-DOCTRINE.md.

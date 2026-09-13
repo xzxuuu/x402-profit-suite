@@ -26,11 +26,12 @@ function decodeSecret(raw: string): Uint8Array {
     } catch {
       throw new Error("SOL_PAYER_KEY JSON array is invalid");
     }
-    if (!Array.isArray(parsed) || !parsed.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+    if (!Array.isArray(parsed) || (parsed.length !== 32 && parsed.length !== 64) || !parsed.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
       throw new Error("SOL_PAYER_KEY JSON array must contain byte values");
     }
     return Uint8Array.from(parsed as number[]);
   }
+  if (raw.length > 200) throw new Error("SOL_PAYER_KEY is too long");
   try {
     return bs58.decode(raw.replace(/^['"]|['"]$/g, ""));
   } catch {

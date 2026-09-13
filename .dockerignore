@@ -14,4 +14,8 @@ data/meter.jsonl
 data/recon.json
 data/scans.jsonl
 data/access.jsonl
+data/*.sqlite
+data/*.sqlite-*
+data/artifacts/
+data/archive/
 .DS_Store

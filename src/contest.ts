@@ -1,63 +1,55 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { recordEarn } from "./ledger.js";
+import { recordEarn, summary, loadLedger } from "./ledger.js";
+import { listRecords, newRecordId, putRecord, updateRecord } from "./kernel/records.js";
+import { safeErrorMessage } from "./kernel/log-safe.js";
 
-// Contest intake: ONE active contest at a time, time-boxed, with disclosure log.
-// Usage:
-//   npm run contest -- add <platform> <name> <prizeUsdc> <endsYYYY-MM-DD>
-//   npm run contest -- list
-//   npm run contest -- close <id> <won|scoreless|skipped> [payoutUsdc]
+// Contest intake: one active contest at a time, time-boxed, with disclosure log.
 export interface Contest {
   id: string; platform: string; name: string; prizeUsdc: number;
   addedAt: string; ends: string; status: "active" | "won" | "scoreless" | "skipped";
   closedAt?: string; payoutUsdc?: number; disclosure?: string;
 }
 
-const PATH = new URL("../data/contests.json", import.meta.url);
+const COLLECTION = "contests";
 
 function load(): Contest[] {
-  try {
-    mkdirSync(new URL("../data/", import.meta.url), { recursive: true });
-  } catch {}
-  if (!existsSync(PATH)) {
-    writeFileSync(PATH, "[]");
-    return [];
-  }
-  return JSON.parse(readFileSync(PATH, "utf-8")) as Contest[];
+  return listRecords<Contest>(COLLECTION).map((record) => record.value);
 }
-const save = (c: Contest[]) => writeFileSync(PATH, JSON.stringify(c, null, 2));
 
 async function main() {
   const [cmd, ...a] = process.argv.slice(2);
-  const all = load();
   if (cmd === "add") {
     const [platform, name, prizeStr, ends] = a;
     if (!platform || !name || !prizeStr || !ends) throw new Error("usage: add <platform> <name> <prizeUsdc> <endsYYYY-MM-DD>");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ends)) throw new Error("ends must be YYYY-MM-DD");
-    const open = all.find((c) => c.status === "active");
+    const prizeUsdc = Number(prizeStr);
+    if (!Number.isFinite(prizeUsdc) || prizeUsdc < 0) throw new Error("prizeUsdc must be finite and nonnegative");
+    const open = load().find((contest) => contest.status === "active");
     if (open) throw new Error(`one-at-a-time: close active contest ${open.id} (${open.name}) first`);
-    const id = `${platform}-${Date.now().toString(36)}`;
-    all.push({ id, platform, name, prizeUsdc: Number(prizeStr), addedAt: new Date().toISOString(), ends, status: "active" });
-    save(all);
-    console.log(`intake ${id} | ${platform} | ${name} | $${prizeStr} | ends ${ends}`);
+    const contest: Contest = { id: newRecordId(platform), platform, name, prizeUsdc, addedAt: new Date().toISOString(), ends, status: "active" };
+    putRecord(COLLECTION, contest.id, contest);
+    console.log(`intake ${contest.id} | ${platform} | ${name} | $${prizeStr} | ends ${ends}`);
   } else if (cmd === "list") {
-    for (const c of all) {
-      console.log(`${c.status.toUpperCase()} ${c.id} | ${c.platform} | ${c.name} | $${c.prizeUsdc} | ends ${c.ends}${c.payoutUsdc ? ` | paid $${c.payoutUsdc}` : ""}`);
-    }
+    const all = load();
+    for (const c of all) console.log(`${c.status.toUpperCase()} ${c.id} | ${c.platform} | ${c.name} | $${c.prizeUsdc} | ends ${c.ends}${c.payoutUsdc ? ` | paid $${c.payoutUsdc}` : ""}`);
     if (!all.length) console.log("(no contests — recon first: npm run recon)");
   } else if (cmd === "close") {
     const [id, outcome, payoutStr] = a;
-    const c = all.find((x) => x.id === id && x.status === "active");
-    if (!c) throw new Error(`no active contest ${id}`);
-    if (!["won", "scoreless", "skipped"].includes(outcome)) throw new Error("outcome: won|scoreless|skipped");
+    const current = load().find((contest) => contest.id === id && contest.status === "active");
+    if (!current) throw new Error(`no active contest ${id}`);
+    if (!["won", "scoreless", "skipped"].includes(outcome ?? "")) throw new Error("outcome: won|scoreless|skipped");
     const payout = Number(payoutStr ?? 0);
-    c.status = outcome as Contest["status"];
-    c.closedAt = new Date().toISOString();
-    c.payoutUsdc = payout;
-    c.disclosure = `${c.platform}/${c.name}: ${outcome}${payout ? `, $${payout} to ledger (bounties)` : ", no payout"}`;
-    save(all);
+    if (!Number.isFinite(payout) || payout < 0) throw new Error("payoutUsdc must be finite and nonnegative");
+    const closed = updateRecord<Contest>(COLLECTION, id, (contest) => ({
+      ...contest,
+      status: outcome as Contest["status"],
+      closedAt: new Date().toISOString(),
+      payoutUsdc: payout,
+      disclosure: `${contest.platform}/${contest.name}: ${outcome}${payout ? `, $${payout} to ledger (bounties)` : ", no payout"}`,
+    })).value;
     if (outcome === "won" && payout > 0) {
-      recordEarn("bounty", payout, `${c.platform} ${c.name}`, "bounties");
-      console.log(`closed ${id} WON $${payout} → ledger (bounties). ${summaryLine()}`);
+      recordEarn("bounty", payout, `${closed.platform} ${closed.name}`, "security", `contest:${id}`);
+      const scoreless = load().filter((contest) => contest.status === "scoreless").length;
+      console.log(`closed ${id} WON $${payout} → ledger (security). contests: ${load().length} total, ${scoreless} scoreless; equity=${summary(loadLedger()).equity}`);
     } else {
       console.log(`closed ${id} ${outcome}. ${outcome === "scoreless" ? "Scoreless count matters: 2 in a row = 1-quarter pause." : ""}`);
     }
@@ -66,13 +58,9 @@ async function main() {
   }
 }
 
-function summaryLine(): string {
-  const all = load();
-  const scoreless = all.filter((c) => c.status === "scoreless").length;
-  return `contests: ${all.length} total, ${scoreless} scoreless.`;
+if (process.argv[1]?.endsWith("contest.ts")) {
+  main().catch((e) => {
+    console.error("contest error:", safeErrorMessage(e));
+    process.exit(1);
+  });
 }
-
-main().catch((e) => {
-  console.error("contest error:", (e as Error).message);
-  process.exit(1);
-});

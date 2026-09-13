@@ -2,6 +2,7 @@ import "dotenv/config";
 import { BUDGETS, TRADER_MODE } from "./config.js";
 import { canTrade, loadLedger, recordTrade, summary } from "./ledger.js";
 import { memeCheck, spiralTicketSize, getExperiment } from "./markets.js";
+import { safeErrorMessage } from "./kernel/log-safe.js";
 
 // Rule-bound trader. PAPER by default (no keys, no orders).
 // Live mode is intentionally NOT implemented to send orders — it prints the
@@ -51,23 +52,19 @@ async function main() {
       console.log(`[trader] meme gate PASS under ${exp.id} (maxLoss=$${exp.maxLossUsdc})`);
     }
   }
-  if (TRADER_MODE !== "live") {
-    // Paper: mark-to-market instantly with 0 pnl (entry ticket), exit via --close
-    console.log(`[trader] PAPER ticket: ${side} $${size} ${symbol} @ $${await priceUsd(symbol).catch(() => NaN)}`);
-    console.log("[trader] To close with pnl: npm run trader -- bitcoin long 5 --close <pnl>");
-    if (process.argv.includes("--close")) {
-      const pnl = Number(process.argv[process.argv.indexOf("--close") + 1] ?? 0);
-      recordTrade(symbol, side, size, pnl, "paper close");
-      console.log(`[trader] closed pnl=$${pnl} total=${summary(loadLedger()).tradingPnl}`);
-    } else {
-      console.log("[trader] (no pnl recorded — entry only)");
-    }
-    return;
+  // Paper: mark-to-market instantly with 0 pnl (entry ticket), exit via --close
+  console.log(`[trader] PAPER ticket: ${side} $${size} ${symbol} @ $${await priceUsd(symbol).catch(() => NaN)}`);
+  console.log("[trader] To close with pnl: npm run trader -- bitcoin long 5 --close <pnl>");
+  if (process.argv.includes("--close")) {
+    const pnl = Number(process.argv[process.argv.indexOf("--close") + 1] ?? 0);
+    recordTrade(symbol, side, size, pnl, "paper close");
+    console.log(`[trader] closed pnl=$${pnl} total=${summary(loadLedger()).tradingPnl}`);
+  } else {
+    console.log("[trader] (no pnl recorded — entry only)");
   }
-  console.log("[trader] LIVE mode: manual-execution gate. Ticket above — execute on exchange, then record with --close <pnl>.");
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(safeErrorMessage(e));
   process.exit(1);
 });

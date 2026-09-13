@@ -1,6 +1,8 @@
 // Legacy upstream buyer worker. It is intentionally dry-run only: the old
 // CDP path had no fixed $0.10 cap or exact-network policy. Real purchases must
 // use the guarded official paytest/paysol commands.
+import { safeErrorMessage } from "./kernel/log-safe.js";
+
 const SPEND = process.argv.includes("--spend");
 
 async function main() {
@@ -28,6 +30,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(safeErrorMessage(e));
   process.exit(1);
 });
