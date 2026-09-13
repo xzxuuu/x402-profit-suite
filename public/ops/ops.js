@@ -41,15 +41,25 @@
 
   async function refresh() {
     const proposals = byId("proposals");
+    const approved = byId("approved");
     try {
-      const [overview, pending] = await Promise.all([getJson("/api/overview"), getJson("/api/proposals?status=pending_approval")]);
+      const [overview, allProposals] = await Promise.all([getJson("/api/overview"), getJson("/api/proposals")]);
+      const pending = allProposals.filter((proposal) => proposal.status === "pending_approval");
+      const approvedRows = allProposals.filter((proposal) => proposal.status === "approved");
       renderOverview(overview);
-      if (!proposals) return;
-      proposals.replaceChildren();
-      if (!pending.length) { proposals.append(element("p", "muted", "No proposals are waiting for an owner decision.")); return; }
-      for (const proposal of pending) renderProposal(proposals, proposal, Boolean(overview.writeMode));
+      if (proposals) {
+        proposals.replaceChildren();
+        if (!pending.length) proposals.append(element("p", "muted", "No proposals are waiting for an owner decision."));
+        for (const proposal of pending) renderProposal(proposals, proposal, Boolean(overview.writeMode));
+      }
+      if (approved) {
+        approved.replaceChildren();
+        if (!approvedRows.length) approved.append(element("p", "muted", "No approved proposals are awaiting execution."));
+        for (const proposal of approvedRows) renderProposal(approved, proposal, Boolean(overview.writeMode));
+      }
     } catch (error) {
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
+      if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     }
   }
 
@@ -63,12 +73,23 @@
     const pre = element("pre"); pre.textContent = JSON.stringify({ target: proposal.target, payload: proposal.payload, expectedResult: proposal.expectedResult }, null, 2); card.append(pre);
     if (writeMode) {
       const actions = element("div", "actions");
-      const approve = element("button", "action approve", "Approve");
-      const reject = element("button", "action reject", "Reject");
-      const key = (prefix) => `${prefix}-${proposal.id}-${Date.now()}`;
-      approve.addEventListener("click", async () => { const reason = window.prompt("Approval reason", "approved in local console"); if (reason === null) return; await postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/approve`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("approve") }); await refresh(); });
-      reject.addEventListener("click", async () => { const reason = window.prompt("Rejection reason", "rejected in local console"); if (reason === null) return; await postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/reject`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("reject") }); await refresh(); });
-      actions.append(approve, reject); card.append(actions);
+      const key = (prefix) => `${prefix}-${proposal.id}-${crypto.randomUUID()}`;
+      const run = async (button, action) => {
+        button.disabled = true;
+        try { await action(); await refresh(); } catch (error) { window.alert(`Action failed: ${error.message}`); button.disabled = false; }
+      };
+      if (proposal.status === "pending_approval") {
+        const approve = element("button", "action approve", "Approve");
+        const reject = element("button", "action reject", "Reject");
+        approve.addEventListener("click", () => { const reason = window.prompt("Approval reason", "approved in local console"); if (reason !== null) void run(approve, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/approve`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("approve") })); });
+        reject.addEventListener("click", () => { const reason = window.prompt("Rejection reason", "rejected in local console"); if (reason !== null) void run(reject, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/reject`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("reject") })); });
+        actions.append(approve, reject);
+      } else if (proposal.status === "approved") {
+        const execute = element("button", "action approve", "Execute local action");
+        execute.addEventListener("click", () => void run(execute, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/execute`, { reason: "executed in local console", proposalHash: proposal.proposalHash, idempotencyKey: key("execute") })));
+        actions.append(execute);
+      }
+      if (actions.childElementCount) card.append(actions);
     }
     parent.append(card);
   }

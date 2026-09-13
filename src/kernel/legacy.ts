@@ -70,6 +70,7 @@ export function microsToAmount(micros: number): number {
 
 function assertLegacy(s: LegacyLedger): void {
   if (!s || typeof s !== "object") throw new Error("ledger seed must be an object");
+  if (typeof s.startedAt !== "string" || !Number.isFinite(Date.parse(s.startedAt))) throw new Error("ledger seed startedAt is invalid");
   for (const [key, value] of Object.entries({
     startingCapital: s.startingCapital,
     opsSpent: s.opsSpent,
@@ -81,14 +82,20 @@ function assertLegacy(s: LegacyLedger): void {
   })) {
     if (!Number.isFinite(value)) throw new Error(`ledger seed ${key} is invalid`);
   }
+  if (s.startingCapital < 0 || s.opsSpent < 0 || s.x402Spent < 0 || s.sellerEarned < 0 || s.bountyEarned < 0 || s.freelanceEarned < 0) throw new Error("ledger seed totals cannot be negative");
+  if (s.halted !== undefined && typeof s.halted !== "boolean") throw new Error("ledger seed halted flag is invalid");
+  if (s.haltReason !== undefined && (typeof s.haltReason !== "string" || s.haltReason.length > 1_000)) throw new Error("ledger seed halt reason is invalid");
+  for (const [name, collection] of [["spends", s.spends], ["earns", s.earns], ["trades", s.trades]] as const) {
+    if (collection !== undefined && !Array.isArray(collection)) throw new Error(`ledger seed ${name} must be an array`);
+  }
   for (const [index, entry] of (s.spends ?? []).entries()) {
-    if (!entry || !["ops", "x402"].includes(entry.bucket) || !Number.isFinite(entry.amount) || entry.amount < 0) throw new Error(`ledger seed spend ${index} is invalid`);
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) || !["ops", "x402"].includes(entry.bucket) || typeof entry.ts !== "string" || !Number.isFinite(Date.parse(entry.ts)) || typeof entry.amount !== "number" || !Number.isFinite(entry.amount) || entry.amount < 0 || typeof entry.note !== "string" || entry.note.length > 2_000 || (entry.unit !== undefined && typeof entry.unit !== "string")) throw new Error(`ledger seed spend ${index} is invalid`);
   }
   for (const [index, entry] of (s.earns ?? []).entries()) {
-    if (!entry || !["seller", "bounty", "freelance"].includes(entry.source) || !Number.isFinite(entry.amount) || entry.amount < 0) throw new Error(`ledger seed earn ${index} is invalid`);
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) || !["seller", "bounty", "freelance"].includes(entry.source) || typeof entry.ts !== "string" || !Number.isFinite(Date.parse(entry.ts)) || typeof entry.amount !== "number" || !Number.isFinite(entry.amount) || entry.amount < 0 || typeof entry.note !== "string" || entry.note.length > 2_000 || (entry.unit !== undefined && typeof entry.unit !== "string")) throw new Error(`ledger seed earn ${index} is invalid`);
   }
   for (const [index, entry] of (s.trades ?? []).entries()) {
-    if (!entry || !entry.symbol || !Number.isFinite(entry.sizeUsdc) || !Number.isFinite(entry.pnl)) throw new Error(`ledger seed trade ${index} is invalid`);
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) || typeof entry.ts !== "string" || !Number.isFinite(Date.parse(entry.ts)) || typeof entry.symbol !== "string" || !entry.symbol || entry.symbol.length > 120 || typeof entry.side !== "string" || !entry.side || entry.side.length > 40 || typeof entry.sizeUsdc !== "number" || !Number.isFinite(entry.sizeUsdc) || entry.sizeUsdc < 0 || typeof entry.pnl !== "number" || !Number.isFinite(entry.pnl) || typeof entry.note !== "string" || entry.note.length > 2_000) throw new Error(`ledger seed trade ${index} is invalid`);
   }
 }
 

@@ -166,4 +166,5 @@ app.post("/api/proposals/:id/execute", requireWrite, async (req, res) => {
 assertRuntimeDatabaseReady();
 app.listen(port, "127.0.0.1", () => {
   console.log(`[ops] local console listening on http://127.0.0.1:${port} mode=${writeMode ? "write" : "read-only"}`);
+  if (writeMode) console.log(`[ops] write-mode session token (terminal only): ${session}`);
 });

@@ -14,6 +14,7 @@ import { registerSecurityTarget, assertAuthorizedTarget } from "../src/kernel/se
 import { openPaperPosition } from "../src/kernel/assets.js";
 import { connector, assertConnectorUse } from "../src/kernel/connectors.js";
 import { runModel } from "../src/agents/model.js";
+import { validateProductProvenance } from "../src/kernel/products.js";
 
 function tempRoot(prefix: string): string {
   return mkdtempSync(path.join(tmpdir(), prefix));
@@ -140,6 +141,45 @@ test("proposal approval, canonical hash verification, expiry policy, and paper-o
   await assert.rejects(() => runModel({ task: "fixture", input: { CDP_API_KEY_ID: "synthetic-not-a-secret" }, constraints: [] }), /secret-like/);
   const local = connector("local-artifact");
   assert.throws(() => assertConnectorUse(local, "unexpected-destination", "local_artifact", true, "connector-fixture"), /destination/);
+
+  const alreadyApproved = createProposal({ unitId: "data", actionType: "create_artifact", riskClass: "local_artifact", target: { report: "hash-check" }, payload: { value: "synthetic" }, expectedResult: "create one local artifact", evidenceRefs: [], idempotencyKey: "proposal-hash-check" });
+  approveProposal(alreadyApproved.id, "owner", "first approval", alreadyApproved.proposalHash, "approval-hash-check");
+  assert.throws(() => approveProposal(alreadyApproved.id, "owner", "wrong hash", "0".repeat(64), "approval-hash-check-replay"), /proposal hash mismatch/);
+  assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "read", evidenceRefs: [], idempotencyKey: "proposal-invalid-expiry", expiresAt: "not-a-timestamp" }), /valid future timestamp/);
+});
+
+test("migration rejects conflicting re-imports instead of returning stale source rows", () => {
+  const root = tempRoot("holdco-conflict-");
+  const dbFile = path.join(root, "holdco.sqlite");
+  try {
+    writeFileSync(path.join(root, "queue.json"), JSON.stringify([{ id: "queue-fixture", channel: "blog", text: "first", status: "pending" }]));
+    migrateDirectory(root, dbFile);
+    writeFileSync(path.join(root, "queue.json"), JSON.stringify([{ id: "queue-fixture", channel: "blog", text: "tampered", status: "pending" }]));
+    assert.throws(() => migrateDirectory(root, dbFile), /conflicts with imported queue\/queue-fixture/);
+    const db = openDatabase(dbFile, false);
+    const row = db.prepare("SELECT payload_json FROM import_records WHERE collection='queue' AND source_id='queue-fixture'").get() as { payload_json: string };
+    assert.match(row.payload_json, /first/);
+    db.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("data-product provenance requires bounded, reproducible delivery metadata", () => {
+  const valid = {
+    productId: "weekly-brief",
+    schemaVersion: "weekly-v1",
+    sources: ["api.github.com", "api.coingecko.com"],
+    retrievedAt: "2026-01-01T00:00:00.000Z",
+    freshness: "fresh" as const,
+    disclaimer: "Paper observations only.",
+    deterministicFixture: "examples/weekly-fixture.md",
+    deliveryFormat: "markdown" as const,
+  };
+  assert.doesNotThrow(() => validateProductProvenance(valid));
+  assert.throws(() => validateProductProvenance({ ...valid, retrievedAt: "not-a-date" }), /retrievedAt/);
+  assert.throws(() => validateProductProvenance({ ...valid, deliveryFormat: "html" as never }), /delivery format/);
+  assert.throws(() => validateProductProvenance({ ...valid, metadata: { bad: Number.NaN } }), /non-finite/);
 });
 
 test("job locks serialize cycle work and vertical boundaries remain explicit", () => {
@@ -152,6 +192,7 @@ test("job locks serialize cycle work and vertical boundaries remain explicit", (
 
   const job = createFreelanceJob({ platform: "fixture-platform", title: "Synthetic delivery", scope: "fixture scope", acceptanceCriteria: ["fixture passes"], amountMicros: 100_000, currency: "USDC" });
   assert.equal(transitionFreelanceJob(job.id, "qualified").status, "qualified");
+  assert.throws(() => setFreelanceReviewStatus(job.id, "approved"), /while a job is in review/);
   assert.throws(() => transitionFreelanceJob(job.id, "paid"), /invalid job transition/);
   for (const status of ["proposal", "accepted", "in_progress", "review"] as const) transitionFreelanceJob(job.id, status);
   assert.throws(() => transitionFreelanceJob(job.id, "delivered"), /approved human review/);

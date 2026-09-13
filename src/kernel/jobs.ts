@@ -123,6 +123,7 @@ export function setFreelanceReviewStatus(id: string, reviewStatus: FreelanceJob[
     const row = db.prepare("SELECT * FROM freelance_jobs WHERE id=?").get(id) as any;
     if (!row) throw new Error(`freelance job not found: ${id}`);
     const current = parseRow(row);
+    if (reviewStatus !== "pending" && current.status !== "review") throw new Error("human review can only be decided while a job is in review");
     if (current.reviewStatus === reviewStatus) return current;
     const updatedAt = new Date().toISOString();
     db.prepare("UPDATE freelance_jobs SET review_status=?, updated_at=? WHERE id=?").run(reviewStatus, updatedAt, id);

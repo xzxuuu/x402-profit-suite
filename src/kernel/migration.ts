@@ -63,6 +63,8 @@ function jsonArray(value: unknown, file: string): unknown[] {
 function existingLedgerMatches(db: SqlDatabase, legacy: LegacyLedger): void {
   const current = loadLedgerFromDatabase(db);
   const close = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
+  if (!close(current.startingCapital, legacy.startingCapital)) throw new Error("existing database does not match ledger seed field startingCapital");
+  if (current.halted !== Boolean(legacy.halted) || (current.haltReason ?? "") !== (legacy.haltReason ?? "")) throw new Error("existing database does not match ledger seed halt state");
   const expected = {
     opsSpent: legacy.opsSpent,
     x402Spent: legacy.x402Spent,
@@ -98,13 +100,24 @@ function existingLedgerMatches(db: SqlDatabase, legacy: LegacyLedger): void {
     const got = currentUnits[unit] ?? { spent: 0, earned: 0 };
     if (!close(got.spent, want.spent) || !close(got.earned, want.earned)) throw new Error(`existing database unit totals do not reconcile for ${unit}`);
   }
+  const normalizeTrade = (trade: { ts: string; symbol: string; side: string; sizeUsdc: number; pnl: number; note: string }) => JSON.stringify([trade.ts, trade.symbol, trade.side, trade.sizeUsdc, trade.pnl, trade.note]);
+  const currentTrades = current.trades.map(normalizeTrade).sort();
+  const legacyTrades = (legacy.trades ?? []).map((trade) => normalizeTrade(trade)).sort();
+  if (currentTrades.length !== legacyTrades.length || currentTrades.some((value, index) => value !== legacyTrades[index])) throw new Error("existing database trades do not reconcile with the ledger seed");
   if (!journalIsBalanced(db)) throw new Error("existing database journal is not balanced");
 }
 
-function recordImport(db: SqlDatabase, collection: string, sourceId: string, sourceFile: string, sourceIndex: number, payload: unknown): void {
-  db.prepare("INSERT OR IGNORE INTO import_records(collection, source_id, source_file, source_index, payload_json, imported_at) VALUES (?, ?, ?, ?, ?, ?)").run(
-    collection, sourceId, sourceFile, sourceIndex, JSON.stringify(payload), new Date().toISOString(),
+function recordImport(db: SqlDatabase, collection: string, sourceId: string, sourceFile: string, sourceIndex: number, payload: unknown): boolean {
+  const payloadJson = JSON.stringify(payload);
+  const existing = db.prepare("SELECT source_file, source_index, payload_json FROM import_records WHERE collection=? AND source_id=?").get(collection, sourceId) as { source_file: string; source_index: number; payload_json: string } | undefined;
+  if (existing) {
+    if (existing.source_file !== sourceFile || existing.source_index !== sourceIndex || existing.payload_json !== payloadJson) throw new Error(`migration source row conflicts with imported ${collection}/${sourceId}`);
+    return false;
+  }
+  db.prepare("INSERT INTO import_records(collection, source_id, source_file, source_index, payload_json, imported_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+    collection, sourceId, sourceFile, sourceIndex, payloadJson, new Date().toISOString(),
   );
+  return true;
 }
 
 function validateCollectionRow(collection: string, row: unknown, index: number): void {
@@ -124,9 +137,12 @@ function validateCollectionRow(collection: string, row: unknown, index: number):
 
 function importArray(db: SqlDatabase, collection: string, file: string, value: unknown): number {
   const rows = jsonArray(value, file);
+  const sourceIds = new Set<string>();
   for (const [index, row] of rows.entries()) {
     validateCollectionRow(collection, row, index);
     const sourceId = row && typeof row === "object" && "id" in row && typeof (row as any).id === "string" ? String((row as any).id) : `${file}:${index}`;
+    if (sourceIds.has(sourceId)) throw new Error(`migration ${collection}[${index}] duplicates source id ${sourceId}`);
+    sourceIds.add(sourceId);
     recordImport(db, collection, sourceId, file, index, row);
   }
   return rows.length;
@@ -155,8 +171,7 @@ function importMeter(db: SqlDatabase, file: string, contents: string): number {
     const id = `meter-${lineHash.slice(0, 40)}-${occurrence}`;
     const amountUsdc = value.amountUsdc;
     const amountMicros = amountToMicros(amountUsdc, `${sourceLine} amountUsdc`);
-    insert.run(id, value.ts, value.route, value.network, amountMicros, value.ok ? 1 : 0, value.ms, value.ref ?? "");
-    count++;
+    count += insert.run(id, value.ts, value.route, value.network, amountMicros, value.ok ? 1 : 0, value.ms, value.ref ?? "").changes;
   }
   return count;
 }
@@ -164,10 +179,9 @@ function importMeter(db: SqlDatabase, file: string, contents: string): number {
 function importSourceSnapshot(db: SqlDatabase, file: string, contents: string): number {
   const id = `snapshot-${file}-${sourceHash(contents).slice(0, 24)}`;
   const parsed = file.endsWith(".json") ? parseJson(contents, file) : { lines: contents.split(/\r?\n/).filter(Boolean).map((line) => parseJson(line, file)) };
-  db.prepare("INSERT OR IGNORE INTO source_snapshots(id, source, retrieved_at, schema_version, sha256, freshness, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+  return db.prepare("INSERT OR IGNORE INTO source_snapshots(id, source, retrieved_at, schema_version, sha256, freshness, data_json) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
     id, file, new Date().toISOString(), "legacy-v1", sourceHash(contents), "unknown", JSON.stringify(parsed),
-  );
-  return 1;
+  ).changes;
 }
 
 function importArtifacts(db: SqlDatabase, sourceRoot: string): number {
@@ -181,8 +195,7 @@ function importArtifacts(db: SqlDatabase, sourceRoot: string): number {
     if (!statSync(file).isFile()) continue;
     const contents = readBounded(file);
     const sha = sourceHash(contents);
-    insert.run(`artifact-legacy-${sha}`, "data", path.relative(process.cwd(), file), path.extname(name).slice(1) || "file", sha, "legacy-v1", new Date().toISOString(), "active", JSON.stringify({ imported: true }));
-    count++;
+    count += insert.run(`artifact-legacy-${sha}`, "data", path.relative(process.cwd(), file), path.extname(name).slice(1) || "file", sha, "legacy-v1", new Date().toISOString(), "active", JSON.stringify({ imported: true })).changes;
   }
   return count;
 }
@@ -231,6 +244,7 @@ export function migrateDirectory(sourceRoot: string, databaseFile: string): Migr
       const ledger = files.find((file) => file.relative === "ledger.json");
       if (ledger) {
         const legacy = parseJson(ledger.contents, ledger.relative) as LegacyLedger;
+        counts.ledger = (legacy.spends?.length ?? 0) + (legacy.earns?.length ?? 0) + (legacy.trades?.length ?? 0);
         if (db.prepare("SELECT id FROM ledger_meta WHERE id=1").get()) existingLedgerMatches(db, legacy);
         else {
           const imported = importLegacyLedger(db, legacy, `migration:${combinedHash.slice(0, 16)}`);

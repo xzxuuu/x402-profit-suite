@@ -71,9 +71,12 @@ export interface CreateProposalInput extends ProposalPolicyInput {
 
 export function createProposal(input: CreateProposalInput): Proposal {
   const expiresAt = input.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  if (Date.parse(expiresAt) <= Date.now()) throw new Error("proposal expiry must be in the future");
-  if (Date.parse(expiresAt) > Date.now() + 7 * 24 * 60 * 60 * 1000) throw new Error("proposal expiry cannot exceed seven days");
+  const expiry = Date.parse(expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= Date.now()) throw new Error("proposal expiry must be a valid future timestamp");
+  if (expiry > Date.now() + 7 * 24 * 60 * 60 * 1000) throw new Error("proposal expiry cannot exceed seven days");
   if (!/^[A-Za-z0-9:_-]{1,160}$/.test(input.idempotencyKey)) throw new Error("proposal idempotency key is invalid");
+  if (input.id !== undefined && !/^[A-Za-z0-9:_-]{1,160}$/.test(input.id)) throw new Error("proposal id is invalid");
+  if (input.model !== undefined && (!input.model || typeof input.model !== "object" || typeof input.model.provider !== "string" || typeof input.model.model !== "string" || typeof input.model.runId !== "string" || input.model.provider.length > 80 || input.model.model.length > 160 || input.model.runId.length > 160)) throw new Error("proposal model metadata is invalid");
   assertProposalPolicy(input);
   const proposal: Proposal = {
     id: input.id ?? `proposal-${crypto.randomUUID()}`,
@@ -90,7 +93,7 @@ export function createProposal(input: CreateProposalInput): Proposal {
     idempotencyKey: input.idempotencyKey,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    expiresAt,
+    expiresAt: new Date(expiry).toISOString(),
   };
   proposal.proposalHash = hashProposal(proposal);
   return withWriteTransaction((db) => {
@@ -144,7 +147,7 @@ function approvalFromRow(row: ApprovalRow): Approval {
 }
 
 function latestApproval(db: ReturnType<typeof getDatabase>, proposalId: string): Approval | undefined {
-  const row = db.prepare("SELECT id, proposal_id, proposal_hash, approver, decision, reason, created_at, expires_at, idempotency_key FROM approvals WHERE proposal_id=? ORDER BY created_at DESC LIMIT 1").get(proposalId) as ApprovalRow | undefined;
+  const row = db.prepare("SELECT id, proposal_id, proposal_hash, approver, decision, reason, created_at, expires_at, idempotency_key FROM approvals WHERE proposal_id=? ORDER BY created_at DESC, id DESC LIMIT 1").get(proposalId) as ApprovalRow | undefined;
   return row ? approvalFromRow(row) : undefined;
 }
 
@@ -157,9 +160,10 @@ function expireIfNeeded(db: ReturnType<typeof getDatabase>, row: ProposalRow): P
 }
 
 export function approveProposal(id: string, approver = "owner", reason = "approved", expectedHash?: string, idempotencyKey = `approval-${crypto.randomUUID()}`) : Proposal {
-  if (!approver || approver.length > 120) throw new Error("approver is required");
-  if (reason.length > 1000) throw new Error("approval reason is too long");
+  if (!approver || typeof approver !== "string" || approver.length > 120 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(approver)) throw new Error("approver is required");
+  if (typeof reason !== "string" || reason.length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(reason)) throw new Error("approval reason is too long");
   if (!/^[A-Za-z0-9:_-]{1,160}$/.test(idempotencyKey)) throw new Error("approval idempotency key is invalid");
+  if (expectedHash !== undefined && !/^[a-f0-9]{64}$/.test(expectedHash)) throw new Error("proposal hash mismatch");
   return withWriteTransaction((db) => {
     let row = getRowIn(db, id);
     if (!row) throw new Error(`proposal not found: ${id}`);
@@ -184,8 +188,9 @@ export function approveProposal(id: string, approver = "owner", reason = "approv
 }
 
 export function rejectProposal(id: string, approver = "owner", reason = "rejected", expectedHash?: string, idempotencyKey = `rejection-${crypto.randomUUID()}`): Proposal {
-  if (!approver || reason.length > 1000) throw new Error("rejection metadata is invalid");
+  if (!approver || typeof approver !== "string" || approver.length > 120 || typeof reason !== "string" || reason.length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(`${approver}${reason}`)) throw new Error("rejection metadata is invalid");
   if (!/^[A-Za-z0-9:_-]{1,160}$/.test(idempotencyKey)) throw new Error("rejection idempotency key is invalid");
+  if (expectedHash !== undefined && !/^[a-f0-9]{64}$/.test(expectedHash)) throw new Error("proposal hash mismatch");
   return withWriteTransaction((db) => {
     let row = getRowIn(db, id);
     if (!row) throw new Error(`proposal not found: ${id}`);
@@ -216,6 +221,9 @@ export interface ProposalExecutionResult {
 export type ProposalExecutor = (proposal: Proposal) => Promise<{ receipt?: Record<string, unknown> }>;
 
 export async function executeApprovedProposal(id: string, executor: ProposalExecutor, actor = "owner", expectedHash?: string, idempotencyKey = `execution:${id}`): Promise<ProposalExecutionResult> {
+  if (!/^[A-Za-z0-9:_-]{1,160}$/.test(id)) throw new Error("proposal id is invalid");
+  if (!actor || actor.length > 120 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(actor)) throw new Error("execution actor is invalid");
+  if (expectedHash !== undefined && !/^[a-f0-9]{64}$/.test(expectedHash)) throw new Error("proposal hash mismatch");
   if (!/^[A-Za-z0-9:_-]{1,160}$/.test(idempotencyKey)) throw new Error("execution idempotency key is invalid");
   const proposal = withWriteTransaction((db) => {
     let row = getRowIn(db, id);
@@ -228,7 +236,8 @@ export async function executeApprovedProposal(id: string, executor: ProposalExec
     const parsed = parseRow(row);
     if (hashProposal(parsed) !== row.proposal_hash || parsed.proposalHash !== row.proposal_hash) throw new Error("proposal hash mismatch");
     const startedAt = new Date().toISOString();
-    db.prepare("UPDATE proposals SET status='executing', updated_at=? WHERE id=? AND status='approved'").run(startedAt, id);
+    const updated = db.prepare("UPDATE proposals SET status='executing', updated_at=? WHERE id=? AND status='approved'").run(startedAt, id);
+    if (updated.changes !== 1) throw new Error("proposal changed while execution was being started");
     db.prepare("INSERT INTO events(id, unit_id, actor, action, idempotency_key, outcome, payload_json, evidence_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       `event-exec-start-${id}`, row.unit_id, actor, "proposal_execution_started", `execution-start:${id}:${idempotencyKey}`, "started", JSON.stringify({ proposalId: id, proposalHash: row.proposal_hash, idempotencyKey }), row.evidence_json, startedAt,
     );
