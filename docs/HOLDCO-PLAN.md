@@ -115,6 +115,11 @@ Freelance jobs use:
 
 Jobs keep scope, acceptance criteria, amount/currency in integer units, due
 date, artifacts, payment reference, review state, and reconciliation state.
+Changing artifact references or returning from review to work resets human
+review to pending. Delivery requires approval of the current references, and
+delivered, paid, or closed jobs cannot replace those references. Each review
+round has its own append-only audit event; unchanged retries add no event.
+References alone do not verify file bytes or prove payment settlement.
 
 ## Growth and security
 

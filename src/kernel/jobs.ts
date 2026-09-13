@@ -101,18 +101,21 @@ export function transitionFreelanceJob(id: string, status: FreelanceJob["status"
     if (!row) throw new Error(`freelance job not found: ${id}`);
     const current = parseRow(row);
     if (current.status !== status && !TRANSITIONS[current.status].includes(status)) throw new Error(`invalid job transition ${current.status}->${status}`);
-    if (current.status === "review" && status === "delivered" && current.reviewStatus !== "approved") throw new Error("delivery requires an approved human review");
     const artifactRefs = metadata.artifactRefs ?? current.artifactRefs;
     if (artifactRefs.length > 50 || artifactRefs.some((value) => !/^[A-Za-z0-9:_./-]{1,240}$/.test(value))) throw new Error("job artifact references are invalid");
+    const artifactsChanged = JSON.stringify(artifactRefs) !== JSON.stringify(current.artifactRefs);
+    if (artifactsChanged && ["delivered", "paid", "closed"].includes(current.status)) throw new Error("delivered or closed job artifacts cannot be changed");
+    const reviewStatus = artifactsChanged || (current.status === "review" && status === "in_progress") ? "pending" : current.reviewStatus;
+    if (current.status === "review" && status === "delivered" && reviewStatus !== "approved") throw new Error("delivery requires an approved human review of the current artifacts");
     const paymentRef = metadata.paymentRef ?? current.paymentRef;
     if (status === "paid" && !paymentRef) throw new Error("paid job requires a public payment reference");
     if (paymentRef && !/^[A-Za-z0-9:_-]{1,240}$/.test(paymentRef)) throw new Error("payment reference is invalid");
     if (current.status === status && JSON.stringify(artifactRefs) === JSON.stringify(current.artifactRefs) && paymentRef === current.paymentRef) return current;
     const updatedAt = new Date().toISOString();
-    db.prepare("UPDATE freelance_jobs SET status=?, artifact_refs_json=?, payment_ref=?, updated_at=? WHERE id=?").run(status, JSON.stringify(artifactRefs), paymentRef ?? null, updatedAt, id);
-    const next = { ...current, status, artifactRefs, ...(paymentRef ? { paymentRef } : {}), updatedAt };
-    const transitionKey = `freelance:transition:${id}:${status}:${crypto.createHash("sha256").update(JSON.stringify({ artifactRefs, paymentRef: paymentRef ?? null })).digest("hex").slice(0, 24)}`;
-    event(db, next, "freelance_job_transitioned", { jobId: id, from: current.status, to: status, paymentRef: paymentRef ?? null }, transitionKey);
+    db.prepare("UPDATE freelance_jobs SET status=?, artifact_refs_json=?, payment_ref=?, review_status=?, updated_at=? WHERE id=?").run(status, JSON.stringify(artifactRefs), paymentRef ?? null, reviewStatus, updatedAt, id);
+    const next = { ...current, status, artifactRefs, reviewStatus, ...(paymentRef ? { paymentRef } : {}), updatedAt };
+    const transitionKey = `freelance:transition:${id}:${crypto.randomUUID()}`;
+    event(db, next, "freelance_job_transitioned", { jobId: id, from: current.status, to: status, paymentRef: paymentRef ?? null, previousArtifactRefs: current.artifactRefs, previousReviewStatus: current.reviewStatus, reviewStatus }, transitionKey);
     return next;
   });
 }
@@ -128,7 +131,7 @@ export function setFreelanceReviewStatus(id: string, reviewStatus: FreelanceJob[
     const updatedAt = new Date().toISOString();
     db.prepare("UPDATE freelance_jobs SET review_status=?, updated_at=? WHERE id=?").run(reviewStatus, updatedAt, id);
     const next = { ...current, reviewStatus, updatedAt };
-    event(db, next, "freelance_review_updated", { jobId: id, reviewStatus }, `freelance:review:${id}:${reviewStatus}`);
+    event(db, next, "freelance_review_updated", { jobId: id, previousReviewStatus: current.reviewStatus, reviewStatus }, `freelance:review:${id}:${crypto.randomUUID()}`);
     return next;
   });
 }
