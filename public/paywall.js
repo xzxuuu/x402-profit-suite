@@ -49704,6 +49704,7 @@ ${prettyStateOverride(stateOverride)}`;
   var __reExport = (target, mod5, secondTarget) => (__copyProps2(target, mod5, "default"), secondTarget && __copyProps2(secondTarget, mod5, "default"));
   var TOKEN_PROGRAM_ADDRESS2 = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
   var TOKEN_2022_PROGRAM_ADDRESS2 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+  var COMPUTE_BUDGET_PROGRAM_ADDRESS = "ComputeBudget111111111111111111111111111111";
   var MEMO_PROGRAM_ADDRESS = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
   var DEVNET_RPC_URL = "https://api.devnet.solana.com";
   var TESTNET_RPC_URL = "https://api.testnet.solana.com";
@@ -49879,7 +49880,7 @@ ${prettyStateOverride(stateOverride)}`;
 
   // node_modules/@solana-program/compute-budget/dist/src/index.mjs
   init_index_browser37();
-  var COMPUTE_BUDGET_PROGRAM_ADDRESS = "ComputeBudget111111111111111111111111111111";
+  var COMPUTE_BUDGET_PROGRAM_ADDRESS2 = "ComputeBudget111111111111111111111111111111";
   var SET_COMPUTE_UNIT_LIMIT_DISCRIMINATOR = 2;
   function getSetComputeUnitLimitInstructionDataEncoder() {
     return transformEncoder(
@@ -49894,7 +49895,7 @@ ${prettyStateOverride(stateOverride)}`;
     );
   }
   function getSetComputeUnitLimitInstruction(input, config) {
-    const programAddress = config?.programAddress ?? COMPUTE_BUDGET_PROGRAM_ADDRESS;
+    const programAddress = config?.programAddress ?? COMPUTE_BUDGET_PROGRAM_ADDRESS2;
     const args = { ...input };
     return Object.freeze({
       data: getSetComputeUnitLimitInstructionDataEncoder().encode(
@@ -49917,7 +49918,7 @@ ${prettyStateOverride(stateOverride)}`;
     );
   }
   function getSetComputeUnitPriceInstruction(input, config) {
-    const programAddress = config?.programAddress ?? COMPUTE_BUDGET_PROGRAM_ADDRESS;
+    const programAddress = config?.programAddress ?? COMPUTE_BUDGET_PROGRAM_ADDRESS2;
     const args = { ...input };
     return Object.freeze({
       data: getSetComputeUnitPriceInstructionDataEncoder().encode(
@@ -60949,11 +60950,57 @@ Message: ${transactionMessage}.
       state: bytes[TOKEN_ACCOUNT_STATE_OFFSET]
     };
   }
+  var SOLANA_SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
+  var SOLANA_COMPUTE_BUDGET_PROGRAM = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
+  var SOLANA_MEMO_PROGRAM = new PublicKey(MEMO_PROGRAM_ADDRESS);
+  var SOLANA_ASSOCIATED_TOKEN_PROGRAM = ASSOCIATED_TOKEN_PROGRAM_ID;
+  function solanaProgramKind(programId) {
+    if (programId.equals(SOLANA_COMPUTE_BUDGET_PROGRAM)) return "compute_budget";
+    if (programId.equals(TOKEN_PROGRAM_ID)) return "token";
+    if (programId.equals(TOKEN_2022_PROGRAM_ID)) return "token_2022";
+    if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
+    if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
+    if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
+    return "other";
+  }
   function sameBytes(left, right) {
     return left.length === right.length && left.every((byte, index2) => byte === right[index2]);
   }
   function sameNumbers(left, right) {
     return left.length === right.length && left.every((value, index2) => value === right[index2]);
+  }
+  function sameCompiledInstruction(leftMessage, left, rightMessage, right) {
+    const leftProgram = leftMessage.staticAccountKeys[left.programIdIndex];
+    const rightProgram = rightMessage.staticAccountKeys[right.programIdIndex];
+    if (!leftProgram || !rightProgram || !leftProgram.equals(rightProgram)) return false;
+    if (left.accountKeyIndexes.length !== right.accountKeyIndexes.length || left.accountKeyIndexes.some((index2, position) => {
+      const leftKey = leftMessage.staticAccountKeys[index2];
+      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]];
+      return !leftKey || !rightKey || !leftKey.equals(rightKey);
+    })) {
+      return false;
+    }
+    return sameBytes(left.data, right.data);
+  }
+  function solanaInstructionChangeKinds(before, after) {
+    const matchedBefore = /* @__PURE__ */ new Set();
+    const added = [];
+    for (const instruction of after.compiledInstructions) {
+      const match = before.compiledInstructions.findIndex((candidate, index2) => !matchedBefore.has(index2) && sameCompiledInstruction(before, candidate, after, instruction));
+      if (match >= 0) {
+        matchedBefore.add(match);
+        continue;
+      }
+      const programId = after.staticAccountKeys[instruction.programIdIndex];
+      added.push(`added_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
+    }
+    const removed = [];
+    before.compiledInstructions.forEach((instruction, index2) => {
+      if (matchedBefore.has(index2)) return;
+      const programId = before.staticAccountKeys[instruction.programIdIndex];
+      removed.push(`removed_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
+    });
+    return [.../* @__PURE__ */ new Set([...added, ...removed])];
   }
   function solanaMessageChangeKind(left, right) {
     const before = left;
@@ -60972,11 +61019,15 @@ Message: ${transactionMessage}.
     }
     if (before.compiledInstructions.length !== after.compiledInstructions.length) {
       changes.push("instruction_count");
-    } else {
+    }
+    changes.push(...solanaInstructionChangeKinds(before, after));
+    if (before.compiledInstructions.length === after.compiledInstructions.length) {
       for (let index2 = 0; index2 < before.compiledInstructions.length; index2 += 1) {
         const previous = before.compiledInstructions[index2];
         const current = after.compiledInstructions[index2];
-        if (previous.programIdIndex !== current.programIdIndex) changes.push("instruction_program");
+        const previousProgram = before.staticAccountKeys[previous.programIdIndex];
+        const currentProgram = after.staticAccountKeys[current.programIdIndex];
+        if (!previousProgram || !currentProgram || !previousProgram.equals(currentProgram)) changes.push("instruction_program");
         if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
         if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
       }

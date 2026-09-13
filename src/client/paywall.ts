@@ -6,7 +6,12 @@ import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
-import { getDefaultAsset as getSvmDefaultAsset, MAX_MEMO_BYTES } from "@x402/svm";
+import {
+  COMPUTE_BUDGET_PROGRAM_ADDRESS,
+  getDefaultAsset as getSvmDefaultAsset,
+  MAX_MEMO_BYTES,
+  MEMO_PROGRAM_ADDRESS,
+} from "@x402/svm";
 import {
   Connection,
   PublicKey,
@@ -300,12 +305,69 @@ type SolanaMessageShape = {
   }[];
 };
 
+const SOLANA_SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
+const SOLANA_COMPUTE_BUDGET_PROGRAM = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
+const SOLANA_MEMO_PROGRAM = new PublicKey(MEMO_PROGRAM_ADDRESS);
+const SOLANA_ASSOCIATED_TOKEN_PROGRAM = ASSOCIATED_TOKEN_PROGRAM_ID;
+
+function solanaProgramKind(programId: PublicKey): string {
+  if (programId.equals(SOLANA_COMPUTE_BUDGET_PROGRAM)) return "compute_budget";
+  if (programId.equals(TOKEN_PROGRAM_ID)) return "token";
+  if (programId.equals(TOKEN_2022_PROGRAM_ID)) return "token_2022";
+  if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
+  if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
+  if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
+  return "other";
+}
+
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return left.length === right.length && left.every((byte, index) => byte === right[index]);
 }
 
 function sameNumbers(left: readonly number[], right: readonly number[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function sameCompiledInstruction(
+  leftMessage: SolanaMessageShape,
+  left: SolanaMessageShape["compiledInstructions"][number],
+  rightMessage: SolanaMessageShape,
+  right: SolanaMessageShape["compiledInstructions"][number],
+): boolean {
+  const leftProgram = leftMessage.staticAccountKeys[left.programIdIndex];
+  const rightProgram = rightMessage.staticAccountKeys[right.programIdIndex];
+  if (!leftProgram || !rightProgram || !leftProgram.equals(rightProgram)) return false;
+  if (left.accountKeyIndexes.length !== right.accountKeyIndexes.length ||
+      left.accountKeyIndexes.some((index, position) => {
+        const leftKey = leftMessage.staticAccountKeys[index];
+        const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]!];
+        return !leftKey || !rightKey || !leftKey.equals(rightKey);
+      })) {
+    return false;
+  }
+  return sameBytes(left.data, right.data);
+}
+
+function solanaInstructionChangeKinds(before: SolanaMessageShape, after: SolanaMessageShape): string[] {
+  const matchedBefore = new Set<number>();
+  const added: string[] = [];
+  for (const instruction of after.compiledInstructions) {
+    const match = before.compiledInstructions.findIndex((candidate, index) =>
+      !matchedBefore.has(index) && sameCompiledInstruction(before, candidate, after, instruction));
+    if (match >= 0) {
+      matchedBefore.add(match);
+      continue;
+    }
+    const programId = after.staticAccountKeys[instruction.programIdIndex];
+    added.push(`added_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
+  }
+  const removed: string[] = [];
+  before.compiledInstructions.forEach((instruction, index) => {
+    if (matchedBefore.has(index)) return;
+    const programId = before.staticAccountKeys[instruction.programIdIndex];
+    removed.push(`removed_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
+  });
+  return [...new Set([...added, ...removed])];
 }
 
 function solanaMessageChangeKind(left: VersionedTransaction["message"], right: VersionedTransaction["message"]): string {
@@ -326,11 +388,15 @@ function solanaMessageChangeKind(left: VersionedTransaction["message"], right: V
   }
   if (before.compiledInstructions.length !== after.compiledInstructions.length) {
     changes.push("instruction_count");
-  } else {
+  }
+  changes.push(...solanaInstructionChangeKinds(before, after));
+  if (before.compiledInstructions.length === after.compiledInstructions.length) {
     for (let index = 0; index < before.compiledInstructions.length; index += 1) {
       const previous = before.compiledInstructions[index]!;
       const current = after.compiledInstructions[index]!;
-      if (previous.programIdIndex !== current.programIdIndex) changes.push("instruction_program");
+      const previousProgram = before.staticAccountKeys[previous.programIdIndex];
+      const currentProgram = after.staticAccountKeys[current.programIdIndex];
+      if (!previousProgram || !currentProgram || !previousProgram.equals(currentProgram)) changes.push("instruction_program");
       if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
       if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
     }
