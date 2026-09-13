@@ -95,6 +95,12 @@ function isTokenProgram(message: SolanaMessageShape, instruction: SolanaMessageS
   return program?.equals(TOKEN_PROGRAM_ID) === true || program?.equals(TOKEN_2022_PROGRAM_ID) === true;
 }
 
+function publicProgramFingerprint(program: PublicKey | undefined): string {
+  if (!program) return "invalid";
+  const encoded = program.toBase58();
+  return `${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
+}
+
 function isTransferChecked(message: SolanaMessageShape, instruction: SolanaMessageShape["compiledInstructions"][number]): boolean {
   return isTokenProgram(message, instruction) && instruction.data.length >= 10 && instruction.data[0] === 12;
 }
@@ -196,7 +202,9 @@ export function assertSafePhantomModification(
   const beforeMemo = before.compiledInstructions[3];
   const afterTransfer = after.compiledInstructions[2];
   if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
-  if (!afterTransfer || !isTransferChecked(after, afterTransfer)) fail("wallet_payment_program");
+  if (!afterTransfer) fail("wallet_payment_missing");
+  if (!isTokenProgram(after, afterTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, afterTransfer))}`);
+  if (afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
   if (!sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
     if (!sameInstructionAccounts(before, beforeTransfer, after, afterTransfer)) fail("wallet_payment_accounts");
     fail("wallet_payment_data");
