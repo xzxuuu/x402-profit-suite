@@ -472,6 +472,9 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(paywallServerSource, /expectedRecipients/);
   assert.match(indexSource, /textContent/);
   assert.match(serverSource, /script-src 'self';/);
+  assert.match(serverSource, /Access-Control-Expose-Headers.*PAYMENT-RESPONSE/);
+  assert.match(serverSource, /onSettleFailure/);
+  assert.match(serverSource, /safeSettlementDiagnostic/);
   assert.match(paywallSource, /\[SOLANA_MAINNET\]: "https:\/\/solana-rpc\.publicnode\.com"/);
   assert.match(paywallSource, /ExactSvmScheme\(phantomSigner\(provider, payer\), \{ rpcUrl: solanaRpcUrl\(req\.network\) \}\)/);
   assert.match(serverSource, /connect-src 'self' https:\/\/solana-rpc\.publicnode\.com https:\/\/api\.devnet\.solana\.com/);

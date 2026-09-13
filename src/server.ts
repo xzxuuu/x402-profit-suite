@@ -31,6 +31,10 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
+  // The paywall is same-origin today, but the API also advertises CORS. Make
+  // the protocol response readable to browser clients on an allowed origin.
+  // These headers contain only x402 settlement metadata, never credentials.
+  res.setHeader("Access-Control-Expose-Headers", "PAYMENT-RESPONSE, X-PAYMENT-RESPONSE");
   // Browser wallet code is built into same-origin assets; executable scripts
   // have no CDN or inline-script allowance. The payment object is inert JSON.
   // Exfiltration targets remain limited to self + the browser wallet RPCs.
@@ -71,6 +75,20 @@ function fail(res: any, code: number, e: any, pub: string) {
   console.error(`[handler] ${pub}:`, String(e?.message ?? e).slice(0, 200));
   res.status(code).json({ error: pub });
 }
+
+function safeSettlementDiagnostic(error: unknown): string {
+  const reason = error && typeof error === "object" && "errorReason" in error
+    ? (error as { errorReason?: unknown }).errorReason
+    : undefined;
+  if (typeof reason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(reason)) return reason;
+  return String(error instanceof Error ? error.message : error)
+    .replace(/(bearer\s+)[^\s"']+/gi, "$1[REDACTED]")
+    .replace(/(EVM_PRIVATE_KEY|SOL_PAYER_KEY|CDP_API_KEY_ID|CDP_API_KEY_SECRET)\s*[:=]?\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/0x[0-9a-fA-F]{64}/g, "0x[REDACTED]")
+    .replace(/\b[1-9A-HJ-NP-Za-km-z]{64,}\b/g, "[REDACTED]")
+    .slice(0, 400);
+}
+
 async function handleSummarize(req: any, res: any) {
   try {
     const url = String(req.query.url ?? "");
@@ -164,6 +182,9 @@ async function armX402() {
       "GET /api/treasury-quote": { price: PRICES["GET /api/treasury-quote"], networks: NETWORKS as any, description: "Live Aave v3 Base USDC yield quote with funding gate. Paper quote only, no deposits. Use when pricing idle-capital yield.",
         extensions: { ...declareDiscoveryExtension({ input: { amount: "100" }, inputSchema: { properties: { amount: { type: "string", description: "USDC amount to quote" } }, required: [] }, output: { example: { apyPct: 3.51, projectedYearlyUsdc: 3.51 } } }) } },
     },
+  });
+  server.server.onSettleFailure(async ({ error }: { error: unknown }) => {
+    console.error(`[x402] settlement failure: ${safeSettlementDiagnostic(error)}`);
   });
   app.use(paymentMiddlewareFromHTTPServer(server, { appName: "Being Human", testnet: ENV !== "production" }, beingHumanPaywall));
   app.get("/api/summarize", handleSummarize);
