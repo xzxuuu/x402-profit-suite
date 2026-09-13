@@ -340,6 +340,23 @@ test("Phantom Lighthouse augmentation is accepted only when payment semantics st
   };
   assert.doesNotThrow(() => assertSafePhantomModification(twoLighthouseBeforePayment.before as unknown as VersionedMessage, twoLighthouseBeforePayment.after as unknown as VersionedMessage, twoLighthouseBeforePayment.payer));
 
+  const fourLighthouseVariant = phantomMessageFixture();
+  const [limit4, price4, transfer4, lighthouse4, memo4] = fourLighthouseVariant.after.compiledInstructions;
+  fourLighthouseVariant.after = {
+    ...fourLighthouseVariant.after,
+    compiledInstructions: [
+      limit4!,
+      price4!,
+      lighthouse4!,
+      { ...lighthouse4!, data: Uint8Array.of(4, 5, 6) },
+      { ...lighthouse4!, data: Uint8Array.of(7, 8, 9) },
+      transfer4!,
+      memo4!,
+      { ...lighthouse4!, data: Uint8Array.of(10, 11, 12) },
+    ],
+  };
+  assert.doesNotThrow(() => assertSafePhantomModification(fourLighthouseVariant.before as unknown as VersionedMessage, fourLighthouseVariant.after as unknown as VersionedMessage, fourLighthouseVariant.payer));
+
   const unknownProgram = phantomMessageFixture();
   unknownProgram.after = {
     ...unknownProgram.after,

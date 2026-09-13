@@ -60878,7 +60878,7 @@ Message: ${transactionMessage}.
     const beforeTransfer = before.compiledInstructions[2];
     const beforeMemo = before.compiledInstructions[3];
     if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
-    if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 7) fail(`wallet_payment_layout_${publicLayoutDiagnostic(after)}`);
+    if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 8) fail(`wallet_payment_layout_${publicLayoutDiagnostic(after)}`);
     const transferIndexes = after.compiledInstructions.map((instruction, index2) => ({ instruction, index: index2 })).filter(({ index: index2, instruction }) => index2 >= 2 && sameCompiledInstruction(before, beforeTransfer, after, instruction)).map(({ index: index2 }) => index2);
     if (transferIndexes.length !== 1) fail(`wallet_payment_layout_transfer_matches_${transferIndexes.length}_${publicLayoutDiagnostic(after)}`);
     const transferIndex = transferIndexes[0];
@@ -60893,7 +60893,7 @@ Message: ${transactionMessage}.
       if (!isProgram(after, after.compiledInstructions[index2], SOLANA_LIGHTHOUSE_PROGRAM)) fail("optional_instruction");
       lighthouseCount += 1;
     }
-    if (lighthouseCount > 2) fail("optional_instruction");
+    if (lighthouseCount > 4) fail("optional_instruction");
   }
 
   // src/client/paywall.ts
