@@ -1,9 +1,10 @@
 import { createWalletClient, custom, getAddress, type Hex } from "viem";
 import { base, baseSepolia } from "viem/chains";
 import { x402Client } from "@x402/core/client";
-import { encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentResponseHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { ExactEvmScheme } from "@x402/evm";
+import { wrapFetchWithPayment } from "@x402/fetch";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
 import { getDefaultAsset as getSvmDefaultAsset, MAX_MEMO_BYTES } from "@x402/svm";
 import {
@@ -74,9 +75,9 @@ const output = (text: string) => {
   if (node) node.textContent = text;
 };
 
-function selectedRequirement(rail: "evm" | "solana"): PaymentRequirement {
-  if (paymentRequired.x402Version !== 2) throw new Error("only x402 version 2 is supported");
-  const req = (paymentRequired.accepts ?? []).find((candidate) => candidate.scheme === "exact" && candidate.network.startsWith(rail === "evm" ? "eip155:" : "solana:"));
+function requirementForPage(required: PaymentRequired, rail: "evm" | "solana"): PaymentRequirement {
+  if (required.x402Version !== 2) throw new Error("only x402 version 2 is supported");
+  const req = (required.accepts ?? []).find((candidate) => candidate.scheme === "exact" && candidate.network.startsWith(rail === "evm" ? "eip155:" : "solana:"));
   if (!req) throw new Error(`no exact ${rail} payment option`);
   if (!/^\d+$/.test(req.amount)) throw new Error("payment amount is malformed");
   const significant = req.amount.replace(/^0+/, "") || "0";
@@ -93,15 +94,51 @@ function selectedRequirement(rail: "evm" | "solana"): PaymentRequirement {
   return req;
 }
 
-function retryOptions(signature: string): RequestInit {
+function selectedRequirement(rail: "evm" | "solana"): PaymentRequirement {
+  return requirementForPage(paymentRequired, rail);
+}
+
+function pageRequestOptions(): RequestInit {
   const raw = (document.getElementById("body") as HTMLTextAreaElement | null)?.value.trim() ?? "";
-  if (!raw) return { method: "GET", headers: { Accept: "application/json", "PAYMENT-SIGNATURE": signature }, redirect: "error" };
+  if (!raw) return { method: "GET", headers: { Accept: "application/json" }, redirect: "error" };
   return {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "PAYMENT-SIGNATURE": signature },
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: raw,
     redirect: "error",
   };
+}
+
+const guardedBrowserFetch: typeof fetch = async (input, init) => {
+  const request = new Request(input, { ...(init ?? {}), redirect: "error" });
+  const target = new URL(request.url);
+  if (target.origin !== location.origin || target.pathname !== location.pathname || target.search !== location.search || target.hash) {
+    throw new Error("payment request target changed");
+  }
+  const response = await fetch(request);
+  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+  return response;
+};
+
+function safeSettlementReason(response: Response): string {
+  const encoded = response.headers.get("PAYMENT-RESPONSE");
+  if (!encoded || encoded.length > 4096) return "";
+  try {
+    const decoded = decodePaymentResponseHeader(encoded) as { errorReason?: unknown };
+    return typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason)
+      ? decoded.errorReason
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+async function showPaymentResponse(response: Response): Promise<void> {
+  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+  const body = (await response.text()).slice(0, 2000);
+  const reason = safeSettlementReason(response);
+  const status = response.status === 402 && !reason ? "payment failed without a protocol reason" : reason;
+  output(`HTTP ${response.status}${status ? ` ${status}` : ""}${body ? ` ${body}` : ""}`);
 }
 
 function assertEvmRequirement(req: PaymentRequirement): void {
@@ -158,13 +195,15 @@ async function payEvm(): Promise<void> {
     policies: [paymentPolicy(req)],
     spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] },
   });
-  output("Sign the USDC authorization in your wallet…");
-  const payload = await client.createPaymentPayload(paymentRequired as never);
-  const signature = encodePaymentSignatureHeader(payload);
-  output("Settling…");
-  const response = await fetch(location.href, retryOptions(signature));
-  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
-  output(`HTTP ${response.status} ${(await response.text()).slice(0, 2000)}`);
+  client.onBeforePaymentCreation(async ({ paymentRequired: freshRequired, selectedRequirements }) => {
+    const fresh = requirementForPage(freshRequired, "evm");
+    if (fresh.network !== req.network || fresh.amount !== req.amount) throw new Error("payment terms changed; refusing to sign");
+    assertEvmRequirement(selectedRequirements);
+    output("Sign the USDC authorization in your wallet…");
+  });
+  output("Waiting for the fresh payment requirement…");
+  const response = await wrapFetchWithPayment(guardedBrowserFetch, client)(location.href, pageRequestOptions());
+  await showPaymentResponse(response);
 }
 
 function base64Bytes(value: string): Uint8Array {
@@ -223,13 +262,16 @@ async function paySolana(): Promise<void> {
     policies: [paymentPolicy(req)],
     spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] },
   });
-  output(`Sign the USDC transfer in Phantom… (memo limit ${MAX_MEMO_BYTES} bytes)`);
-  const payload = await client.createPaymentPayload(paymentRequired as never);
-  const signature = encodePaymentSignatureHeader(payload);
-  output("Settling…");
-  const response = await fetch(location.href, retryOptions(signature));
-  if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
-  output(`HTTP ${response.status} ${(await response.text()).slice(0, 2000)}`);
+  client.onBeforePaymentCreation(async ({ paymentRequired: freshRequired, selectedRequirements }) => {
+    const fresh = requirementForPage(freshRequired, "solana");
+    if (fresh.network !== req.network || fresh.amount !== req.amount) throw new Error("payment terms changed; refusing to sign");
+    assertSolanaRequirement(selectedRequirements);
+    await assertSellerAta(selectedRequirements, payer);
+    output(`Sign the USDC transfer in Phantom… (memo limit ${MAX_MEMO_BYTES} bytes)`);
+  });
+  output("Waiting for the fresh payment requirement…");
+  const response = await wrapFetchWithPayment(guardedBrowserFetch, client)(location.href, pageRequestOptions());
+  await showPaymentResponse(response);
 }
 
 document.getElementById("pay")?.addEventListener("click", () => {

@@ -47702,6 +47702,7 @@ ${prettyStateOverride(stateOverride)}`;
   var findByNetworkAndScheme = (map, scheme, network) => {
     return findSchemesByNetwork(map, network)?.get(scheme);
   };
+  var Base64EncodedRegex = /^[A-Za-z0-9+/]*={0,2}$/;
   function safeBase64Encode(data) {
     if (typeof globalThis !== "undefined" && typeof globalThis.btoa === "function") {
       const bytes = new TextEncoder().encode(data);
@@ -47709,6 +47710,18 @@ ${prettyStateOverride(stateOverride)}`;
       return globalThis.btoa(binaryString);
     }
     return Buffer.from(data, "utf8").toString("base64");
+  }
+  function safeBase64Decode(data) {
+    if (typeof globalThis !== "undefined" && typeof globalThis.atob === "function") {
+      const binaryString = globalThis.atob(data);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i2 = 0; i2 < binaryString.length; i2++) {
+        bytes[i2] = binaryString.charCodeAt(i2);
+      }
+      const decoder2 = new TextDecoder("utf-8");
+      return decoder2.decode(bytes);
+    }
+    return Buffer.from(data, "base64").toString("utf-8");
   }
   function deepEqual(obj1, obj2) {
     const normalize = (obj) => {
@@ -47780,8 +47793,229 @@ ${prettyStateOverride(stateOverride)}`;
     extensions: external_exports.array(external_exports.string()).default([]),
     signers: external_exports.record(external_exports.string(), external_exports.array(external_exports.string())).default({})
   });
+  var x402HTTPClient = class {
+    /**
+     * Creates a new x402HTTPClient instance.
+     *
+     * @param client - The underlying x402Client for payment logic
+     */
+    constructor(client) {
+      this.client = client;
+      this.paymentRequiredHooks = [];
+    }
+    /**
+     * Register a hook to handle 402 responses before payment.
+     * Hooks run in order; first to return headers wins.
+     *
+     * @param hook - The hook function to register
+     * @returns This instance for chaining
+     */
+    onPaymentRequired(hook) {
+      this.paymentRequiredHooks.push(hook);
+      return this;
+    }
+    /**
+     * Run hooks and return headers if any hook provides them.
+     *
+     * @param paymentRequired - The payment required response from the server
+     * @param requestUrl - The URL of the request that received the payment required response
+     * @returns Headers to use for retry, or null to proceed to payment
+     */
+    async handlePaymentRequired(paymentRequired2, requestUrl) {
+      for (const hook of this.getPaymentRequiredHooks(paymentRequired2)) {
+        const result = await hook({ paymentRequired: paymentRequired2, requestUrl });
+        if (result?.headers) {
+          return result.headers;
+        }
+      }
+      return null;
+    }
+    /**
+     * Encodes a payment payload into appropriate HTTP headers based on version.
+     *
+     * @param paymentPayload - The payment payload to encode
+     * @returns HTTP headers containing the encoded payment signature
+     */
+    encodePaymentSignatureHeader(paymentPayload) {
+      switch (paymentPayload.x402Version) {
+        case 2:
+          return {
+            "PAYMENT-SIGNATURE": encodePaymentSignatureHeader(paymentPayload)
+          };
+        case 1:
+          return {
+            "X-PAYMENT": encodePaymentSignatureHeader(paymentPayload)
+          };
+        default:
+          throw new Error(
+            `Unsupported x402 version: ${paymentPayload.x402Version}`
+          );
+      }
+    }
+    /**
+     * Extracts payment required information from HTTP response.
+     *
+     * @param getHeader - Function to retrieve header value by name (case-insensitive)
+     * @param body - Optional response body for v1 compatibility
+     * @returns The payment required object
+     */
+    getPaymentRequiredResponse(getHeader, body) {
+      const paymentRequired2 = getHeader("PAYMENT-REQUIRED");
+      if (paymentRequired2) {
+        return decodePaymentRequiredHeader(paymentRequired2);
+      }
+      if (body && body instanceof Object && "x402Version" in body && body.x402Version === 1) {
+        return body;
+      }
+      throw new Error("Invalid payment required response");
+    }
+    /**
+     * Extracts payment settlement response from HTTP headers.
+     *
+     * @param getHeader - Function to retrieve header value by name (case-insensitive)
+     * @returns The settlement response object
+     */
+    getPaymentSettleResponse(getHeader) {
+      const paymentResponse = getHeader("PAYMENT-RESPONSE");
+      if (paymentResponse) {
+        return decodePaymentResponseHeader(paymentResponse);
+      }
+      const xPaymentResponse = getHeader("X-PAYMENT-RESPONSE");
+      if (xPaymentResponse) {
+        return decodePaymentResponseHeader(xPaymentResponse);
+      }
+      throw new Error("Payment response header not found");
+    }
+    /**
+     * Creates a payment payload for the given payment requirements.
+     * Delegates to the underlying x402Client.
+     *
+     * @param paymentRequired - The payment required response from the server
+     * @returns Promise resolving to the payment payload
+     */
+    async createPaymentPayload(paymentRequired2) {
+      return this.client.createPaymentPayload(paymentRequired2);
+    }
+    /**
+     * Parses response headers into protocol types, fires payment response hooks (v2 only),
+     * and returns whether a hook signaled recovery.
+     *
+     * Called by transport wrappers (fetch, axios) after the paid request completes.
+     *
+     * @param paymentPayload - The payload that was sent with the request
+     * @param getHeader - Function to retrieve a response header by name
+     * @param status - The HTTP status code of the response
+     * @returns Whether a hook recovered and the parsed settle response (if any)
+     */
+    async processPaymentResult(paymentPayload, getHeader, status) {
+      let settleResponse;
+      try {
+        settleResponse = this.getPaymentSettleResponse(getHeader);
+      } catch {
+      }
+      if (paymentPayload.x402Version === 1) {
+        return { recovered: false, settleResponse };
+      }
+      let paymentRequired2;
+      if (!settleResponse && status === 402) {
+        try {
+          paymentRequired2 = this.getPaymentRequiredResponse(getHeader);
+        } catch {
+        }
+      }
+      const requirements = paymentPayload.accepted;
+      if (!requirements) {
+        throw new Error("Invalid x402 v2 payment payload: missing `accepted`");
+      }
+      const ctx = {
+        paymentPayload,
+        requirements,
+        ...settleResponse ? { settleResponse } : {},
+        ...paymentRequired2 ? { paymentRequired: paymentRequired2 } : {}
+      };
+      const result = await this.client.handlePaymentResponse(ctx);
+      return { recovered: result?.recovered === true, settleResponse };
+    }
+    /**
+     * Parses HTTP status, headers, and body into an `HTTPResourceResponse`.
+     *
+     * Decodes the x402 payment header into `header`: the `PAYMENT-RESPONSE`
+     * settlement if present, otherwise the `PAYMENT-REQUIRED` declaration on
+     * 402 responses (whose `error` field carries the server's failure reason).
+     *
+     * @param args - Normalized response inputs from any HTTP transport
+     * @param args.status - HTTP response status code
+     * @param args.getHeader - Callback to read response headers by name
+     * @param args.body - Response body payload
+     * @returns The parsed status, body, and decoded payment header
+     */
+    parsePaymentResult(args) {
+      const { status, getHeader, body } = args;
+      let header;
+      try {
+        header = this.getPaymentSettleResponse(getHeader);
+      } catch {
+        if (status === 402) {
+          try {
+            header = this.getPaymentRequiredResponse(getHeader, body);
+          } catch {
+          }
+        }
+      }
+      let paymentStatus = "none";
+      if (header && !("success" in header)) {
+        paymentStatus = "payment_required";
+      }
+      if (header && "success" in header) {
+        paymentStatus = header.success ? "settled" : "settle_failed";
+      }
+      return { status, paymentStatus, body, header };
+    }
+    /**
+     * Parses a fetch Response into an `HTTPResourceResponse` for app-level convenience.
+     *
+     * @param response - The fetch Response to process
+     * @returns The parsed status, body, and decoded payment header
+     */
+    async processResponse(response) {
+      const getHeader = (name) => response.headers.get(name);
+      const contentType = response.headers.get("content-type") ?? "";
+      const body = contentType.includes("application/json") ? await response.json() : await response.text();
+      return this.parsePaymentResult({ status: response.status, getHeader, body });
+    }
+    /**
+     * Manual HTTP hooks run before extension hooks scoped to the 402 response.
+     *
+     * @param paymentRequired - The payment required response from the server
+     * @returns Hooks in invocation order
+     */
+    getPaymentRequiredHooks(paymentRequired2) {
+      const hooks = [...this.paymentRequiredHooks];
+      const declaredExtensions = paymentRequired2.extensions;
+      if (!declaredExtensions) return hooks;
+      for (const extension of this.client.getExtensions()) {
+        const httpExtension = extension;
+        const hook = httpExtension.transportHooks?.http?.onPaymentRequired;
+        if (!hook || !(extension.key in declaredExtensions)) continue;
+        hooks.push((context) => hook(declaredExtensions[extension.key], context));
+      }
+      return hooks;
+    }
+  };
   function encodePaymentSignatureHeader(paymentPayload) {
     return safeBase64Encode(JSON.stringify(paymentPayload));
+  }
+  function decodePaymentRequiredHeader(paymentRequiredHeader) {
+    if (!Base64EncodedRegex.test(paymentRequiredHeader)) {
+      throw new Error("Invalid payment required header");
+    }
+    return JSON.parse(safeBase64Decode(paymentRequiredHeader));
+  }
+  function decodePaymentResponseHeader(paymentResponseHeader) {
+    if (!Base64EncodedRegex.test(paymentResponseHeader)) {
+      throw new Error("Invalid payment response header");
+    }
+    return JSON.parse(safeBase64Decode(paymentResponseHeader));
   }
 
   // node_modules/@x402/core/dist/esm/client/index.mjs
@@ -49281,6 +49515,93 @@ ${prettyStateOverride(stateOverride)}`;
       return createEIP3009Payload(this.signer, x402Version2, paymentRequirements);
     }
   };
+
+  // node_modules/@x402/fetch/dist/esm/index.mjs
+  function wrapFetchWithPayment(fetch2, client) {
+    const httpClient = client instanceof x402HTTPClient ? client : new x402HTTPClient(client);
+    return async (input, init) => {
+      const request = new Request(input, init);
+      const clonedRequest = request.clone();
+      const response = await fetch2(request);
+      if (response.status !== 402) {
+        return response;
+      }
+      let paymentRequired2;
+      try {
+        const getHeader = (name) => response.headers.get(name);
+        let body;
+        try {
+          const responseText = await response.text();
+          if (responseText) {
+            body = JSON.parse(responseText);
+          }
+        } catch {
+        }
+        paymentRequired2 = httpClient.getPaymentRequiredResponse(getHeader, body);
+      } catch (error) {
+        throw new Error(
+          `Failed to parse payment requirements: ${error instanceof Error ? error.message : "Unknown error"}`
+        );
+      }
+      const requestUrl = response.url || request.url;
+      const hookHeaders = await httpClient.handlePaymentRequired(paymentRequired2, requestUrl);
+      if (hookHeaders) {
+        const hookRequest = clonedRequest.clone();
+        for (const [key, value] of Object.entries(hookHeaders)) {
+          hookRequest.headers.set(key, value);
+        }
+        const hookResponse = await fetch2(hookRequest);
+        if (hookResponse.status !== 402) {
+          return hookResponse;
+        }
+      }
+      let paymentPayload;
+      try {
+        paymentPayload = await client.createPaymentPayload(paymentRequired2);
+      } catch (error) {
+        throw new Error(
+          `Failed to create payment payload: ${error instanceof Error ? error.message : "Unknown error"}`
+        );
+      }
+      const paymentHeaders = httpClient.encodePaymentSignatureHeader(paymentPayload);
+      if (clonedRequest.headers.has("PAYMENT-SIGNATURE") || clonedRequest.headers.has("X-PAYMENT")) {
+        throw new Error("Payment already attempted");
+      }
+      for (const [key, value] of Object.entries(paymentHeaders)) {
+        clonedRequest.headers.set(key, value);
+      }
+      clonedRequest.headers.set(
+        "Access-Control-Expose-Headers",
+        "PAYMENT-RESPONSE,X-PAYMENT-RESPONSE"
+      );
+      const secondResponse = await fetch2(clonedRequest.clone());
+      const result = await httpClient.processPaymentResult(
+        paymentPayload,
+        (name) => secondResponse.headers.get(name),
+        secondResponse.status
+      );
+      if (result.recovered) {
+        const freshPayload = await client.createPaymentPayload(paymentRequired2);
+        const retryHeaders = httpClient.encodePaymentSignatureHeader(freshPayload);
+        const retryRequest = clonedRequest;
+        for (const [k, v] of Object.entries(retryHeaders)) {
+          retryRequest.headers.set(k, v);
+        }
+        retryRequest.headers.set(
+          "Access-Control-Expose-Headers",
+          "PAYMENT-RESPONSE,X-PAYMENT-RESPONSE"
+        );
+        const retryResponse = await fetch2(retryRequest);
+        await httpClient.processPaymentResult(
+          freshPayload,
+          (name) => retryResponse.headers.get(name),
+          retryResponse.status
+        );
+        return retryResponse;
+      }
+      return secondResponse;
+    };
+  }
 
   // node_modules/@x402/svm/dist/esm/chunk-WIPN332D.mjs
   init_src();
@@ -60453,9 +60774,9 @@ Message: ${transactionMessage}.
     const node = document.getElementById("out");
     if (node) node.textContent = text;
   };
-  function selectedRequirement(rail) {
-    if (paymentRequired.x402Version !== 2) throw new Error("only x402 version 2 is supported");
-    const req = (paymentRequired.accepts ?? []).find((candidate) => candidate.scheme === "exact" && candidate.network.startsWith(rail === "evm" ? "eip155:" : "solana:"));
+  function requirementForPage(required, rail) {
+    if (required.x402Version !== 2) throw new Error("only x402 version 2 is supported");
+    const req = (required.accepts ?? []).find((candidate) => candidate.scheme === "exact" && candidate.network.startsWith(rail === "evm" ? "eip155:" : "solana:"));
     if (!req) throw new Error(`no exact ${rail} payment option`);
     if (!/^\d+$/.test(req.amount)) throw new Error("payment amount is malformed");
     const significant = req.amount.replace(/^0+/, "") || "0";
@@ -60471,15 +60792,45 @@ Message: ${transactionMessage}.
     }
     return req;
   }
-  function retryOptions(signature3) {
+  function selectedRequirement(rail) {
+    return requirementForPage(paymentRequired, rail);
+  }
+  function pageRequestOptions() {
     const raw = document.getElementById("body")?.value.trim() ?? "";
-    if (!raw) return { method: "GET", headers: { Accept: "application/json", "PAYMENT-SIGNATURE": signature3 }, redirect: "error" };
+    if (!raw) return { method: "GET", headers: { Accept: "application/json" }, redirect: "error" };
     return {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json", "PAYMENT-SIGNATURE": signature3 },
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: raw,
       redirect: "error"
     };
+  }
+  var guardedBrowserFetch = async (input, init) => {
+    const request = new Request(input, { ...init ?? {}, redirect: "error" });
+    const target = new URL(request.url);
+    if (target.origin !== location.origin || target.pathname !== location.pathname || target.search !== location.search || target.hash) {
+      throw new Error("payment request target changed");
+    }
+    const response = await fetch(request);
+    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+    return response;
+  };
+  function safeSettlementReason(response) {
+    const encoded = response.headers.get("PAYMENT-RESPONSE");
+    if (!encoded || encoded.length > 4096) return "";
+    try {
+      const decoded = decodePaymentResponseHeader(encoded);
+      return typeof decoded.errorReason === "string" && /^[A-Za-z0-9_.:-]{1,160}$/.test(decoded.errorReason) ? decoded.errorReason : "";
+    } catch {
+      return "";
+    }
+  }
+  async function showPaymentResponse(response) {
+    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
+    const body = (await response.text()).slice(0, 2e3);
+    const reason = safeSettlementReason(response);
+    const status = response.status === 402 && !reason ? "payment failed without a protocol reason" : reason;
+    output(`HTTP ${response.status}${status ? ` ${status}` : ""}${body ? ` ${body}` : ""}`);
   }
   function assertEvmRequirement(req) {
     if (req.network !== "eip155:8453" && req.network !== "eip155:84532") throw new Error("unsupported Base network");
@@ -60528,13 +60879,15 @@ Message: ${transactionMessage}.
       policies: [paymentPolicy(req)],
       spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] }
     });
-    output("Sign the USDC authorization in your wallet\u2026");
-    const payload = await client.createPaymentPayload(paymentRequired);
-    const signature3 = encodePaymentSignatureHeader(payload);
-    output("Settling\u2026");
-    const response = await fetch(location.href, retryOptions(signature3));
-    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
-    output(`HTTP ${response.status} ${(await response.text()).slice(0, 2e3)}`);
+    client.onBeforePaymentCreation(async ({ paymentRequired: freshRequired, selectedRequirements }) => {
+      const fresh = requirementForPage(freshRequired, "evm");
+      if (fresh.network !== req.network || fresh.amount !== req.amount) throw new Error("payment terms changed; refusing to sign");
+      assertEvmRequirement(selectedRequirements);
+      output("Sign the USDC authorization in your wallet\u2026");
+    });
+    output("Waiting for the fresh payment requirement\u2026");
+    const response = await wrapFetchWithPayment(guardedBrowserFetch, client)(location.href, pageRequestOptions());
+    await showPaymentResponse(response);
   }
   function base64Bytes(value) {
     const binary = atob(value);
@@ -60589,13 +60942,16 @@ Message: ${transactionMessage}.
       policies: [paymentPolicy(req)],
       spendControls: { maxAmountPerPayment: "$0.10", allowedAssets: [{ network: req.network, asset: req.asset, maxAmountPerPayment: MAX_PAYMENT_ATOMIC_UNITS.toString() }] }
     });
-    output(`Sign the USDC transfer in Phantom\u2026 (memo limit ${MAX_MEMO_BYTES} bytes)`);
-    const payload = await client.createPaymentPayload(paymentRequired);
-    const signature3 = encodePaymentSignatureHeader(payload);
-    output("Settling\u2026");
-    const response = await fetch(location.href, retryOptions(signature3));
-    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused");
-    output(`HTTP ${response.status} ${(await response.text()).slice(0, 2e3)}`);
+    client.onBeforePaymentCreation(async ({ paymentRequired: freshRequired, selectedRequirements }) => {
+      const fresh = requirementForPage(freshRequired, "solana");
+      if (fresh.network !== req.network || fresh.amount !== req.amount) throw new Error("payment terms changed; refusing to sign");
+      assertSolanaRequirement(selectedRequirements);
+      await assertSellerAta(selectedRequirements, payer);
+      output(`Sign the USDC transfer in Phantom\u2026 (memo limit ${MAX_MEMO_BYTES} bytes)`);
+    });
+    output("Waiting for the fresh payment requirement\u2026");
+    const response = await wrapFetchWithPayment(guardedBrowserFetch, client)(location.href, pageRequestOptions());
+    await showPaymentResponse(response);
   }
   document.getElementById("pay")?.addEventListener("click", () => {
     payEvm().catch((error) => output(`Failed: ${error instanceof Error ? error.message : String(error)}`));
