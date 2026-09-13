@@ -34,7 +34,8 @@ if (rawEnv !== "development" && rawEnv !== "production") {
   throw new Error(`[config] X402_ENV=${JSON.stringify(rawEnv)} invalid (want development|production)`);
 }
 export const ENV = rawEnv;
-// Base + Solana (mainnets in prod, testnets in dev)
+// Base is the current public rail; the optional second rail remains gated by
+// its receiving-address configuration for separately verified re-enablement.
 export const SOL_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const SOL_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const NETWORKS = (

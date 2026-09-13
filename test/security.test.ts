@@ -657,5 +657,7 @@ test("paywall HTML keeps hostile requirement strings inert", () => {
   assert.match(html, /<script type="application\/json" id="x402-payment-required">/);
   assert.match(html, /\\u003cscript\\u003e/);
   assert.match(html, /<script src="\/paywall\.js" defer><\/script>/);
+  assert.match(html, /Connect &amp; pay \$0\.01 \(Base\)/);
+  assert.doesNotMatch(html, /Pay with Solana|paysol/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 });

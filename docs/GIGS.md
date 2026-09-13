@@ -19,7 +19,7 @@ Try now: /api/github-stats?repo=coinbase/x402 · /api/signal-pack?assets=bitcoin
 > Basic: top-3 momentum snapshot + 24h change + paper signals + CSV.
 > Standard: top-10 + weekly trend + 5-bullet read. Not financial advice.
 > Live demo + sample attached. Delivery 24h.
-> Demo: https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum,solana
+> Demo: https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum
 
 ## X post (pin it)
 > selling 5 live micro-APIs this week (try them):

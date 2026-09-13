@@ -3,8 +3,7 @@
   "description": "Pay-per-call utilities: URL summarizer, GitHub stats, crypto signal pack. No accounts, USDC via x402.",
   "env": "production",
   "networks": [
-    "eip155:8453",
-    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+    "eip155:8453"
   ],
   "endpoints": [
     {

@@ -43,13 +43,13 @@ curl -X POST https://www.task-bounty.com/api/v1/solver/payout-method \
 
 ```bash
 # Start the app in development mode with seller configuration as needed:
-X402_ENV=development   # Base Sepolia + Solana devnet
+X402_ENV=development   # Base Sepolia
 npm run dev
 curl -i "http://localhost:8402/api/summarize?url=https://example.com"  # want 402
 # Buyer dry run: validates the 402 without loading a payer key or signing:
 npm run paytest -- http://localhost:8402/api/summarize?url=https://example.com --network base-sepolia
 # Testnet spending is a separate explicit step and requires --spend plus a
-# local EVM_PRIVATE_KEY or SOL_PAYER_KEY; the fixed ceiling is $0.10.
+# local EVM_PRIVATE_KEY; the fixed ceiling is $0.10.
 ```
 
 ## 4. Freelance samples (generated free-mode, pitch today)

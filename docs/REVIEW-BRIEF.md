@@ -1,7 +1,7 @@
 # Codex security review — closure brief (2026-09-13)
 
 Repo: private. Stack: Express 4 + TS, x402 v2 (CDP facilitator), Railway + volume.
-Live: https://api.bh.dev (production, Base + Solana). Money moved: $0.09 USDC in,
+Live: https://api.bh.dev (production, Base only). Money moved: $0.09 USDC in,
 $0 out. Equity $100.01.
 
 ## Closure state
@@ -20,19 +20,18 @@ and SHA-256 manifest; the jsdelivr executable-script residual is removed.
 1. **Buyer and browser payment boundary** — `scripts/lib/` and `src/client/`
    enforce exact x402 v2, official USDC, exact selected network, configured
    recipient, same-origin resource, safe target URL, refusal of redirects,
-   fixed amount cap, and Solana seller-ATA preflight. `src/paywall.ts` carries
+   fixed amount cap. `src/paywall.ts` carries
    only escaped inert JSON and a same-origin script reference.
 2. **Key handling** — `.env` is gitignored and ignored by Docker builds; buyer
    dry runs do not load secret env values. `scripts/pay-official.ts`,
-   `scripts/pay-solana.ts`, and `scripts/diag-facilitator.ts` are log-safe.
+   and `scripts/diag-facilitator.ts` are log-safe.
 3. **SSRF surface** — `src/services/summarize.ts` fetches user URLs post-payment.
    Guard: DNS-resolve + private-range block per hop, 3 manual redirects, 2MB cap,
    8s timeout. Probe: DNS rebinding (resolve vs fetch TOCTOU — known residual risk),
    redirect-to-metadata, oversized/slowloris.
 4. **Trust boundaries** — CDP facilitator (verify/settle), public RPCs
-   (mainnet.base.org, api.mainnet-beta.solana.com, and the browser paywall's
-   CORS-enabled solana-rpc.publicnode.com), CoinGecko/DEX Screener/GitHub
-   (read-only data), and locally generated wallet bundles. No custodied buyer
+   (mainnet.base.org), CoinGecko/DEX Screener/GitHub (read-only data), and
+   locally generated wallet bundles. No custodied buyer
    keys are placed server-side or in browser assets. The browser RPC is used
    only for read-only mint/account/blockhash queries needed by the official SVM
    client; wallet signing and settlement remain separate.
@@ -51,7 +50,6 @@ and SHA-256 manifest; the jsdelivr executable-script residual is removed.
 - RHC remains a read-only testnet scaffold; no mainnet money path exists.
 - DNS resolve/fetch TOCTOU remains a residual SSRF risk. Literal IPv4/IPv6 ambiguity, private-range, redirect, and batch-deadline protections are enforced separately.
 - `trust proxy` is intentionally scoped to Railway-only ingress. Direct origin access is blocked, Railway supplies the trusted proxy hop, and spoofed inbound XFF values are not used as the effective client IP. Any ingress change must preserve this invariant.
-- Solana browser E2E testing is pending seller USDC associated-token-account provisioning. The browser now performs a loud precheck and does not silently add a user-funded ATA-create instruction or sign an incompatible transaction.
 
 ## Operational boundary
 

@@ -9,7 +9,7 @@ https://x402-profit-suite-production.up.railway.app/api/github-stats?repo=coinba
 stars, forks, issues, language. selling same-day audits ($50) off this endpoint. DMs open.
 
 3/ signal pack, no hype, paper signals only:
-https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum,solana
+https://x402-profit-suite-production.up.railway.app/api/signal-pack?assets=bitcoin,ethereum
 weekly packs $25 one-off / $80 subscribed. not financial advice.
 
 4/ wrapping them in x402 (USDC per call on Base) next — paying per request beats subscriptions for one-off lookups. freelance slots today: 2 audits + 1 pack. reply or DM.

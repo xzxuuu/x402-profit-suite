@@ -15,11 +15,13 @@ each package dir owns its mandate, metrics, and interface docs. Physical
 - Deps: none. Everyone deps on kernel.
 
 ## packages/payments
-- Mandate: x402 seller network. 6 Base-mainnet endpoints live → Solana dual-network → RHC testnet.
-- Milestones: metering on all routes → Solana payTo + `@x402/svm` → paywall Solana branch → RHC 46630 scaffold (USDG constants, thirdweb/Dexter facilitator).
+- Mandate: x402 seller network. Base-mainnet endpoints live; additional payment
+  rails stay paused until separately verified → RHC testnet.
+- Milestones: metering on all routes → guarded Base paywall and buyer → RHC
+  46630 scaffold (USDG constants, thirdweb/Dexter facilitator).
 - Metrics: paid calls/week/route, fail rate, unique payers.
 - Kill per route: < 2 paid calls in 30 days → deprecate (keep code, drop from pricing).
-- Needs: Solana payTo address (user), RHC testnet faucet (free).
+- Needs: RHC testnet faucet (free).
 
 ## packages/data
 - Mandate: productize outputs (signal packs, arb scans, audit reports) into subscribable feeds.
@@ -65,4 +67,4 @@ each package dir owns its mandate, metrics, and interface docs. Physical
 - Kill: the unit itself never dies; its experiments do — that is the job.
 
 ## Build order (agreed)
-kernel → payments+data (Solana) → growth (landing) → treasury pilot scaffold → bounties pipeline → markets desk + RHC testnet → labs loop live.
+kernel → payments+data (Base) → growth (landing) → treasury pilot scaffold → bounties pipeline → markets desk + RHC testnet → labs loop live.

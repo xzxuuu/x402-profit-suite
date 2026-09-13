@@ -1,7 +1,7 @@
 const examples: Record<string, { description: string; href: string }> = {
   "/api/summarize": { description: "Summarize any public page into key points", href: "/api/summarize?url=https://example.com" },
   "/api/github-stats": { description: "Health check for any GitHub repo", href: "/api/github-stats?repo=coinbase/x402" },
-  "/api/signal-pack": { description: "Crypto momentum snapshot, no hype", href: "/api/signal-pack?assets=bitcoin,ethereum,solana" },
+  "/api/signal-pack": { description: "Crypto momentum snapshot, no hype", href: "/api/signal-pack?assets=bitcoin,ethereum" },
   "/api/readme-audit": { description: "README quality score + gaps", href: "/api/readme-audit?repo=coinbase/x402" },
   "/api/summarize-batch": { description: "Summarize up to 10 URLs at once", href: "/api/summarize-batch" },
   "/api/arb-scan": { description: "Cross-venue spread scan (paper signals)", href: "/api/arb-scan?tokens=bitcoin,ethereum&size=5" },
