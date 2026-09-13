@@ -168,9 +168,9 @@ function assertSignerLayout(before: SolanaMessageShape, after: SolanaMessageShap
  * Validate the narrowly defined message mutation Phantom performs for x402:
  * priority/compute-budget instructions may be replaced and one Lighthouse
  * instruction may be added. Phantom has used both a suffix placement and a
- * pre-payment placement for that instruction, so those two exact layouts are
- * allowlisted. Payment instructions are compared by public program/account
- * addresses and bytes, rather than by unstable numeric indexes.
+ * pre-payment placement for that instruction, so only those bounded placement
+ * patterns are allowlisted. Payment instructions are compared by public
+ * program/account addresses and bytes, rather than by unstable numeric indexes.
  */
 export function assertSafePhantomModification(
   beforeMessage: VersionedMessage,
@@ -204,39 +204,32 @@ export function assertSafePhantomModification(
   const beforeMemo = before.compiledInstructions[3];
   if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
 
-  const afterTransfer = after.compiledInstructions[2];
-  if (afterTransfer && isProgram(after, afterTransfer, SOLANA_LIGHTHOUSE_PROGRAM)) {
-    // Some Phantom versions insert Lighthouse immediately before the payment
-    // rather than appending it after the payment. Keep this compatibility
-    // path exact: no other instruction may be present or move, and the
-    // transfer and memo must remain byte-for-byte unchanged.
-    if (after.compiledInstructions.length !== 5) fail("wallet_payment_layout");
-    const shiftedTransfer = after.compiledInstructions[3];
-    const shiftedMemo = after.compiledInstructions[4];
-    if (!shiftedTransfer) fail("wallet_payment_missing");
-    if (!isTokenProgram(after, shiftedTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, shiftedTransfer))}`);
-    if (shiftedTransfer.data.length < 10 || shiftedTransfer.data[0] !== 12) fail("wallet_payment_data_format");
-    if (!sameCompiledInstruction(before, beforeTransfer, after, shiftedTransfer)) {
-      if (!sameInstructionAccounts(before, beforeTransfer, after, shiftedTransfer)) fail("wallet_payment_accounts");
-      fail("wallet_payment_data");
-    }
-    if (!shiftedMemo || !sameCompiledInstruction(before, beforeMemo, after, shiftedMemo)) fail("memo_instruction");
-    return;
-  }
+  if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 7) fail("wallet_payment_layout");
 
-  if (!afterTransfer) fail("wallet_payment_missing");
-  if (!isTokenProgram(after, afterTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, afterTransfer))}`);
-  if (afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
-  if (!sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
-    if (!sameInstructionAccounts(before, beforeTransfer, after, afterTransfer)) fail("wallet_payment_accounts");
-    fail("wallet_payment_data");
-  }
+  // Wallets may add Lighthouse before or after the payment. Locate the
+  // original payment instructions by their public semantics, then reject any
+  // duplicate, move, or replacement that is not part of the allowlist.
+  const transferIndexes = after.compiledInstructions
+    .map((instruction, index) => ({ instruction, index }))
+    .filter(({ index, instruction }) => index >= 2 && sameCompiledInstruction(before, beforeTransfer, after, instruction))
+    .map(({ index }) => index);
+  if (transferIndexes.length !== 1) fail("wallet_payment_layout");
+  const transferIndex = transferIndexes[0]!;
+  const afterTransfer = after.compiledInstructions[transferIndex]!;
+  if (!isTokenProgram(after, afterTransfer) || afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
 
-  const afterTail = after.compiledInstructions.slice(3);
-  const memoIndex = afterTail.findIndex((instruction) => sameCompiledInstruction(before, beforeMemo, after, instruction));
-  if (memoIndex < 0) fail("memo_instruction");
-  const unmatched = afterTail.filter((_, index) => index !== memoIndex);
-  if (unmatched.length !== 1 || !isProgram(after, unmatched[0]!, SOLANA_LIGHTHOUSE_PROGRAM)) {
-    fail("optional_instruction");
+  const memoIndexes = after.compiledInstructions
+    .map((instruction, index) => ({ instruction, index }))
+    .filter(({ index, instruction }) => index >= 2 && sameCompiledInstruction(before, beforeMemo, after, instruction))
+    .map(({ index }) => index);
+  if (memoIndexes.length !== 1 || memoIndexes[0]! <= transferIndex) fail("memo_instruction");
+  const memoIndex = memoIndexes[0]!;
+
+  let lighthouseCount = 0;
+  for (let index = 2; index < after.compiledInstructions.length; index += 1) {
+    if (index === transferIndex || index === memoIndex) continue;
+    if (!isProgram(after, after.compiledInstructions[index]!, SOLANA_LIGHTHOUSE_PROGRAM)) fail("optional_instruction");
+    lighthouseCount += 1;
   }
+  if (lighthouseCount > 2) fail("optional_instruction");
 }

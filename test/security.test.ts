@@ -325,6 +325,21 @@ test("Phantom Lighthouse augmentation is accepted only when payment semantics st
   };
   assert.doesNotThrow(() => assertSafePhantomModification(lighthouseBeforePayment.before as unknown as VersionedMessage, lighthouseBeforePayment.after as unknown as VersionedMessage, lighthouseBeforePayment.payer));
 
+  const twoLighthouseBeforePayment = phantomMessageFixture();
+  const [limit2, price2, transfer2, lighthouse2, memo2] = twoLighthouseBeforePayment.after.compiledInstructions;
+  twoLighthouseBeforePayment.after = {
+    ...twoLighthouseBeforePayment.after,
+    compiledInstructions: [
+      limit2!,
+      price2!,
+      lighthouse2!,
+      { ...lighthouse2!, data: Uint8Array.of(4, 5, 6) },
+      transfer2!,
+      memo2!,
+    ],
+  };
+  assert.doesNotThrow(() => assertSafePhantomModification(twoLighthouseBeforePayment.before as unknown as VersionedMessage, twoLighthouseBeforePayment.after as unknown as VersionedMessage, twoLighthouseBeforePayment.payer));
+
   const unknownProgram = phantomMessageFixture();
   unknownProgram.after = {
     ...unknownProgram.after,
@@ -340,7 +355,7 @@ test("Phantom Lighthouse augmentation is accepted only when payment semantics st
     compiledInstructions: changedTransfer.after.compiledInstructions.map((instruction, index) => index === 2 ? { ...instruction, data: Uint8Array.from([12, 0x11, 0x27, 0, 0, 0, 0, 0, 0, 6]) } : instruction),
   };
   assert.notDeepEqual(changedTransfer.after.compiledInstructions[2]!.data, transfer.data);
-  assert.throws(() => assertSafePhantomModification(changedTransfer.before as unknown as VersionedMessage, changedTransfer.after as unknown as VersionedMessage, changedTransfer.payer), /wallet_payment_(program|accounts|data)|optional_instruction/);
+  assert.throws(() => assertSafePhantomModification(changedTransfer.before as unknown as VersionedMessage, changedTransfer.after as unknown as VersionedMessage, changedTransfer.payer), /wallet_payment_(layout|program|accounts|data)|optional_instruction/);
 
   const changedSignerHeader = phantomMessageFixture();
   changedSignerHeader.after = {

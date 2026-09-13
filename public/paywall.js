@@ -60786,24 +60786,12 @@ Message: ${transactionMessage}.
     }
     return sameBytes(left.data, right.data);
   }
-  function sameInstructionAccounts(leftMessage, left, rightMessage, right) {
-    return left.accountKeyIndexes.length === right.accountKeyIndexes.length && left.accountKeyIndexes.every((index2, position) => {
-      const leftKey = leftMessage.staticAccountKeys[index2];
-      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]];
-      return leftKey !== void 0 && rightKey !== void 0 && leftKey.equals(rightKey);
-    });
-  }
   function isProgram(message, instruction, expected) {
     return programId(message, instruction)?.equals(expected) ?? false;
   }
   function isTokenProgram(message, instruction) {
     const program = programId(message, instruction);
     return program?.equals(TOKEN_PROGRAM_ID) === true || program?.equals(TOKEN_2022_PROGRAM_ID) === true;
-  }
-  function publicProgramFingerprint(program) {
-    if (!program) return "invalid";
-    const encoded = program.toBase58();
-    return `${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
   }
   function isTransferChecked(message, instruction) {
     return isTokenProgram(message, instruction) && instruction.data.length >= 10 && instruction.data[0] === 12;
@@ -60881,35 +60869,22 @@ Message: ${transactionMessage}.
     const beforeTransfer = before.compiledInstructions[2];
     const beforeMemo = before.compiledInstructions[3];
     if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
-    const afterTransfer = after.compiledInstructions[2];
-    if (afterTransfer && isProgram(after, afterTransfer, SOLANA_LIGHTHOUSE_PROGRAM)) {
-      if (after.compiledInstructions.length !== 5) fail("wallet_payment_layout");
-      const shiftedTransfer = after.compiledInstructions[3];
-      const shiftedMemo = after.compiledInstructions[4];
-      if (!shiftedTransfer) fail("wallet_payment_missing");
-      if (!isTokenProgram(after, shiftedTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, shiftedTransfer))}`);
-      if (shiftedTransfer.data.length < 10 || shiftedTransfer.data[0] !== 12) fail("wallet_payment_data_format");
-      if (!sameCompiledInstruction(before, beforeTransfer, after, shiftedTransfer)) {
-        if (!sameInstructionAccounts(before, beforeTransfer, after, shiftedTransfer)) fail("wallet_payment_accounts");
-        fail("wallet_payment_data");
-      }
-      if (!shiftedMemo || !sameCompiledInstruction(before, beforeMemo, after, shiftedMemo)) fail("memo_instruction");
-      return;
+    if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 7) fail("wallet_payment_layout");
+    const transferIndexes = after.compiledInstructions.map((instruction, index2) => ({ instruction, index: index2 })).filter(({ index: index2, instruction }) => index2 >= 2 && sameCompiledInstruction(before, beforeTransfer, after, instruction)).map(({ index: index2 }) => index2);
+    if (transferIndexes.length !== 1) fail("wallet_payment_layout");
+    const transferIndex = transferIndexes[0];
+    const afterTransfer = after.compiledInstructions[transferIndex];
+    if (!isTokenProgram(after, afterTransfer) || afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
+    const memoIndexes = after.compiledInstructions.map((instruction, index2) => ({ instruction, index: index2 })).filter(({ index: index2, instruction }) => index2 >= 2 && sameCompiledInstruction(before, beforeMemo, after, instruction)).map(({ index: index2 }) => index2);
+    if (memoIndexes.length !== 1 || memoIndexes[0] <= transferIndex) fail("memo_instruction");
+    const memoIndex = memoIndexes[0];
+    let lighthouseCount = 0;
+    for (let index2 = 2; index2 < after.compiledInstructions.length; index2 += 1) {
+      if (index2 === transferIndex || index2 === memoIndex) continue;
+      if (!isProgram(after, after.compiledInstructions[index2], SOLANA_LIGHTHOUSE_PROGRAM)) fail("optional_instruction");
+      lighthouseCount += 1;
     }
-    if (!afterTransfer) fail("wallet_payment_missing");
-    if (!isTokenProgram(after, afterTransfer)) fail(`wallet_payment_program_${publicProgramFingerprint(programId(after, afterTransfer))}`);
-    if (afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
-    if (!sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
-      if (!sameInstructionAccounts(before, beforeTransfer, after, afterTransfer)) fail("wallet_payment_accounts");
-      fail("wallet_payment_data");
-    }
-    const afterTail = after.compiledInstructions.slice(3);
-    const memoIndex = afterTail.findIndex((instruction) => sameCompiledInstruction(before, beforeMemo, after, instruction));
-    if (memoIndex < 0) fail("memo_instruction");
-    const unmatched = afterTail.filter((_, index2) => index2 !== memoIndex);
-    if (unmatched.length !== 1 || !isProgram(after, unmatched[0], SOLANA_LIGHTHOUSE_PROGRAM)) {
-      fail("optional_instruction");
-    }
+    if (lighthouseCount > 2) fail("optional_instruction");
   }
 
   // src/client/paywall.ts
