@@ -75,6 +75,8 @@ npm run db:migrate -- --source ./data
 npm run db:check
 npm run ops
 npm run ops -- --write-mode
+npm run units -- list
+npm run units -- set data paused --write-mode --confirm --reason "..."
 npm run cycle -- --unit payments,data,freelance --once
 npm run proposals -- list
 npm run proposals -- approve <id> --reason "..."

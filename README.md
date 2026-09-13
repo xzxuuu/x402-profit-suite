@@ -92,6 +92,11 @@ npm run db:check
 npm run ops
 npm run ops -- --write-mode
 
+# Unit lifecycle; list/show are read-only, status changes require both flags
+npm run units -- list
+npm run units -- show data
+npm run units -- set data paused --write-mode --confirm --reason "pause for review"
+
 # Read → score → propose, once by default; never executes external writes
 npm run cycle -- --unit payments,data,freelance --once
 
@@ -108,7 +113,9 @@ npm run reconcile -- base <base-transaction-hash>
 The console binds to `127.0.0.1` on port `8403` by default. The public Express
 server exposes neither its files nor its mutation endpoints. Write mode still
 requires a same-origin browser session, proposal hash, expiry, and idempotency
-key. No remote admin API is deployed.
+key, while the local `units set` command requires explicit `--write-mode` and
+`--confirm` flags. Paused or killed units cannot create proposals or run cycles.
+No remote admin API is deployed.
 
 ## Unit map
 

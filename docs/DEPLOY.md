@@ -90,6 +90,8 @@ volume:
 ```bash
 npm run ops                         # read-only
 npm run ops -- --write-mode        # local approval mode only
+npm run units -- list               # persisted unit status, read-only
+npm run units -- set data paused --write-mode --confirm --reason "..."
 npm run cycle -- --unit payments,data,freelance --once
 npm run proposals -- list
 npm run db:check

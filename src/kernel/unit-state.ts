@@ -38,9 +38,10 @@ export function assertUnitOperational(rawId: string): UnitManifest {
   return unit;
 }
 
-export function setUnitStatus(rawId: string, status: UnitStatus): UnitManifest {
+export function setUnitStatus(rawId: string, status: UnitStatus, reason = "operator status change"): UnitManifest {
   const id = assertUnitId(rawId);
   if (!UNIT_STATUSES.has(status)) throw new Error("unit status is invalid");
+  if (!reason || reason.length > 1_000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(reason)) throw new Error("unit status reason is invalid");
   if (id === "kernel" && status !== "active") throw new Error("kernel unit cannot be paused, incubated, or killed");
   return withWriteTransaction((db) => {
     const row = db.prepare("SELECT id, name, mandate, status, default_risk, capabilities_json, budget_micros, kill_criteria, policy_version FROM units WHERE id=?").get(id);
@@ -51,7 +52,7 @@ export function setUnitStatus(rawId: string, status: UnitStatus): UnitManifest {
     const updated = db.prepare("UPDATE units SET status=?, updated_at=? WHERE id=? AND status=?").run(status, updatedAt, id, current.status);
     if (updated.changes !== 1) throw new Error("unit status changed while updating");
     db.prepare("INSERT INTO events(id, unit_id, actor, action, idempotency_key, outcome, payload_json, evidence_json, created_at) VALUES (?, ?, 'owner', 'unit_status_changed', ?, 'completed', ?, '[]', ?)").run(
-      `event-unit-status-${crypto.randomUUID()}`, id, `unit-status:${id}:${crypto.randomUUID()}`, JSON.stringify({ unitId: id, from: current.status, to: status }), updatedAt,
+      `event-unit-status-${crypto.randomUUID()}`, id, `unit-status:${id}:${crypto.randomUUID()}`, JSON.stringify({ unitId: id, from: current.status, to: status, reason }), updatedAt,
     );
     return { ...current, status };
   });

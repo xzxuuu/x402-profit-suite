@@ -219,8 +219,10 @@ test("job locks serialize cycle work and vertical boundaries remain explicit", (
 test("unit lifecycle state persists and paused or killed units do not cycle", async () => {
   resetDatabaseForTests();
   assert.equal(getUnitState("data").status, "active");
-  assert.equal(setUnitStatus("data", "paused").status, "paused");
+  assert.equal(setUnitStatus("data", "paused", "fixture pause").status, "paused");
   assert.equal(getUnitState("data").status, "paused");
+  const statusEvent = getDatabase().prepare("SELECT payload_json FROM events WHERE action='unit_status_changed' ORDER BY created_at DESC LIMIT 1").get() as { payload_json: string };
+  assert.match(statusEvent.payload_json, /fixture pause/);
   assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
   assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "must not be created", evidenceRefs: [], idempotencyKey: "proposal-paused-unit" }), /unit data is paused/);
   assert.throws(() => setUnitStatus("kernel", "paused"), /kernel unit cannot/);
