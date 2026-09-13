@@ -101,6 +101,14 @@ function publicProgramFingerprint(program: PublicKey | undefined): string {
   return `${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
 }
 
+function publicLayoutDiagnostic(message: SolanaMessageShape): string {
+  const programs = message.compiledInstructions
+    .slice(0, 8)
+    .map((instruction) => publicProgramFingerprint(programId(message, instruction)))
+    .join("_");
+  return `count_${message.compiledInstructions.length}_programs_${programs || "none"}`;
+}
+
 function isTransferChecked(message: SolanaMessageShape, instruction: SolanaMessageShape["compiledInstructions"][number]): boolean {
   return isTokenProgram(message, instruction) && instruction.data.length >= 10 && instruction.data[0] === 12;
 }
@@ -204,7 +212,7 @@ export function assertSafePhantomModification(
   const beforeMemo = before.compiledInstructions[3];
   if (before.compiledInstructions.length !== 4 || !beforeTransfer || !beforeMemo || !isTransferChecked(before, beforeTransfer) || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM)) fail("original_payment_layout");
 
-  if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 7) fail("wallet_payment_layout");
+  if (after.compiledInstructions.length < 4 || after.compiledInstructions.length > 7) fail(`wallet_payment_layout_${publicLayoutDiagnostic(after)}`);
 
   // Wallets may add Lighthouse before or after the payment. Locate the
   // original payment instructions by their public semantics, then reject any
@@ -213,7 +221,7 @@ export function assertSafePhantomModification(
     .map((instruction, index) => ({ instruction, index }))
     .filter(({ index, instruction }) => index >= 2 && sameCompiledInstruction(before, beforeTransfer, after, instruction))
     .map(({ index }) => index);
-  if (transferIndexes.length !== 1) fail("wallet_payment_layout");
+  if (transferIndexes.length !== 1) fail(`wallet_payment_layout_transfer_matches_${transferIndexes.length}_${publicLayoutDiagnostic(after)}`);
   const transferIndex = transferIndexes[0]!;
   const afterTransfer = after.compiledInstructions[transferIndex]!;
   if (!isTokenProgram(after, afterTransfer) || afterTransfer.data.length < 10 || afterTransfer.data[0] !== 12) fail("wallet_payment_data_format");
@@ -222,7 +230,7 @@ export function assertSafePhantomModification(
     .map((instruction, index) => ({ instruction, index }))
     .filter(({ index, instruction }) => index >= 2 && sameCompiledInstruction(before, beforeMemo, after, instruction))
     .map(({ index }) => index);
-  if (memoIndexes.length !== 1 || memoIndexes[0]! <= transferIndex) fail("memo_instruction");
+  if (memoIndexes.length !== 1 || memoIndexes[0]! <= transferIndex) fail(`memo_instruction_${publicLayoutDiagnostic(after)}`);
   const memoIndex = memoIndexes[0]!;
 
   let lighthouseCount = 0;
