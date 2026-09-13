@@ -317,7 +317,10 @@ function solanaProgramKind(programId: PublicKey): string {
   if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
   if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
   if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
-  return "other";
+  // Program IDs are public, but keep diagnostics bounded and avoid displaying
+  // any transaction/account material in the payment page.
+  const encoded = programId.toBase58();
+  return `other_program_${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
 }
 
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {

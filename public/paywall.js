@@ -60961,7 +60961,8 @@ Message: ${transactionMessage}.
     if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
     if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
     if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
-    return "other";
+    const encoded = programId.toBase58();
+    return `other_program_${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
   }
   function sameBytes(left, right) {
     return left.length === right.length && left.every((byte, index2) => byte === right[index2]);
