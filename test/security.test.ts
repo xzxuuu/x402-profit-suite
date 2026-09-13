@@ -263,9 +263,11 @@ test("Solana seller ATA absence aborts the read-only preflight", async () => {
   mintData[45] = 1;
   const encodedMint = Buffer.from(mintData).toString("base64");
   let calls = 0;
+  const encodings: unknown[] = [];
   globalThis.fetch = async (_input, init) => {
-    const request = JSON.parse(String(init?.body ?? "{}")) as { id: string; method: string };
+    const request = JSON.parse(String(init?.body ?? "{}")) as { id: string; method: string; params?: unknown[] };
     calls++;
+    encodings.push((request.params?.[1] as { encoding?: unknown } | undefined)?.encoding);
     const value = calls === 1
       ? { data: [encodedMint, "base64"], executable: false, lamports: 1, owner: TOKEN_PROGRAM_ADDRESS, space: 82 }
       : null;
@@ -282,6 +284,7 @@ test("Solana seller ATA absence aborts the read-only preflight", async () => {
       extra: { feePayer: payer },
     }), /not provisioned/);
     assert.equal(calls, 2);
+    assert.deepEqual(encodings, ["base64", "base64"]);
   } finally {
     globalThis.fetch = oldFetch;
   }

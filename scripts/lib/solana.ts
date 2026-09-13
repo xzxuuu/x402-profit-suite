@@ -64,6 +64,9 @@ export async function assertDestinationAtaExists(profile: NetworkProfile, requir
     owner: ownerAddress,
     tokenProgram,
   });
-  const account = await rpc.getAccountInfo(destinationAta).send();
+  // Token accounts are 165 bytes, so Solana RPC rejects the default base58
+  // encoding for an existing account. Base64 is read-only and matches the
+  // encoding expected by the official SVM stack.
+  const account = await rpc.getAccountInfo(destinationAta, { encoding: "base64" }).send();
   if (!account.value) throw new Error("seller Solana USDC account is not provisioned; refusing to sign");
 }
