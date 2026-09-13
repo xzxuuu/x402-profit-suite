@@ -116,6 +116,13 @@ npm run proposals -- expire
 npm run reconcile -- base <base-transaction-hash>
 ```
 
+The console's revenue overview separates all-time recorded earnings by source and
+currency, preserves six-decimal precision, and shows current freelance amounts
+and review/payment attention counts. Job values and request counts (including
+probes) are not earnings. Recorded earnings are not independently verified receipts.
+Funding and paper results are excluded. The overview reads a consistent SQLite
+snapshot without changing records; it performs no financial or external actions.
+
 The console binds to `127.0.0.1` on port `8403` by default. The public Express
 server exposes neither its files nor its mutation endpoints. Write mode still
 requires a same-origin browser session, proposal hash, expiry, and idempotency

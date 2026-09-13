@@ -15,7 +15,8 @@ import { listSecurityTargets } from "../kernel/security.js";
 import { listAssetLots, listPaperPositions } from "../kernel/assets.js";
 import { listJobLocks } from "../kernel/locks.js";
 import { paymentMetrics } from "../kernel/payments.js";
-import { assertRuntimeDatabaseReady } from "../kernel/database.js";
+import { assertRuntimeDatabaseReady, getDatabase } from "../kernel/database.js";
+import { revenueOverview } from "../kernel/revenue.js";
 
 const DEFAULT_PORT = 8403;
 const writeMode = process.argv.includes("--write-mode");
@@ -92,6 +93,7 @@ app.get("/api/overview", (_req, res) => {
   res.json({
     writeMode,
     ledger,
+    revenue: revenueOverview(getDatabase()),
     meter: meterSummary(PRICES),
     paymentMetrics: paymentMetrics(),
     units: listUnitStates().map(({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion }) => ({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion })),

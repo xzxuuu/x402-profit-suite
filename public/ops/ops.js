@@ -19,15 +19,27 @@
 
   function renderOverview(value) {
     text(byId("mode"), value.writeMode ? "write mode" : "read-only");
-    const summary = value.ledger || {};
-    const meter = value.meter || {};
+    const revenue = value.revenue || {};
+    const traffic = revenue.traffic || {};
     const counts = value.proposalCounts || {};
     const target = byId("summary");
     if (!target) return;
     target.replaceChildren();
-    [["Equity", `$${summary.equity ?? "—"}`], ["Seller earned", `$${summary.earned ?? "—"}`], ["Metered revenue", `$${meter.revenueUsdc ?? "—"}`], ["Pending", counts.pending_approval ?? 0]].forEach(([label, number]) => {
+    [["Requests (includes probes)", traffic.requests ?? "—"], ["Successful requests", traffic.successful ?? "—"], ["Awaiting payment", revenue.attention?.awaitingPayment ?? "—"], ["Pending proposals", counts.pending_approval ?? 0]].forEach(([label, number]) => {
       const card = element("div", "metric"); card.append(element("small", "", label), element("strong", "", number)); target.append(card);
     });
+    const revenueTarget = byId("revenue");
+    if (revenueTarget) {
+      revenueTarget.replaceChildren();
+      if (!revenue.earnings?.length) revenueTarget.append(element("p", "muted", "No earnings recorded."));
+      for (const row of revenue.earnings || []) revenueTarget.append(element("p", "", `Recorded · ${row.source} · ${row.amount} ${row.currency} · ${row.count} records`));
+      if (!revenue.freelance?.length) revenueTarget.append(element("p", "muted", "No freelance jobs recorded."));
+      for (const row of revenue.freelance || []) revenueTarget.append(element("p", "", `Freelance · ${row.status} · ${row.amount} ${row.currency} · ${row.count} jobs`));
+      const attention = revenue.attention || {};
+      for (const [key, label] of [["needsReview", "Needs human review"], ["needsRevision", "Needs revision"], ["readyForDelivery", "Reviewed, ready for delivery"], ["needsReconciliation", "Paid, needs reconciliation"]]) {
+        revenueTarget.append(element("p", "muted", `${label}: ${attention[key] ?? 0}`));
+      }
+    }
     const units = byId("units");
     if (units) {
       units.replaceChildren();
@@ -58,6 +70,7 @@
         for (const proposal of approvedRows) renderProposal(approved, proposal, Boolean(overview.writeMode));
       }
     } catch (error) {
+      for (const id of ["summary", "revenue", "units"]) byId(id)?.replaceChildren(element("p", "muted", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     }
