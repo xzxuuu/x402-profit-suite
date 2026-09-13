@@ -10,9 +10,15 @@ import { ExactEvmScheme, getDefaultAsset as getEvmDefaultAsset } from "@x402/evm
 import { x402Client } from "@x402/core/client";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
-import { getDefaultAsset as getSvmDefaultAsset } from "@x402/svm";
+import {
+  COMPUTE_BUDGET_PROGRAM_ADDRESS,
+  getDefaultAsset as getSvmDefaultAsset,
+  LIGHTHOUSE_PROGRAM_ADDRESS,
+  MEMO_PROGRAM_ADDRESS,
+} from "@x402/svm";
 import { TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
-import { address, signatureBytes } from "@solana/kit";
+import { address, getBase64EncodedWireTransaction, getTransactionDecoder } from "@solana/kit";
+import { PublicKey, VersionedTransaction, type VersionedMessage } from "@solana/web3.js";
 import {
   assertPaymentRequired,
   assertPaymentRequirement,
@@ -31,6 +37,7 @@ import { beingHumanPaywall } from "../src/paywall.js";
 import { createLimiter } from "../src/ratelimit.js";
 import { routeAmount } from "../src/meter.js";
 import { summarizeUrl } from "../src/services/summarize.js";
+import { assertSafePhantomModification, type SolanaMessageShape } from "../src/client/solana-wallet.js";
 
 const BASE_SEPOLIA_RECIPIENT = "0x2222222222222222222222222222222222222222";
 const EVM_ASSET = getEvmDefaultAsset("eip155:84532").asset;
@@ -236,7 +243,14 @@ test("official SVM client produces a v2 transaction payload without live RPC", a
   try {
     const signer = {
       address: payer,
-      signTransactions: async (transactions: readonly unknown[]) => transactions.map(() => ({ [payer]: signatureBytes(new Uint8Array(64).fill(1)) })),
+      modifyAndSignTransactions: async (transactions: readonly unknown[]) => transactions.map((transaction) => {
+        const wire = getBase64EncodedWireTransaction(transaction as never);
+        const signed = VersionedTransaction.deserialize(Buffer.from(wire, "base64"));
+        const payerIndex = signed.message.staticAccountKeys.findIndex((key) => key.equals(new PublicKey(payer)));
+        assert.notEqual(payerIndex, -1);
+        signed.signatures[payerIndex] = new Uint8Array(64).fill(1);
+        return getTransactionDecoder().decode(signed.serialize()) as never;
+      }),
     };
     const client = x402Client.fromConfig({ schemes: [{ network, client: new ExactSvmScheme(signer) }] });
     const payload = await client.createPaymentPayload(required);
@@ -252,6 +266,80 @@ test("official SVM client produces a v2 transaction payload without live RPC", a
   } finally {
     globalThis.fetch = oldFetch;
   }
+});
+
+function phantomMessageFixture(): { before: SolanaMessageShape; after: SolanaMessageShape; payer: PublicKey } {
+  const key = (byte: number) => new PublicKey(new Uint8Array(32).fill(byte));
+  const feePayer = key(1);
+  const payer = key(2);
+  const computeBudget = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
+  const token = new PublicKey(TOKEN_PROGRAM_ADDRESS);
+  const source = key(3);
+  const mint = key(4);
+  const destination = key(5);
+  const memo = new PublicKey(MEMO_PROGRAM_ADDRESS);
+  const lighthouse = new PublicKey(LIGHTHOUSE_PROGRAM_ADDRESS);
+  const keys = [feePayer, payer, computeBudget, token, source, mint, destination, memo];
+  const transferData = Uint8Array.from([12, 0x10, 0x27, 0, 0, 0, 0, 0, 0, 6]);
+  const memoData = new TextEncoder().encode("fixture");
+  const computeLimit = Uint8Array.from([2, 0x20, 0x4e, 0, 0]);
+  const computePrice = Uint8Array.from([3, 1, 0, 0, 0, 0, 0, 0, 0]);
+  const before: SolanaMessageShape = {
+    version: 0,
+    header: { numRequiredSignatures: 2, numReadonlySignedAccounts: 0, numReadonlyUnsignedAccounts: 6 },
+    recentBlockhash: "11111111111111111111111111111111",
+    staticAccountKeys: keys,
+    compiledInstructions: [
+      { programIdIndex: 2, accountKeyIndexes: [], data: computeLimit },
+      { programIdIndex: 2, accountKeyIndexes: [], data: computePrice },
+      { programIdIndex: 3, accountKeyIndexes: [4, 5, 6, 1], data: transferData },
+      { programIdIndex: 7, accountKeyIndexes: [], data: memoData },
+    ],
+    addressTableLookups: [],
+  };
+  const after: SolanaMessageShape = {
+    ...before,
+    header: { ...before.header, numReadonlyUnsignedAccounts: 7 },
+    staticAccountKeys: [...keys, lighthouse],
+    compiledInstructions: [
+      { programIdIndex: 2, accountKeyIndexes: [], data: Uint8Array.from([2, 0x40, 0x9c, 0, 0]) },
+      { programIdIndex: 2, accountKeyIndexes: [], data: Uint8Array.from([3, 2, 0, 0, 0, 0, 0, 0, 0]) },
+      { programIdIndex: 3, accountKeyIndexes: [4, 5, 6, 1], data: transferData },
+      { programIdIndex: 8, accountKeyIndexes: [], data: Uint8Array.of(1, 2, 3) },
+      { programIdIndex: 7, accountKeyIndexes: [], data: memoData },
+    ],
+    addressTableLookups: [],
+  };
+  return { before, after, payer };
+}
+
+test("Phantom Lighthouse augmentation is accepted only when payment semantics stay fixed", () => {
+  const fixture = phantomMessageFixture();
+  assert.doesNotThrow(() => assertSafePhantomModification(fixture.before as unknown as VersionedMessage, fixture.after as unknown as VersionedMessage, fixture.payer));
+
+  const unknownProgram = phantomMessageFixture();
+  unknownProgram.after = {
+    ...unknownProgram.after,
+    staticAccountKeys: [...unknownProgram.after.staticAccountKeys, new PublicKey(new Uint8Array(32).fill(9))],
+    compiledInstructions: [...unknownProgram.after.compiledInstructions, { programIdIndex: 9, accountKeyIndexes: [], data: Uint8Array.of(1) }],
+  };
+  assert.throws(() => assertSafePhantomModification(unknownProgram.before as unknown as VersionedMessage, unknownProgram.after as unknown as VersionedMessage, unknownProgram.payer), /optional_instruction/);
+
+  const changedTransfer = phantomMessageFixture();
+  const transfer = changedTransfer.after.compiledInstructions[2]!;
+  changedTransfer.after = {
+    ...changedTransfer.after,
+    compiledInstructions: changedTransfer.after.compiledInstructions.map((instruction, index) => index === 2 ? { ...instruction, data: Uint8Array.from([12, 0x11, 0x27, 0, 0, 0, 0, 0, 0, 6]) } : instruction),
+  };
+  assert.notDeepEqual(changedTransfer.after.compiledInstructions[2]!.data, transfer.data);
+  assert.throws(() => assertSafePhantomModification(changedTransfer.before as unknown as VersionedMessage, changedTransfer.after as unknown as VersionedMessage, changedTransfer.payer), /payment_instruction|optional_instruction/);
+
+  const changedSignerHeader = phantomMessageFixture();
+  changedSignerHeader.after = {
+    ...changedSignerHeader.after,
+    header: { ...changedSignerHeader.after.header, numReadonlySignedAccounts: 1 },
+  };
+  assert.throws(() => assertSafePhantomModification(changedSignerHeader.before as unknown as VersionedMessage, changedSignerHeader.after as unknown as VersionedMessage, changedSignerHeader.payer), /header_signed/);
 });
 
 test("Solana seller ATA absence aborts the read-only preflight", async () => {
@@ -475,7 +563,10 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(paywallSource, /readU64Le/);
   assert.doesNotMatch(paywallSource, /unpackMint|unpackAccount|getTokenAccountBalance/);
   assert.doesNotMatch(paywallSource, /getTokenAccountBalance/);
-  assert.match(paywallSource, /Object\.keys\(\(transaction as \{ signatures\?: unknown \}\)\.signatures/);
+  assert.match(paywallSource, /modifyAndSignTransactions: async/);
+  assert.match(paywallSource, /getTransactionDecoder\(\)\.decode/);
+  assert.match(paywallSource, /assertSafePhantomModification/);
+  assert.doesNotMatch(paywallSource, /signTransactions:/);
   assert.doesNotMatch(paywallSource, /signedTransaction\.message\.staticAccountKeys\.findIndex/);
   assert.match(paywallSource, /facilitator_verify_failed/);
   assert.doesNotMatch(paywallSource, /encodePaymentSignatureHeader|retryOptions\(/);

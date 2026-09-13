@@ -7,10 +7,8 @@ import { ExactEvmScheme } from "@x402/evm";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
 import {
-  COMPUTE_BUDGET_PROGRAM_ADDRESS,
   getDefaultAsset as getSvmDefaultAsset,
   MAX_MEMO_BYTES,
-  MEMO_PROGRAM_ADDRESS,
 } from "@x402/svm";
 import {
   Connection,
@@ -26,8 +24,13 @@ import {
 import {
   address,
   getBase64EncodedWireTransaction,
-  signatureBytes,
+  getTransactionDecoder,
+  type Transaction,
+  type TransactionModifyingSigner,
+  type TransactionWithLifetime,
+  type TransactionWithinSizeLimit,
 } from "@solana/kit";
+import { assertSafePhantomModification } from "./solana-wallet.js";
 
 type PaymentRequirement = PaymentRequirements;
 type EthereumProvider = {
@@ -284,143 +287,6 @@ function readTokenAccount(info: RpcAccountInfo | null, tokenProgram: PublicKey):
   };
 }
 
-type SolanaMessageShape = {
-  version: string | number;
-  header: {
-    numRequiredSignatures: number;
-    numReadonlySignedAccounts: number;
-    numReadonlyUnsignedAccounts: number;
-  };
-  recentBlockhash: string;
-  staticAccountKeys: readonly PublicKey[];
-  compiledInstructions: readonly {
-    programIdIndex: number;
-    accountKeyIndexes: readonly number[];
-    data: Uint8Array;
-  }[];
-  addressTableLookups: readonly {
-    accountKey: PublicKey;
-    writableIndexes: readonly number[];
-    readonlyIndexes: readonly number[];
-  }[];
-};
-
-const SOLANA_SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
-const SOLANA_COMPUTE_BUDGET_PROGRAM = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
-const SOLANA_MEMO_PROGRAM = new PublicKey(MEMO_PROGRAM_ADDRESS);
-const SOLANA_ASSOCIATED_TOKEN_PROGRAM = ASSOCIATED_TOKEN_PROGRAM_ID;
-
-function solanaProgramKind(programId: PublicKey): string {
-  if (programId.equals(SOLANA_COMPUTE_BUDGET_PROGRAM)) return "compute_budget";
-  if (programId.equals(TOKEN_PROGRAM_ID)) return "token";
-  if (programId.equals(TOKEN_2022_PROGRAM_ID)) return "token_2022";
-  if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
-  if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
-  if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
-  // Program IDs are public, but keep diagnostics bounded and avoid displaying
-  // any transaction/account material in the payment page.
-  const encoded = programId.toBase58();
-  return `other_program_${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
-}
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((byte, index) => byte === right[index]);
-}
-
-function sameNumbers(left: readonly number[], right: readonly number[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function sameCompiledInstruction(
-  leftMessage: SolanaMessageShape,
-  left: SolanaMessageShape["compiledInstructions"][number],
-  rightMessage: SolanaMessageShape,
-  right: SolanaMessageShape["compiledInstructions"][number],
-): boolean {
-  const leftProgram = leftMessage.staticAccountKeys[left.programIdIndex];
-  const rightProgram = rightMessage.staticAccountKeys[right.programIdIndex];
-  if (!leftProgram || !rightProgram || !leftProgram.equals(rightProgram)) return false;
-  if (left.accountKeyIndexes.length !== right.accountKeyIndexes.length ||
-      left.accountKeyIndexes.some((index, position) => {
-        const leftKey = leftMessage.staticAccountKeys[index];
-        const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]!];
-        return !leftKey || !rightKey || !leftKey.equals(rightKey);
-      })) {
-    return false;
-  }
-  return sameBytes(left.data, right.data);
-}
-
-function solanaInstructionChangeKinds(before: SolanaMessageShape, after: SolanaMessageShape): string[] {
-  const matchedBefore = new Set<number>();
-  const added: string[] = [];
-  for (const instruction of after.compiledInstructions) {
-    const match = before.compiledInstructions.findIndex((candidate, index) =>
-      !matchedBefore.has(index) && sameCompiledInstruction(before, candidate, after, instruction));
-    if (match >= 0) {
-      matchedBefore.add(match);
-      continue;
-    }
-    const programId = after.staticAccountKeys[instruction.programIdIndex];
-    added.push(`added_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
-  }
-  const removed: string[] = [];
-  before.compiledInstructions.forEach((instruction, index) => {
-    if (matchedBefore.has(index)) return;
-    const programId = before.staticAccountKeys[instruction.programIdIndex];
-    removed.push(`removed_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
-  });
-  return [...new Set([...added, ...removed])];
-}
-
-function solanaMessageChangeKind(left: VersionedTransaction["message"], right: VersionedTransaction["message"]): string {
-  const before = left as SolanaMessageShape;
-  const after = right as SolanaMessageShape;
-  const changes: string[] = [];
-  if (before.version !== after.version) return "version";
-  const headerChanges = [
-    before.header.numRequiredSignatures !== after.header.numRequiredSignatures ? "required_signatures" : "",
-    before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ? "readonly_signed" : "",
-    before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts ? "readonly_unsigned" : "",
-  ].filter(Boolean);
-  if (headerChanges.length > 0) changes.push(`header_${headerChanges.join("+")}`);
-  if (before.recentBlockhash !== after.recentBlockhash) changes.push("recent_blockhash");
-  if (before.staticAccountKeys.length !== after.staticAccountKeys.length ||
-      before.staticAccountKeys.some((key, index) => !key.equals(after.staticAccountKeys[index]!))) {
-    changes.push("account_keys");
-  }
-  if (before.compiledInstructions.length !== after.compiledInstructions.length) {
-    changes.push("instruction_count");
-  }
-  changes.push(...solanaInstructionChangeKinds(before, after));
-  if (before.compiledInstructions.length === after.compiledInstructions.length) {
-    for (let index = 0; index < before.compiledInstructions.length; index += 1) {
-      const previous = before.compiledInstructions[index]!;
-      const current = after.compiledInstructions[index]!;
-      const previousProgram = before.staticAccountKeys[previous.programIdIndex];
-      const currentProgram = after.staticAccountKeys[current.programIdIndex];
-      if (!previousProgram || !currentProgram || !previousProgram.equals(currentProgram)) changes.push("instruction_program");
-      if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
-      if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
-    }
-  }
-  if (before.addressTableLookups.length !== after.addressTableLookups.length) {
-    changes.push("address_table_lookups");
-  } else {
-    for (let index = 0; index < before.addressTableLookups.length; index += 1) {
-      const previous = before.addressTableLookups[index]!;
-      const current = after.addressTableLookups[index]!;
-      if (!previous.accountKey.equals(current.accountKey) ||
-          !sameNumbers(previous.writableIndexes, current.writableIndexes) ||
-          !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
-        changes.push("address_table_lookups");
-      }
-    }
-  }
-  if (changes.length > 0) return [...new Set(changes)].join("+");
-  return "message_encoding";
-}
-
 async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promise<void> {
   const isDevnet = req.network === SOLANA_DEVNET;
   const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
@@ -450,26 +316,21 @@ async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promi
   }
 }
 
-function phantomSigner(provider: PhantomProvider, payer: PublicKey) {
+function phantomSigner(provider: PhantomProvider, payer: PublicKey): TransactionModifyingSigner {
   const signerAddress = address(payer.toBase58());
   return {
     address: signerAddress,
-    signTransactions: async (transactions: readonly { [key: string]: unknown }[]) => {
-      const signed = [];
+    modifyAndSignTransactions: async (transactions) => {
+      const signed: (Transaction & TransactionWithinSizeLimit & TransactionWithLifetime)[] = [];
       for (const transaction of transactions) {
-        const wire = getBase64EncodedWireTransaction(transaction as never);
+        const wire = getBase64EncodedWireTransaction(transaction);
         const unsigned = VersionedTransaction.deserialize(base64Bytes(wire));
         const signedTransaction = await provider.signTransaction(unsigned);
-        const unsignedMessage = unsigned.message.serialize();
-        const signedMessage = signedTransaction.message.serialize();
-        if (unsignedMessage.length !== signedMessage.length || unsignedMessage.some((byte, index) => byte !== signedMessage[index])) {
-          throw new Error(`wallet changed the Solana transaction while signing (${solanaMessageChangeKind(unsigned.message, signedTransaction.message)})`);
-        }
-        const signerIndex = Object.keys((transaction as { signatures?: unknown }).signatures ?? {}).indexOf(signerAddress);
-        if (signerIndex < 0 || signerIndex >= signedTransaction.signatures.length) throw new Error("wallet signer is not required by the transaction");
-        const signature = signedTransaction.signatures[signerIndex];
+        assertSafePhantomModification(unsigned.message, signedTransaction.message, payer);
+        const decoded = getTransactionDecoder().decode(signedTransaction.serialize());
+        const signature = decoded.signatures[signerAddress];
         if (!signature || signature.every((byte) => byte === 0)) throw new Error("wallet did not return a payer signature");
-        signed.push({ [signerAddress]: signatureBytes(signature) });
+        signed.push(decoded as Transaction & TransactionWithinSizeLimit & TransactionWithLifetime);
       }
       return signed;
     },

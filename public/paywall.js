@@ -45874,9 +45874,9 @@ ${prettyStateOverride(stateOverride)}`;
     _getCached() {
       if (this._cached !== null)
         return this._cached;
-      const shape = this._def.shape();
-      const keys = util.objectKeys(shape);
-      this._cached = { shape, keys };
+      const shape2 = this._def.shape();
+      const keys = util.objectKeys(shape2);
+      this._cached = { shape: shape2, keys };
       return this._cached;
     }
     _parse(input) {
@@ -45891,7 +45891,7 @@ ${prettyStateOverride(stateOverride)}`;
         return INVALID;
       }
       const { status, ctx } = this._processInputParams(input);
-      const { shape, keys: shapeKeys } = this._getCached();
+      const { shape: shape2, keys: shapeKeys } = this._getCached();
       const extraKeys = [];
       if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
         for (const key in ctx.data) {
@@ -45902,7 +45902,7 @@ ${prettyStateOverride(stateOverride)}`;
       }
       const pairs = [];
       for (const key of shapeKeys) {
-        const keyValidator = shape[key];
+        const keyValidator = shape2[key];
         const value = ctx.data[key];
         pairs.push({
           key: { status: "valid", value: key },
@@ -46108,27 +46108,27 @@ ${prettyStateOverride(stateOverride)}`;
       });
     }
     pick(mask2) {
-      const shape = {};
+      const shape2 = {};
       for (const key of util.objectKeys(mask2)) {
         if (mask2[key] && this.shape[key]) {
-          shape[key] = this.shape[key];
+          shape2[key] = this.shape[key];
         }
       }
       return new _ZodObject({
         ...this._def,
-        shape: () => shape
+        shape: () => shape2
       });
     }
     omit(mask2) {
-      const shape = {};
+      const shape2 = {};
       for (const key of util.objectKeys(this.shape)) {
         if (!mask2[key]) {
-          shape[key] = this.shape[key];
+          shape2[key] = this.shape[key];
         }
       }
       return new _ZodObject({
         ...this._def,
-        shape: () => shape
+        shape: () => shape2
       });
     }
     /**
@@ -46175,27 +46175,27 @@ ${prettyStateOverride(stateOverride)}`;
       return createZodEnum(util.objectKeys(this.shape));
     }
   };
-  ZodObject.create = (shape, params) => {
+  ZodObject.create = (shape2, params) => {
     return new ZodObject({
-      shape: () => shape,
+      shape: () => shape2,
       unknownKeys: "strip",
       catchall: ZodNever.create(),
       typeName: ZodFirstPartyTypeKind.ZodObject,
       ...processCreateParams(params)
     });
   };
-  ZodObject.strictCreate = (shape, params) => {
+  ZodObject.strictCreate = (shape2, params) => {
     return new ZodObject({
-      shape: () => shape,
+      shape: () => shape2,
       unknownKeys: "strict",
       catchall: ZodNever.create(),
       typeName: ZodFirstPartyTypeKind.ZodObject,
       ...processCreateParams(params)
     });
   };
-  ZodObject.lazycreate = (shape, params) => {
+  ZodObject.lazycreate = (shape2, params) => {
     return new ZodObject({
-      shape,
+      shape: shape2,
       unknownKeys: "strip",
       catchall: ZodNever.create(),
       typeName: ZodFirstPartyTypeKind.ZodObject,
@@ -49706,10 +49706,12 @@ ${prettyStateOverride(stateOverride)}`;
   var TOKEN_2022_PROGRAM_ADDRESS2 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
   var COMPUTE_BUDGET_PROGRAM_ADDRESS = "ComputeBudget111111111111111111111111111111";
   var MEMO_PROGRAM_ADDRESS = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+  var LIGHTHOUSE_PROGRAM_ADDRESS = "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95";
   var DEVNET_RPC_URL = "https://api.devnet.solana.com";
   var TESTNET_RPC_URL = "https://api.testnet.solana.com";
   var MAINNET_RPC_URL = "https://api.mainnet-beta.solana.com";
   var DEFAULT_COMPUTE_UNIT_PRICE_MICROLAMPORTS = 1;
+  var MAX_COMPUTE_UNIT_PRICE_MICROLAMPORTS = 5e6;
   var DEFAULT_COMPUTE_UNIT_LIMIT = 2e4;
   var MAX_MEMO_BYTES = 256;
   var SOLANA_MAINNET_CAIP2 = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
@@ -51888,8 +51890,8 @@ ${prettyStateOverride(stateOverride)}`;
      * it permission to write data to the account.
      */
     /* eslint-disable require-await */
-    static async createWithSeed(fromPublicKey2, seed, programId) {
-      const buffer2 = import_buffer2.Buffer.concat([fromPublicKey2.toBuffer(), import_buffer2.Buffer.from(seed), programId.toBuffer()]);
+    static async createWithSeed(fromPublicKey2, seed, programId2) {
+      const buffer2 = import_buffer2.Buffer.concat([fromPublicKey2.toBuffer(), import_buffer2.Buffer.from(seed), programId2.toBuffer()]);
       const publicKeyBytes = sha2562(buffer2);
       return new _PublicKey2(publicKeyBytes);
     }
@@ -51897,7 +51899,7 @@ ${prettyStateOverride(stateOverride)}`;
      * Derive a program address from seeds and a program ID.
      */
     /* eslint-disable require-await */
-    static createProgramAddressSync(seeds, programId) {
+    static createProgramAddressSync(seeds, programId2) {
       let buffer2 = import_buffer2.Buffer.alloc(0);
       seeds.forEach(function(seed) {
         if (seed.length > MAX_SEED_LENGTH2) {
@@ -51905,7 +51907,7 @@ ${prettyStateOverride(stateOverride)}`;
         }
         buffer2 = import_buffer2.Buffer.concat([buffer2, toBuffer(seed)]);
       });
-      buffer2 = import_buffer2.Buffer.concat([buffer2, programId.toBuffer(), import_buffer2.Buffer.from("ProgramDerivedAddress")]);
+      buffer2 = import_buffer2.Buffer.concat([buffer2, programId2.toBuffer(), import_buffer2.Buffer.from("ProgramDerivedAddress")]);
       const publicKeyBytes = sha2562(buffer2);
       if (isOnCurve(publicKeyBytes)) {
         throw new Error(`Invalid seeds, address must fall off the curve`);
@@ -51919,8 +51921,8 @@ ${prettyStateOverride(stateOverride)}`;
      * @deprecated Use {@link createProgramAddressSync} instead
      */
     /* eslint-disable require-await */
-    static async createProgramAddress(seeds, programId) {
-      return this.createProgramAddressSync(seeds, programId);
+    static async createProgramAddress(seeds, programId2) {
+      return this.createProgramAddressSync(seeds, programId2);
     }
     /**
      * Find a valid program address
@@ -51929,13 +51931,13 @@ ${prettyStateOverride(stateOverride)}`;
      * iterates a nonce until it finds one that when combined with the seeds
      * results in a valid program address.
      */
-    static findProgramAddressSync(seeds, programId) {
+    static findProgramAddressSync(seeds, programId2) {
       let nonce = 255;
       let address2;
       while (nonce != 0) {
         try {
           const seedsWithNonce = seeds.concat(import_buffer2.Buffer.from([nonce]));
-          address2 = this.createProgramAddressSync(seedsWithNonce, programId);
+          address2 = this.createProgramAddressSync(seedsWithNonce, programId2);
         } catch (err) {
           if (err instanceof TypeError) {
             throw err;
@@ -51953,8 +51955,8 @@ ${prettyStateOverride(stateOverride)}`;
      *
      * @deprecated Use {@link findProgramAddressSync} instead
      */
-    static async findProgramAddress(seeds, programId) {
-      return this.findProgramAddressSync(seeds, programId);
+    static async findProgramAddress(seeds, programId2) {
+      return this.findProgramAddressSync(seeds, programId2);
     }
     /**
      * Check that a pubkey is on the ed25519 curve.
@@ -53001,14 +53003,14 @@ ${prettyStateOverride(stateOverride)}`;
             ...accountMeta
           });
         });
-        const programId = instruction.programId.toString();
-        if (!programIds.includes(programId)) {
-          programIds.push(programId);
+        const programId2 = instruction.programId.toString();
+        if (!programIds.includes(programId2)) {
+          programIds.push(programId2);
         }
       });
-      programIds.forEach((programId) => {
+      programIds.forEach((programId2) => {
         accountMetas.push({
-          pubkey: new PublicKey(programId),
+          pubkey: new PublicKey(programId2),
           isSigner: false,
           isWritable: false
         });
@@ -53098,10 +53100,10 @@ ${prettyStateOverride(stateOverride)}`;
       const compiledInstructions = instructions.map((instruction) => {
         const {
           data,
-          programId
+          programId: programId2
         } = instruction;
         return {
-          programIdIndex: accountKeys.indexOf(programId.toString()),
+          programIdIndex: accountKeys.indexOf(programId2.toString()),
           accounts: instruction.keys.map((meta) => accountKeys.indexOf(meta.pubkey.toString())),
           data: import_bs58.default.encode(data)
         };
@@ -54144,7 +54146,7 @@ Message: ${transactionMessage}.
      * @param data Program octets
      * @return true if program was loaded successfully, false if program was already loaded
      */
-    static async load(connection, payer, program, programId, data) {
+    static async load(connection, payer, program, programId2, data) {
       {
         const balanceNeeded = await connection.getMinimumBalanceForRentExemption(data.length);
         const programInfo = await connection.getAccountInfo(program.publicKey, "confirmed");
@@ -54161,11 +54163,11 @@ Message: ${transactionMessage}.
               space: data.length
             }));
           }
-          if (!programInfo.owner.equals(programId)) {
+          if (!programInfo.owner.equals(programId2)) {
             transaction = transaction || new Transaction();
             transaction.add(SystemProgram.assign({
               accountPubkey: program.publicKey,
-              programId
+              programId: programId2
             }));
           }
           if (programInfo.lamports < balanceNeeded) {
@@ -54182,7 +54184,7 @@ Message: ${transactionMessage}.
             newAccountPubkey: program.publicKey,
             lamports: balanceNeeded > 0 ? balanceNeeded : 1,
             space: data.length,
-            programId
+            programId: programId2
           }));
         }
         if (transaction !== null) {
@@ -54213,7 +54215,7 @@ Message: ${transactionMessage}.
             isSigner: true,
             isWritable: true
           }],
-          programId,
+          programId: programId2,
           data: data2
         });
         transactions.push(sendAndConfirmTransaction(connection, transaction, [payer, program], {
@@ -54244,7 +54246,7 @@ Message: ${transactionMessage}.
             isSigner: false,
             isWritable: false
           }],
-          programId,
+          programId: programId2,
           data: data2
         });
         const deployCommitment = "processed";
@@ -55706,7 +55708,7 @@ Message: ${transactionMessage}.
      */
     // eslint-disable-next-line no-dupe-class-members
     // eslint-disable-next-line no-dupe-class-members
-    async getProgramAccounts(programId, configOrCommitment) {
+    async getProgramAccounts(programId2, configOrCommitment) {
       const {
         commitment,
         config
@@ -55715,7 +55717,7 @@ Message: ${transactionMessage}.
         encoding,
         ...configWithoutEncoding
       } = config || {};
-      const args = this._buildArgs([programId.toBase58()], commitment, encoding || "base64", {
+      const args = this._buildArgs([programId2.toBase58()], commitment, encoding || "base64", {
         ...configWithoutEncoding,
         ...configWithoutEncoding.filters ? {
           filters: applyDefaultMemcmpEncodingToFilters(configWithoutEncoding.filters)
@@ -55725,7 +55727,7 @@ Message: ${transactionMessage}.
       const baseSchema = array(KeyedAccountInfoResult);
       const res = configWithoutEncoding.withContext === true ? create2(unsafeRes, jsonRpcResultAndContext(baseSchema)) : create2(unsafeRes, jsonRpcResult(baseSchema));
       if ("error" in res) {
-        throw new SolanaJSONRPCError(res.error, `failed to get accounts owned by program ${programId.toBase58()}`);
+        throw new SolanaJSONRPCError(res.error, `failed to get accounts owned by program ${programId2.toBase58()}`);
       }
       return res.result;
     }
@@ -55734,16 +55736,16 @@ Message: ${transactionMessage}.
      *
      * @return {Promise<Array<{pubkey: PublicKey, account: AccountInfo<Buffer | ParsedAccountData>}>>}
      */
-    async getParsedProgramAccounts(programId, configOrCommitment) {
+    async getParsedProgramAccounts(programId2, configOrCommitment) {
       const {
         commitment,
         config
       } = extractCommitmentFromConfig(configOrCommitment);
-      const args = this._buildArgs([programId.toBase58()], commitment, "jsonParsed", config);
+      const args = this._buildArgs([programId2.toBase58()], commitment, "jsonParsed", config);
       const unsafeRes = await this._rpcRequest("getProgramAccounts", args);
       const res = create2(unsafeRes, jsonRpcResult(array(KeyedParsedAccountInfoResult)));
       if ("error" in res) {
-        throw new SolanaJSONRPCError(res.error, `failed to get accounts owned by program ${programId.toBase58()}`);
+        throw new SolanaJSONRPCError(res.error, `failed to get accounts owned by program ${programId2.toBase58()}`);
       }
       return res.result;
     }
@@ -57700,13 +57702,13 @@ Message: ${transactionMessage}.
     /** @deprecated Instead, pass in a {@link ProgramAccountSubscriptionConfig} */
     // eslint-disable-next-line no-dupe-class-members
     // eslint-disable-next-line no-dupe-class-members
-    onProgramAccountChange(programId, callback, commitmentOrConfig, maybeFilters) {
+    onProgramAccountChange(programId2, callback, commitmentOrConfig, maybeFilters) {
       const {
         commitment,
         config
       } = extractCommitmentFromConfig(commitmentOrConfig);
       const args = this._buildArgs(
-        [programId.toBase58()],
+        [programId2.toBase58()],
         commitment || this._commitment || "finalized",
         // Apply connection/server default.
         "base64",
@@ -60742,15 +60744,144 @@ Message: ${transactionMessage}.
     publicKey2("freezeAuthority")
   ]);
   var MINT_SIZE = MintLayout.span;
-  async function getAssociatedTokenAddress(mint, owner, allowOwnerOffCurve = false, programId = TOKEN_PROGRAM_ID, associatedTokenProgramId = ASSOCIATED_TOKEN_PROGRAM_ID) {
+  async function getAssociatedTokenAddress(mint, owner, allowOwnerOffCurve = false, programId2 = TOKEN_PROGRAM_ID, associatedTokenProgramId = ASSOCIATED_TOKEN_PROGRAM_ID) {
     if (!allowOwnerOffCurve && !PublicKey.isOnCurve(owner.toBuffer()))
       throw new TokenOwnerOffCurveError();
-    const [address2] = await PublicKey.findProgramAddress([owner.toBuffer(), programId.toBuffer(), mint.toBuffer()], associatedTokenProgramId);
+    const [address2] = await PublicKey.findProgramAddress([owner.toBuffer(), programId2.toBuffer(), mint.toBuffer()], associatedTokenProgramId);
     return address2;
   }
 
   // src/client/paywall.ts
   init_index_browser37();
+
+  // src/client/solana-wallet.ts
+  var SOLANA_COMPUTE_BUDGET_PROGRAM = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
+  var SOLANA_LIGHTHOUSE_PROGRAM = new PublicKey(LIGHTHOUSE_PROGRAM_ADDRESS);
+  var SOLANA_MEMO_PROGRAM = new PublicKey(MEMO_PROGRAM_ADDRESS);
+  function fail(reason) {
+    throw new Error(`wallet changed the Solana transaction while signing (${reason})`);
+  }
+  function shape(message) {
+    return message;
+  }
+  function programId(message, instruction) {
+    return message.staticAccountKeys[instruction.programIdIndex];
+  }
+  function sameBytes(left, right) {
+    return left.length === right.length && left.every((byte, index2) => byte === right[index2]);
+  }
+  function sameNumbers(left, right) {
+    return left.length === right.length && left.every((value, index2) => value === right[index2]);
+  }
+  function sameCompiledInstruction(leftMessage, left, rightMessage, right) {
+    const leftProgram = programId(leftMessage, left);
+    const rightProgram = programId(rightMessage, right);
+    if (!leftProgram || !rightProgram || !leftProgram.equals(rightProgram)) return false;
+    if (left.accountKeyIndexes.length !== right.accountKeyIndexes.length || left.accountKeyIndexes.some((index2, position) => {
+      const leftKey = leftMessage.staticAccountKeys[index2];
+      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]];
+      return !leftKey || !rightKey || !leftKey.equals(rightKey);
+    })) {
+      return false;
+    }
+    return sameBytes(left.data, right.data);
+  }
+  function isProgram(message, instruction, expected) {
+    return programId(message, instruction)?.equals(expected) ?? false;
+  }
+  function isTokenProgram(message, instruction) {
+    const program = programId(message, instruction);
+    return program?.equals(TOKEN_PROGRAM_ID) === true || program?.equals(TOKEN_2022_PROGRAM_ID) === true;
+  }
+  function isTransferChecked(message, instruction) {
+    return isTokenProgram(message, instruction) && instruction.data.length >= 10 && instruction.data[0] === 12;
+  }
+  function readU32Le(bytes) {
+    return (bytes[1] ?? 0) | (bytes[2] ?? 0) << 8 | (bytes[3] ?? 0) << 16 | (bytes[4] ?? 0) << 24 >>> 0;
+  }
+  function readU64Le(bytes) {
+    let value = 0n;
+    for (let index2 = 8; index2 >= 1; index2 -= 1) value = value << 8n | BigInt(bytes[index2] ?? 0);
+    return value;
+  }
+  function assertInstructionIndexes(message) {
+    for (const instruction of message.compiledInstructions) {
+      if (instruction.programIdIndex < 0 || instruction.programIdIndex >= message.staticAccountKeys.length) {
+        fail("instruction_program");
+      }
+      if (instruction.accountKeyIndexes.some((index2) => index2 < 0 || index2 >= message.staticAccountKeys.length)) {
+        fail("instruction_accounts");
+      }
+    }
+  }
+  function assertComputeLayout(message, label) {
+    const [limit, price] = message.compiledInstructions;
+    if (!limit || !price || !isProgram(message, limit, SOLANA_COMPUTE_BUDGET_PROGRAM) || !isProgram(message, price, SOLANA_COMPUTE_BUDGET_PROGRAM)) {
+      fail(`${label}_compute_budget`);
+    }
+    if (limit.accountKeyIndexes.length !== 0 || price.accountKeyIndexes.length !== 0 || limit.data.length !== 5 || price.data.length !== 9 || limit.data[0] !== 2 || price.data[0] !== 3) {
+      fail(`${label}_compute_budget`);
+    }
+    const computeUnits = readU32Le(limit.data);
+    const microLamports = readU64Le(price.data);
+    if (computeUnits <= 0 || computeUnits > 14e5 || microLamports > BigInt(MAX_COMPUTE_UNIT_PRICE_MICROLAMPORTS)) {
+      fail(`${label}_compute_budget`);
+    }
+    if (message.compiledInstructions.slice(2).some((instruction) => isProgram(message, instruction, SOLANA_COMPUTE_BUDGET_PROGRAM))) {
+      fail(`${label}_compute_budget`);
+    }
+  }
+  function assertSignerLayout(before, after, payer) {
+    const required = before.header.numRequiredSignatures;
+    if (!Number.isInteger(required) || required <= 0 || required > before.staticAccountKeys.length || after.header.numRequiredSignatures !== required || after.header.numReadonlySignedAccounts !== before.header.numReadonlySignedAccounts) {
+      fail("header_signed");
+    }
+    if (after.staticAccountKeys.length < required) fail("account_keys");
+    for (let index2 = 0; index2 < required; index2 += 1) {
+      const beforeKey = before.staticAccountKeys[index2];
+      const afterKey = after.staticAccountKeys[index2];
+      if (!beforeKey || !afterKey || !beforeKey.equals(afterKey)) fail("account_keys");
+    }
+    const payerIndex = before.staticAccountKeys.findIndex((key, index2) => index2 < required && key.equals(payer));
+    if (payerIndex < 0 || !after.staticAccountKeys[payerIndex]?.equals(payer)) fail("payer_signer");
+  }
+  function assertSafePhantomModification(beforeMessage, afterMessage, payer) {
+    const before = shape(beforeMessage);
+    const after = shape(afterMessage);
+    const beforeLookups = before.addressTableLookups ?? [];
+    const afterLookups = after.addressTableLookups ?? [];
+    if (before.version !== after.version) fail("version");
+    if (before.recentBlockhash !== after.recentBlockhash) fail("recent_blockhash");
+    if (beforeLookups.length !== 0 || afterLookups.length !== 0) fail("address_table_lookups");
+    if (beforeLookups.length !== afterLookups.length) fail("address_table_lookups");
+    for (let index2 = 0; index2 < beforeLookups.length; index2 += 1) {
+      const left = beforeLookups[index2];
+      const right = afterLookups[index2];
+      if (!left.accountKey.equals(right.accountKey) || !sameNumbers(left.writableIndexes, right.writableIndexes) || !sameNumbers(left.readonlyIndexes, right.readonlyIndexes)) {
+        fail("address_table_lookups");
+      }
+    }
+    assertInstructionIndexes(before);
+    assertInstructionIndexes(after);
+    assertSignerLayout(before, after, payer);
+    assertComputeLayout(before, "original");
+    assertComputeLayout(after, "wallet");
+    const beforeTransfer = before.compiledInstructions[2];
+    const beforeMemo = before.compiledInstructions[3];
+    const afterTransfer = after.compiledInstructions[2];
+    if (!beforeTransfer || !beforeMemo || !afterTransfer || !isTransferChecked(before, beforeTransfer) || before.compiledInstructions.length !== 4 || !isProgram(before, beforeMemo, SOLANA_MEMO_PROGRAM) || !isTransferChecked(after, afterTransfer) || !sameCompiledInstruction(before, beforeTransfer, after, afterTransfer)) {
+      fail("payment_instruction");
+    }
+    const afterTail = after.compiledInstructions.slice(3);
+    const memoIndex = afterTail.findIndex((instruction) => sameCompiledInstruction(before, beforeMemo, after, instruction));
+    if (memoIndex < 0) fail("memo_instruction");
+    const unmatched = afterTail.filter((_, index2) => index2 !== memoIndex);
+    if (unmatched.length !== 1 || !isProgram(after, unmatched[0], SOLANA_LIGHTHOUSE_PROGRAM)) {
+      fail("optional_instruction");
+    }
+  }
+
+  // src/client/paywall.ts
   var MAX_PAYMENT_ATOMIC_UNITS = 100000n;
   var SOLANA_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
   var SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
@@ -60923,7 +61054,7 @@ Message: ${transactionMessage}.
   var MINT_DECIMALS_OFFSET = 44;
   var TOKEN_ACCOUNT_SIZE = 165;
   var TOKEN_ACCOUNT_STATE_OFFSET = 108;
-  function readU64Le(bytes, offset2) {
+  function readU64Le2(bytes, offset2) {
     if (bytes.length < offset2 + 8) throw new Error("Solana token account data is malformed");
     let value = 0n;
     for (let index2 = offset2 + 7; index2 >= offset2; index2 -= 1) value = value << 8n | BigInt(bytes[index2] ?? 0);
@@ -60946,106 +61077,9 @@ Message: ${transactionMessage}.
     return {
       mint: readPublicKey(bytes, 0),
       owner: readPublicKey(bytes, 32),
-      amount: readU64Le(bytes, 64),
+      amount: readU64Le2(bytes, 64),
       state: bytes[TOKEN_ACCOUNT_STATE_OFFSET]
     };
-  }
-  var SOLANA_SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
-  var SOLANA_COMPUTE_BUDGET_PROGRAM = new PublicKey(COMPUTE_BUDGET_PROGRAM_ADDRESS);
-  var SOLANA_MEMO_PROGRAM = new PublicKey(MEMO_PROGRAM_ADDRESS);
-  var SOLANA_ASSOCIATED_TOKEN_PROGRAM = ASSOCIATED_TOKEN_PROGRAM_ID;
-  function solanaProgramKind(programId) {
-    if (programId.equals(SOLANA_COMPUTE_BUDGET_PROGRAM)) return "compute_budget";
-    if (programId.equals(TOKEN_PROGRAM_ID)) return "token";
-    if (programId.equals(TOKEN_2022_PROGRAM_ID)) return "token_2022";
-    if (programId.equals(SOLANA_ASSOCIATED_TOKEN_PROGRAM)) return "associated_token";
-    if (programId.equals(SOLANA_MEMO_PROGRAM)) return "memo";
-    if (programId.equals(SOLANA_SYSTEM_PROGRAM)) return "system";
-    const encoded = programId.toBase58();
-    return `other_program_${encoded.slice(0, 6)}_${encoded.slice(-6)}`;
-  }
-  function sameBytes(left, right) {
-    return left.length === right.length && left.every((byte, index2) => byte === right[index2]);
-  }
-  function sameNumbers(left, right) {
-    return left.length === right.length && left.every((value, index2) => value === right[index2]);
-  }
-  function sameCompiledInstruction(leftMessage, left, rightMessage, right) {
-    const leftProgram = leftMessage.staticAccountKeys[left.programIdIndex];
-    const rightProgram = rightMessage.staticAccountKeys[right.programIdIndex];
-    if (!leftProgram || !rightProgram || !leftProgram.equals(rightProgram)) return false;
-    if (left.accountKeyIndexes.length !== right.accountKeyIndexes.length || left.accountKeyIndexes.some((index2, position) => {
-      const leftKey = leftMessage.staticAccountKeys[index2];
-      const rightKey = rightMessage.staticAccountKeys[right.accountKeyIndexes[position]];
-      return !leftKey || !rightKey || !leftKey.equals(rightKey);
-    })) {
-      return false;
-    }
-    return sameBytes(left.data, right.data);
-  }
-  function solanaInstructionChangeKinds(before, after) {
-    const matchedBefore = /* @__PURE__ */ new Set();
-    const added = [];
-    for (const instruction of after.compiledInstructions) {
-      const match = before.compiledInstructions.findIndex((candidate, index2) => !matchedBefore.has(index2) && sameCompiledInstruction(before, candidate, after, instruction));
-      if (match >= 0) {
-        matchedBefore.add(match);
-        continue;
-      }
-      const programId = after.staticAccountKeys[instruction.programIdIndex];
-      added.push(`added_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
-    }
-    const removed = [];
-    before.compiledInstructions.forEach((instruction, index2) => {
-      if (matchedBefore.has(index2)) return;
-      const programId = before.staticAccountKeys[instruction.programIdIndex];
-      removed.push(`removed_${programId ? solanaProgramKind(programId) : "other"}_instruction`);
-    });
-    return [.../* @__PURE__ */ new Set([...added, ...removed])];
-  }
-  function solanaMessageChangeKind(left, right) {
-    const before = left;
-    const after = right;
-    const changes = [];
-    if (before.version !== after.version) return "version";
-    const headerChanges = [
-      before.header.numRequiredSignatures !== after.header.numRequiredSignatures ? "required_signatures" : "",
-      before.header.numReadonlySignedAccounts !== after.header.numReadonlySignedAccounts ? "readonly_signed" : "",
-      before.header.numReadonlyUnsignedAccounts !== after.header.numReadonlyUnsignedAccounts ? "readonly_unsigned" : ""
-    ].filter(Boolean);
-    if (headerChanges.length > 0) changes.push(`header_${headerChanges.join("+")}`);
-    if (before.recentBlockhash !== after.recentBlockhash) changes.push("recent_blockhash");
-    if (before.staticAccountKeys.length !== after.staticAccountKeys.length || before.staticAccountKeys.some((key, index2) => !key.equals(after.staticAccountKeys[index2]))) {
-      changes.push("account_keys");
-    }
-    if (before.compiledInstructions.length !== after.compiledInstructions.length) {
-      changes.push("instruction_count");
-    }
-    changes.push(...solanaInstructionChangeKinds(before, after));
-    if (before.compiledInstructions.length === after.compiledInstructions.length) {
-      for (let index2 = 0; index2 < before.compiledInstructions.length; index2 += 1) {
-        const previous = before.compiledInstructions[index2];
-        const current = after.compiledInstructions[index2];
-        const previousProgram = before.staticAccountKeys[previous.programIdIndex];
-        const currentProgram = after.staticAccountKeys[current.programIdIndex];
-        if (!previousProgram || !currentProgram || !previousProgram.equals(currentProgram)) changes.push("instruction_program");
-        if (!sameNumbers(previous.accountKeyIndexes, current.accountKeyIndexes)) changes.push("instruction_accounts");
-        if (!sameBytes(previous.data, current.data)) changes.push("instruction_data");
-      }
-    }
-    if (before.addressTableLookups.length !== after.addressTableLookups.length) {
-      changes.push("address_table_lookups");
-    } else {
-      for (let index2 = 0; index2 < before.addressTableLookups.length; index2 += 1) {
-        const previous = before.addressTableLookups[index2];
-        const current = after.addressTableLookups[index2];
-        if (!previous.accountKey.equals(current.accountKey) || !sameNumbers(previous.writableIndexes, current.writableIndexes) || !sameNumbers(previous.readonlyIndexes, current.readonlyIndexes)) {
-          changes.push("address_table_lookups");
-        }
-      }
-    }
-    if (changes.length > 0) return [...new Set(changes)].join("+");
-    return "message_encoding";
   }
   async function assertSellerAta(req, payer) {
     const isDevnet = req.network === SOLANA_DEVNET;
@@ -61079,22 +61113,17 @@ Message: ${transactionMessage}.
     const signerAddress = address(payer.toBase58());
     return {
       address: signerAddress,
-      signTransactions: async (transactions) => {
+      modifyAndSignTransactions: async (transactions) => {
         const signed = [];
         for (const transaction of transactions) {
           const wire = getBase64EncodedWireTransaction(transaction);
           const unsigned = VersionedTransaction.deserialize(base64Bytes(wire));
           const signedTransaction = await provider.signTransaction(unsigned);
-          const unsignedMessage = unsigned.message.serialize();
-          const signedMessage = signedTransaction.message.serialize();
-          if (unsignedMessage.length !== signedMessage.length || unsignedMessage.some((byte, index2) => byte !== signedMessage[index2])) {
-            throw new Error(`wallet changed the Solana transaction while signing (${solanaMessageChangeKind(unsigned.message, signedTransaction.message)})`);
-          }
-          const signerIndex = Object.keys(transaction.signatures ?? {}).indexOf(signerAddress);
-          if (signerIndex < 0 || signerIndex >= signedTransaction.signatures.length) throw new Error("wallet signer is not required by the transaction");
-          const signature3 = signedTransaction.signatures[signerIndex];
+          assertSafePhantomModification(unsigned.message, signedTransaction.message, payer);
+          const decoded = getTransactionDecoder().decode(signedTransaction.serialize());
+          const signature3 = decoded.signatures[signerAddress];
           if (!signature3 || signature3.every((byte) => byte === 0)) throw new Error("wallet did not return a payer signature");
-          signed.push({ [signerAddress]: signatureBytes(signature3) });
+          signed.push(decoded);
         }
         return signed;
       }
