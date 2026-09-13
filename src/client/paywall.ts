@@ -17,6 +17,8 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   getAssociatedTokenAddress,
+  unpackMint,
+  unpackAccount,
 } from "@solana/spl-token";
 import {
   address,
@@ -237,18 +239,27 @@ async function assertSellerAta(req: PaymentRequirement, payer: PublicKey): Promi
   const connection = new Connection(solanaRpcUrl(req.network), "confirmed");
   const mint = new PublicKey(req.asset);
   const destination = new PublicKey(req.payTo);
-  const mintInfo = await connection.getParsedAccountInfo(mint);
-  const account = mintInfo.value;
-  if (!account || !("parsed" in account.data) || typeof account.data.parsed?.info?.decimals !== "number") throw new Error("cannot read Solana mint metadata");
-  if (account.data.parsed.info.decimals !== 6) throw new Error("Solana mint precision is not six decimals");
-  const tokenProgram = account.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : account.owner.equals(TOKEN_PROGRAM_ID) ? TOKEN_PROGRAM_ID : undefined;
+  const mintInfo = await connection.getAccountInfo(mint);
+  if (!mintInfo) throw new Error("cannot read Solana mint metadata");
+  const tokenProgram = mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : mintInfo.owner.equals(TOKEN_PROGRAM_ID) ? TOKEN_PROGRAM_ID : undefined;
   if (!tokenProgram) throw new Error("unsupported Solana token program");
+  const mintAccount = unpackMint(mint, mintInfo, tokenProgram);
+  if (mintAccount.decimals !== 6) throw new Error("Solana mint precision is not six decimals");
   const destinationAta = await getAssociatedTokenAddress(mint, destination, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
-  if (!(await connection.getAccountInfo(destinationAta))) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
+  const destinationInfo = await connection.getAccountInfo(destinationAta);
+  if (!destinationInfo) throw new Error(`seller USDC account is not provisioned on ${isDevnet ? "devnet" : "mainnet"}`);
+  const destinationAccount = unpackAccount(destinationAta, destinationInfo, tokenProgram);
+  if (!destinationAccount.mint.equals(mint) || !destinationAccount.owner.equals(destination) || !destinationAccount.isInitialized || destinationAccount.isFrozen) {
+    throw new Error("seller USDC account is not a valid account for the configured recipient");
+  }
   const sourceAta = await getAssociatedTokenAddress(mint, payer, false, tokenProgram, ASSOCIATED_TOKEN_PROGRAM_ID);
-  if (!(await connection.getAccountInfo(sourceAta))) throw new Error("connected Phantom account has no USDC token account on the selected Solana cluster");
-  const sourceBalance = await connection.getTokenAccountBalance(sourceAta);
-  if (!/^\d+$/.test(sourceBalance.value.amount) || BigInt(sourceBalance.value.amount) < BigInt(req.amount)) {
+  const sourceInfo = await connection.getAccountInfo(sourceAta);
+  if (!sourceInfo) throw new Error("connected Phantom account has no USDC token account on the selected Solana cluster");
+  const sourceAccount = unpackAccount(sourceAta, sourceInfo, tokenProgram);
+  if (!sourceAccount.mint.equals(mint) || !sourceAccount.owner.equals(payer) || !sourceAccount.isInitialized || sourceAccount.isFrozen) {
+    throw new Error("connected Phantom account has an invalid USDC token account on the selected Solana cluster");
+  }
+  if (sourceAccount.amount < BigInt(req.amount)) {
     throw new Error("connected Phantom account does not have enough USDC for this payment");
   }
 }
