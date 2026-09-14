@@ -5,6 +5,7 @@
   const element = (tag, className, value) => { const node = document.createElement(tag); if (className) node.className = className; if (value !== undefined) node.textContent = value; return node; };
   const human = value => String(value ?? "Unknown").replace(/[_-]/g, " ").replace(/^./, c => c.toUpperCase());
   const date = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not set"; };
+  const day = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "Not set"; };
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   let refreshing = false;
 
@@ -67,6 +68,20 @@
         units.append(card);
       }
     }
+    const notes = byId("build-notes");
+    if (notes) {
+      notes.replaceChildren();
+      if (!value.buildNotes?.length) notes.append(element("p", "empty", "No shipped increments have been recorded yet."));
+      for (const note of value.buildNotes || []) {
+        const card = element("article", "build-note");
+        const meta = element("div", "note-meta");
+        meta.append(element("span", "", day(note.shippedAt + "T12:00:00Z")), element("span", "", note.commit));
+        const areas = element("div", "note-areas");
+        for (const area of note.areas || []) areas.append(element("span", "tag", human(area)));
+        card.append(meta, element("h3", "", note.title), element("p", "muted", note.summary), areas);
+        notes.append(card);
+      }
+    }
   }
 
   async function refresh() {
@@ -95,7 +110,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "revenue", "units", "work-list"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "revenue", "units", "work-list", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }

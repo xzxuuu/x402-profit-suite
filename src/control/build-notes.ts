@@ -1,0 +1,96 @@
+export type BuildNote = {
+  id: string;
+  shippedAt: string;
+  title: string;
+  summary: string;
+  commit: string;
+  areas: string[];
+};
+
+const BUILD_NOTES: readonly BuildNote[] = [
+  {
+    id: "2026-09-14-dark-workspace",
+    shippedAt: "2026-09-14",
+    title: "Dark forest workspace",
+    summary: "Moved the private operator workspace to a dark green and warm ivory palette with verified desktop, mobile, and text contrast behavior.",
+    commit: "59f34c3",
+    areas: ["workspace", "accessibility"],
+  },
+  {
+    id: "2026-09-14-single-domain",
+    shippedAt: "2026-09-14",
+    title: "One domain, two trust boundaries",
+    summary: "Moved the public paid API beneath bh.dev/api while keeping the homepage and workspace data behind owner authentication.",
+    commit: "46d1272",
+    areas: ["ingress", "payments"],
+  },
+  {
+    id: "2026-09-14-private-ingress",
+    shippedAt: "2026-09-14",
+    title: "Owner-authenticated remote workspace",
+    summary: "Added Cloudflare Access JWT verification at the origin and kept the remote workspace strictly read-only.",
+    commit: "7eda817",
+    areas: ["security", "workspace"],
+  },
+  {
+    id: "2026-09-14-human-workspace",
+    shippedAt: "2026-09-14",
+    title: "Human-readable operating room",
+    summary: "Reworked the private console around earnings, next actions, decisions, and business units with responsive rendering and text-only data insertion.",
+    commit: "23afba6",
+    areas: ["workspace", "operations"],
+  },
+  {
+    id: "2026-09-14-freelance-next",
+    shippedAt: "2026-09-14",
+    title: "Freelance next-action queue",
+    summary: "Added deterministic suggestions for open freelance work, with overdue delivery work ordered first and no automatic communication or state changes.",
+    commit: "0f146a6",
+    areas: ["freelance", "workflow"],
+  },
+  {
+    id: "2026-09-14-artifact-guards",
+    shippedAt: "2026-09-14",
+    title: "Reviewed artifact replacement guards",
+    summary: "Made deliverable reference changes transactional, review-resetting, and unavailable after delivery while keeping artifact contents local.",
+    commit: "dab61d5",
+    areas: ["freelance", "audit"],
+  },
+  {
+    id: "2026-09-14-payment-reconciliation",
+    shippedAt: "2026-09-14",
+    title: "Freelance payment reconciliation integrity",
+    summary: "Required paid jobs to reconcile before closing and made payment references exact, immutable, duplicate-safe accounting evidence.",
+    commit: "4be5965",
+    areas: ["freelance", "accounting"],
+  },
+  {
+    id: "2026-09-14-proposal-expiry-audit",
+    shippedAt: "2026-09-14",
+    title: "Audited proposal expiration",
+    summary: "Recorded append-only audit events when pending or approved proposals expire, including the previous state and exact proposal hash.",
+    commit: "8e34852",
+    areas: ["proposals", "audit"],
+  },
+  {
+    id: "2026-09-14-unit-lifecycle",
+    shippedAt: "2026-09-14",
+    title: "Guarded unit lifecycle",
+    summary: "Added explicit owner-controlled pause and kill states that prevent stopped units from proposing, cycling, or starting approved work.",
+    commit: "4017ad8",
+    areas: ["kernel", "policy"],
+  },
+  {
+    id: "2026-09-13-transactional-kernel",
+    shippedAt: "2026-09-13",
+    title: "Transactional holding-company kernel",
+    summary: "Introduced the SQLite control plane, immutable migrations, double-entry accounting, evidence repositories, proposal policy, and process locks.",
+    commit: "c2cb11b",
+    areas: ["kernel", "accounting", "security"],
+  },
+];
+
+export function listBuildNotes(limit = 12): BuildNote[] {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) throw new Error("build note limit must be an integer from 1 to 50");
+  return BUILD_NOTES.slice(0, limit).map((note) => ({ ...note, areas: [...note.areas] }));
+}

@@ -14,9 +14,9 @@ class Node {
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 
 test("operator UI shows readable data, keeps evidence text-only, and clears stale content on failure", async () => {
-  const ids = Object.fromEntries(["summary", "revenue", "work-list", "units", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["summary", "revenue", "work-list", "units", "build-notes", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
   let fail = false;
-  const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }] };
+  const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }], buildNotes: [{ shippedAt: "2026-09-14", commit: "abcdef0", title: "<script>fixture</script>", summary: "Reviewable release", areas: ["workspace"] }] };
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
   vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
@@ -27,11 +27,13 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["work-list"]), /Obtain human review.*Overdue/);
   assert.match(content(ids.proposals), /<img src=x onerror=alert\(1\)>/);
   assert.ok(ids.units.children[0].children.some(node => node.className === "status stopped"));
+  assert.match(content(ids["build-notes"]), /<script>fixture<\/script>.*Reviewable release.*Workspace/);
   assert.ok(!content(ids.proposals).includes("ApproveReject"));
   fail = true;
   await ids.refresh.handlers.click();
   assert.equal(ids.mode.textContent, "Disconnected");
   assert.match(content(ids["work-list"]), /Unavailable/);
   assert.ok(!content(ids.revenue).includes("0.030001"));
+  assert.match(content(ids["build-notes"]), /Unavailable/);
   assert.equal(ids.refresh.disabled, false);
 });

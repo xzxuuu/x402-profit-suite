@@ -9,6 +9,8 @@ Revenue-first operating system around a single transactional kernel. The live
 public surface remains the existing Base x402 API and its current prices. The
 private operating surface records proposals, approvals, evidence, artifacts,
 metering, and double-entry accounting in SQLite.
+Shipped increments are summarized in the private workspace and the versioned
+[build notes](docs/BUILD-NOTES.md).
 
 The operating rule is:
 
@@ -116,6 +118,7 @@ npm run proposals -- show <proposal-id>
 npm run proposals -- approve <proposal-id> --reason "reviewed locally"
 npm run proposals -- execute <proposal-id>
 npm run proposals -- expire
+npm run notes
 
 # Revenue reconciliation uses a verified public Base transaction and rejects duplicates
 npm run reconcile -- base <base-transaction-hash>

@@ -28,6 +28,7 @@
     "db:check": "tsx src/cli-db.ts",
     "ops": "tsx src/control/server.ts",
     "units": "tsx src/cli-units.ts",
+    "notes": "tsx src/cli-notes.ts",
     "cycle": "tsx src/agents/cycle.ts",
     "proposals": "tsx src/cli-proposals.ts",
     "reconcile": "tsx src/cli-reconcile.ts",

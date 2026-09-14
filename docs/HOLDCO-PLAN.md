@@ -87,6 +87,7 @@ npm run proposals -- approve <id> --reason "..."
 npm run proposals -- reject <id> --reason "..."
 npm run proposals -- execute <id>
 npm run proposals -- expire
+npm run notes
 npm run reconcile -- base <verified-base-transaction-hash>
 ```
 
