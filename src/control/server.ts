@@ -11,6 +11,7 @@ import { executeLocalProposal, listArtifacts } from "../kernel/artifacts.js";
 import { safeErrorMessage } from "../kernel/log-safe.js";
 import { ensureProductCatalog, listProducts } from "../kernel/catalog.js";
 import { listFreelanceJobs } from "../kernel/jobs.js";
+import { freelanceNext } from "../kernel/freelance-next.js";
 import { listSecurityTargets } from "../kernel/security.js";
 import { listAssetLots, listPaperPositions } from "../kernel/assets.js";
 import { listJobLocks } from "../kernel/locks.js";
@@ -101,6 +102,7 @@ app.get("/api/overview", (_req, res) => {
     artifacts: listArtifacts().slice(0, 20),
     products: listProducts(),
     freelance: listFreelanceJobs().slice(0, 50),
+    freelanceNext: freelanceNext(listFreelanceJobs()).slice(0, 20),
     securityTargets: listSecurityTargets().slice(0, 50),
     assetLots: listAssetLots().slice(0, 50),
     paperPositions: listPaperPositions().slice(0, 50),

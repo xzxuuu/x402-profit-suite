@@ -3,6 +3,10 @@
   const byId = (id) => document.getElementById(id);
   const text = (node, value) => { if (node) node.textContent = String(value ?? ""); };
   const element = (tag, className, value) => { const node = document.createElement(tag); if (className) node.className = className; if (value !== undefined) node.textContent = value; return node; };
+  const human = value => String(value ?? "Unknown").replace(/[_-]/g, " ").replace(/^./, c => c.toUpperCase());
+  const date = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not set"; };
+  const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
+  let refreshing = false;
 
   async function getJson(path) {
     const response = await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
@@ -18,7 +22,7 @@
   }
 
   function renderOverview(value) {
-    text(byId("mode"), value.writeMode ? "write mode" : "read-only");
+    text(byId("mode"), value.writeMode ? "Decisions enabled" : "Read-only workspace");
     const revenue = value.revenue || {};
     const traffic = revenue.traffic || {};
     const counts = value.proposalCounts || {};
@@ -31,27 +35,45 @@
     const revenueTarget = byId("revenue");
     if (revenueTarget) {
       revenueTarget.replaceChildren();
-      if (!revenue.earnings?.length) revenueTarget.append(element("p", "muted", "No earnings recorded."));
-      for (const row of revenue.earnings || []) revenueTarget.append(element("p", "", `Recorded · ${row.source} · ${row.amount} ${row.currency} · ${row.count} records`));
-      if (!revenue.freelance?.length) revenueTarget.append(element("p", "muted", "No freelance jobs recorded."));
-      for (const row of revenue.freelance || []) revenueTarget.append(element("p", "", `Freelance · ${row.status} · ${row.amount} ${row.currency} · ${row.count} jobs`));
-      const attention = revenue.attention || {};
-      for (const [key, label] of [["needsReview", "Needs human review"], ["needsRevision", "Needs revision"], ["readyForDelivery", "Reviewed, ready for delivery"], ["needsReconciliation", "Paid, needs reconciliation"]]) {
-        revenueTarget.append(element("p", "muted", `${label}: ${attention[key] ?? 0}`));
+      if (!revenue.earnings?.length) revenueTarget.append(element("p", "empty", "A clean slate. No earnings have been recorded yet."));
+      for (const row of revenue.earnings || []) {
+        const item = element("div", "ledger-row"), label = element("div", "ledger-label");
+        label.append(element("span", "", human(row.source)), element("small", "", `${row.count} accounting ${row.count === 1 ? "record" : "records"}`));
+        item.append(label, element("strong", "", `${amount(row.amount)} ${row.currency}`)); revenueTarget.append(item);
       }
+      if (revenue.freelance?.length) revenueTarget.append(element("h3", "subheading", "Freelance job values · not additional earnings"));
+      for (const row of revenue.freelance || []) {
+        const item = element("div", "ledger-row"), label = element("div", "ledger-label");
+        label.append(element("span", "", human(row.status)), element("small", "", `${row.count} ${row.count === 1 ? "job" : "jobs"}`));
+        item.append(label, element("strong", "", `${amount(row.amount)} ${row.currency}`)); revenueTarget.append(item);
+      }
+    }
+    const work = byId("work-list");
+    if (work) {
+      work.replaceChildren();
+      if (!value.freelanceNext?.length) work.append(element("p", "empty", "Room for your next engagement. Open jobs will appear here with a clear next step."));
+      for (const job of value.freelanceNext || []) {
+        const card = element("article", job.overdue ? "job overdue" : "job");
+        card.append(element("strong", "", human(job.action)), element("small", "", job.id), element("p", "", `${human(job.status)} · ${job.overdue ? "Overdue · " : ""}${job.dueAt ? `Due ${date(job.dueAt)}` : "No delivery date"}`)); work.append(card);
+      }
+      if (value.freelanceNext?.length === 20) work.append(element("p", "muted", "Showing the first 20 open jobs. Use freelance next for the complete queue."));
     }
     const units = byId("units");
     if (units) {
       units.replaceChildren();
       for (const unit of value.units || []) {
         const card = element("article", "unit");
-        card.append(element("small", "", unit.id), element("strong", "", unit.name), element("p", "", unit.mandate), element("span", "status", `${unit.status} · ${unit.defaultRisk}`));
+        card.append(element("small", "", unit.id), element("strong", "", unit.name), element("p", "", unit.mandate), element("span", ["paused", "killed"].includes(unit.status) ? "status stopped" : "status", `${human(unit.status)} · ${human(unit.defaultRisk)}`));
         units.append(card);
       }
     }
   }
 
   async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    if (byId("refresh")) byId("refresh").disabled = true;
+    text(byId("sync"), "Refreshing your workspace…");
     const proposals = byId("proposals");
     const approved = byId("approved");
     try {
@@ -59,31 +81,37 @@
       const pending = allProposals.filter((proposal) => proposal.status === "pending_approval");
       const approvedRows = allProposals.filter((proposal) => proposal.status === "approved");
       renderOverview(overview);
+      text(byId("sync"), `Updated ${date(new Date().toISOString())} · Request counts include probes; they are not sales.`);
       if (proposals) {
         proposals.replaceChildren();
-        if (!pending.length) proposals.append(element("p", "muted", "No proposals are waiting for an owner decision."));
+        if (!pending.length) proposals.append(element("p", "empty", "All caught up. No proposals need your decision."));
         for (const proposal of pending) renderProposal(proposals, proposal, Boolean(overview.writeMode));
       }
       if (approved) {
         approved.replaceChildren();
-        if (!approvedRows.length) approved.append(element("p", "muted", "No approved proposals are awaiting execution."));
+        if (!approvedRows.length) approved.append(element("p", "empty", "Nothing queued. Approved local actions will appear here."));
         for (const proposal of approvedRows) renderProposal(approved, proposal, Boolean(overview.writeMode));
       }
     } catch (error) {
-      for (const id of ["summary", "revenue", "units"]) byId(id)?.replaceChildren(element("p", "muted", "Unavailable — refresh to retry."));
+      text(byId("mode"), "Disconnected");
+      text(byId("sync"), "Could not load the local workspace. Check that the operator console is available, then refresh.");
+      for (const id of ["summary", "revenue", "units", "work-list"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
-    }
+    } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }
   }
 
   function renderProposal(parent, proposal, writeMode) {
     const card = element("article", "proposal");
     const head = element("div", "proposal-head");
-    const title = element("div", "proposal-title", `${proposal.unitId} · ${proposal.actionType}`);
-    const meta = element("div", "proposal-meta", `${proposal.riskClass} · expires ${proposal.expiresAt}`);
+    const title = element("div", "proposal-title", `${human(proposal.unitId)} · ${human(proposal.actionType)}`);
+    const meta = element("div", "proposal-meta", `${human(proposal.riskClass)} · Expires ${date(proposal.expiresAt)}`);
     head.append(title, meta);
-    card.append(head, element("div", "proposal-meta", `hash ${proposal.proposalHash}`));
-    const pre = element("pre"); pre.textContent = JSON.stringify({ target: proposal.target, payload: proposal.payload, expectedResult: proposal.expectedResult }, null, 2); card.append(pre);
+    card.append(head);
+    if (typeof proposal.expectedResult === "string") card.append(element("p", "muted", proposal.expectedResult));
+    const details = element("details"), pre = element("pre");
+    pre.textContent = JSON.stringify({ target: proposal.target, payload: proposal.payload, expectedResult: proposal.expectedResult, proposalHash: proposal.proposalHash }, null, 2);
+    details.append(element("summary", "", "Inspect proposal evidence & technical details"), pre); card.append(details);
     if (writeMode) {
       const actions = element("div", "actions");
       const key = (prefix) => `${prefix}-${proposal.id}-${crypto.randomUUID()}`;

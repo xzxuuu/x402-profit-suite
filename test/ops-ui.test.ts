@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+
+class Node {
+  children: Node[] = []; textContent = ""; className = ""; disabled = false;
+  handlers: Record<string, () => Promise<void>> = {};
+  append(...nodes: Node[]) { this.children.push(...nodes); }
+  replaceChildren(...nodes: Node[]) { this.children = nodes; }
+  addEventListener(name: string, handler: () => Promise<void>) { this.handlers[name] = handler; }
+  get childElementCount() { return this.children.length; }
+}
+const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
+
+test("operator UI shows readable data, keeps evidence text-only, and clears stale content on failure", async () => {
+  const ids = Object.fromEntries(["summary", "revenue", "work-list", "units", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
+  let fail = false;
+  const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }] };
+  const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
+  vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
+    document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
+    fetch: async (path: string) => { if (fail) throw new Error("fixture failure"); return { ok: true, json: async () => path.endsWith("overview") ? overview : proposals }; },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(content(ids.revenue), /0.030001 USDC/);
+  assert.match(content(ids["work-list"]), /Obtain human review.*Overdue/);
+  assert.match(content(ids.proposals), /<img src=x onerror=alert\(1\)>/);
+  assert.ok(ids.units.children[0].children.some(node => node.className === "status stopped"));
+  assert.ok(!content(ids.proposals).includes("ApproveReject"));
+  fail = true;
+  await ids.refresh.handlers.click();
+  assert.equal(ids.mode.textContent, "Disconnected");
+  assert.match(content(ids["work-list"]), /Unavailable/);
+  assert.ok(!content(ids.revenue).includes("0.030001"));
+  assert.equal(ids.refresh.disabled, false);
+});

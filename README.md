@@ -117,8 +117,12 @@ npm run reconcile -- base <base-transaction-hash>
 ```
 
 The console's revenue overview separates all-time recorded earnings by source and
-currency, preserves six-decimal precision, and shows current freelance amounts
-and review/payment attention counts. Job values and request counts (including
+currency. The responsive workspace includes section navigation, a freelance
+next-action queue (up to 20 open jobs), readable proposal summaries with
+expandable technical evidence, and explicit loading/disconnection states.
+All displayed records use text rendering; no external fonts or scripts load.
+Its accounting view preserves six-decimal precision and shows current freelance
+amounts alongside the next-action queue. Job values and request counts (including
 probes) are not earnings. Recorded earnings are not independently verified receipts.
 Funding and paper results are excluded. The overview reads a consistent SQLite
 snapshot without changing records; it performs no financial or external actions.

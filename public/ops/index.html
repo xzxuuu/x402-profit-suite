@@ -1,42 +1,26 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Being Human — operator console</title>
-  <link rel="stylesheet" href="/ops.css">
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Being Human — workspace</title><link rel="stylesheet" href="/ops.css"></head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <div><span class="mark">⊙</span><span class="eyebrow">Being Human Holdings</span></div>
-      <span id="mode" class="pill">loading</span>
-    </header>
-    <section class="hero">
-      <p class="eyebrow">Local operator console</p>
-      <h1>Turn evidence into<br>approved motion.</h1>
-      <p class="lede">A private view of units, proposals, artifacts, and the shared book. This console never ships with the public API.</p>
-    </section>
-    <section id="summary" class="grid" aria-label="Holdings summary"></section>
-    <section class="section">
-      <div class="section-head"><h2>Revenue and delivery</h2></div>
-      <p class="muted">All-time recorded earnings, separated by currency. Records are not independent receipt verification. Freelance amounts are workflow values, not additional revenue. Request counts include probes.</p>
-      <div id="revenue" class="stack"></div>
-    </section>
-    <section class="section">
-      <div class="section-head"><h2>Pending proposals</h2><button id="refresh" class="quiet" type="button">Refresh</button></div>
-      <div id="proposals" class="stack"><p class="muted">Loading…</p></div>
-    </section>
-    <section class="section">
-      <div class="section-head"><h2>Approved proposals</h2></div>
-      <div id="approved" class="stack"><p class="muted">Loading…</p></div>
-    </section>
-    <section class="section">
-      <div class="section-head"><h2>Units</h2></div>
-      <div id="units" class="unit-grid"></div>
-    </section>
-    <footer>Read → score → propose → approve → execute → record. Financial actions are disabled.</footer>
-  </main>
-  <script src="/ops.js" defer></script>
-</body>
-</html>
+<a class="skip" href="#main">Skip to workspace</a>
+<aside class="sidebar">
+ <a class="brand" href="#main"><span class="mark">⊙</span><span>Being Human<small>HOLDINGS</small></span></a>
+ <p class="nav-label">YOUR WORKSPACE</p>
+ <nav aria-label="Workspace sections"><a href="#main">Overview <span>01</span></a><a href="#work">Next actions <span>02</span></a><a href="#decisions">Decisions <span>03</span></a><a href="#portfolio">Business units <span>04</span></a></nav>
+ <div class="sidebar-note">● Human judgment, by design.<p>Evidence first.<br>Thoughtful decisions.<br>Useful work.</p></div>
+ <div class="local-note">PRIVATE WORKSPACE<br>Local access only · Base payments</div>
+</aside>
+<main id="main" class="shell">
+ <header class="topbar"><span class="eyebrow">THE OPERATING ROOM</span><div class="top-actions"><span id="mode" class="pill">Connecting</span><button id="refresh" class="quiet" type="button">Refresh data ↻</button></div></header>
+ <section class="hero"><div><p class="eyebrow">BUILD WITH INTENTION</p><h1>A little more human.<br>A lot more clarity.</h1><p class="lede">Your businesses, the work ahead, and the decisions that matter. All in one place.</p></div><div class="hero-note"><span>⊙</span><p>Make something useful.<br>Keep an honest account.</p></div></section>
+ <p id="sync" class="sync" role="status" aria-live="polite">Connecting to your local workspace…</p>
+ <section id="summary" class="grid" aria-label="Activity summary"></section>
+ <div class="workspace-columns">
+  <section class="panel"><div class="section-head"><div><p class="eyebrow">THE BOOK</p><h2>Recorded earnings</h2></div><span class="tag">All time</span></div><p class="muted">Each currency stands on its own. Accounting records are not independent receipt verification.</p><div id="revenue" class="stack"></div></section>
+  <section id="work" class="panel"><div class="section-head"><div><p class="eyebrow">MOVE WORK FORWARD</p><h2>Next actions</h2></div><span class="tag">Freelance</span></div><p class="muted">Suggested steps for open jobs. Sending work or contacting clients still needs approval.</p><div id="work-list" class="stack"></div></section>
+ </div>
+ <section id="decisions" class="section"><div class="section-head"><div><p class="eyebrow">YOUR JUDGMENT MATTERS</p><h2>Decisions &amp; approvals</h2></div></div><div class="workspace-columns decisions"><div class="panel"><h3>Waiting for your decision</h3><div id="proposals" class="stack"><p class="muted">Loading proposals…</p></div></div><div class="panel"><h3>Approved, ready for local execution</h3><div id="approved" class="stack"><p class="muted">Loading approvals…</p></div></div></div></section>
+ <section id="portfolio" class="section"><div class="section-head"><div><p class="eyebrow">ONE HOLDING COMPANY · SHARED PRINCIPLES</p><h2>Your business units</h2></div></div><div id="units" class="unit-grid"></div></section>
+ <footer><span>⊙ Being Human Holdings</span><span>Read. Review. Decide. Record. Financial execution is disabled.</span></footer>
+</main><script src="/ops.js" defer></script>
+</body></html>
