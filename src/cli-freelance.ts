@@ -2,6 +2,7 @@ import { amountToMicros } from "./kernel/legacy.js";
 import { createFreelanceJob, listFreelanceJobs, reconcileFreelancePayment, setFreelanceArtifacts, setFreelanceReviewStatus, transitionFreelanceJob } from "./kernel/jobs.js";
 import type { FreelanceJob } from "./kernel/types.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
+import { freelanceNext } from "./kernel/freelance-next.js";
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -40,11 +41,17 @@ try {
     if (!id || !paymentRef) throw new Error("usage: reconcile <job-id> <public-payment-ref>");
     const job = reconcileFreelancePayment(id, paymentRef);
     console.log(`reconciled ${job.id} payment=${job.paymentRef}`);
+  } else if (command === "next") {
+    if (args.length !== 0) throw new Error("usage: npm run freelance -- next");
+    const queue = freelanceNext(listFreelanceJobs());
+    console.log("Operator suggestions only. Job amounts are not additional earnings; external actions require approval.");
+    if (!queue.length) console.log("No open freelance jobs.");
+    for (const job of queue) console.log(`${job.overdue ? "OVERDUE " : ""}${job.id} status=${job.status} due=${job.dueAt ?? "unset"} amountAtomic=${job.amountMicros} ${job.currency} next=${job.action}`);
   } else if (command === "list") {
     const status = args[0] as FreelanceJob["status"] | undefined;
     for (const job of listFreelanceJobs(status)) console.log(`${job.status.toUpperCase()} ${job.id} ${job.platform} ${job.title} amountAtomic=${job.amountMicros}`);
   } else {
-    console.log("usage: npm run freelance -- add ... | transition <id> <status> [payment-ref] | artifacts <id> --write-mode --confirm <ref>... | review <id> <status> | reconcile <id> <payment-ref> | list [status]");
+    console.log("usage: npm run freelance -- add ... | transition <id> <status> [payment-ref] | artifacts <id> --write-mode --confirm <ref>... | review <id> <status> | reconcile <id> <payment-ref> | list [status] | next");
   }
 } catch (error) {
   console.error("freelance command failed:", safeErrorMessage(error));

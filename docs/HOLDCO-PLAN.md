@@ -126,6 +126,10 @@ empties it. Changed references reset review; identical retries do not add audit
 events. Delivered, paid, and closed jobs cannot change references. The command
 does not read, upload, or send files, and its output includes counts rather than
 artifact contents. Reference changes and their audit event are transactional.
+`freelance next` lists suggested operator actions without transitioning jobs.
+Overdue accepted, in-progress, and review jobs come first; a delivery deadline
+does not imply overdue payment. Closed jobs are omitted. Job amounts remain
+separate from earnings, and suggestions never authorize external communication.
 Paid jobs must reconcile before closing. Reconciled payment references are
 immutable, and receipt reuse checks match the exact ledger job identity, amount,
 source, unit, and currency. Repeated reconciliation of the same paid job is a

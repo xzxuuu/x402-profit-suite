@@ -172,6 +172,8 @@ printed, or bundled.
 npm run ledger -- show
 npm run ledger -- earn seller 5 "reviewed Base revenue" payments
 npm run freelance -- list
+# Inspect next actions and overdue delivery work without changing job state
+npm run freelance -- next
 # Replace the complete deliverable reference list; changed refs require fresh review
 npm run freelance -- artifacts <job-id> --write-mode --confirm artifact:report-v2 artifact:readme-v2
 # Explicitly clear the list before delivery, if needed
