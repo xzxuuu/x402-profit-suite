@@ -138,6 +138,15 @@ export function setFreelanceReviewStatus(id: string, reviewStatus: FreelanceJob[
   });
 }
 
+/** Replace references at the current lifecycle state in one write transaction. */
+export function setFreelanceArtifacts(id: string, artifactRefs: string[]): FreelanceJob {
+  return withWriteTransaction((db) => {
+    const row = db.prepare("SELECT * FROM freelance_jobs WHERE id=?").get(id) as any;
+    if (!row) throw new Error("freelance job not found");
+    return transitionFreelanceJob(id, parseRow(row).status, { artifactRefs });
+  });
+}
+
 export function reconcileFreelancePayment(id: string, paymentRef: string): FreelanceJob {
   if (!/^[A-Za-z0-9:_-]{1,240}$/.test(paymentRef)) throw new Error("payment reference is invalid");
   return withWriteTransaction((db) => {

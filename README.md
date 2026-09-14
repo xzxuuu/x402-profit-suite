@@ -172,6 +172,10 @@ printed, or bundled.
 npm run ledger -- show
 npm run ledger -- earn seller 5 "reviewed Base revenue" payments
 npm run freelance -- list
+# Replace the complete deliverable reference list; changed refs require fresh review
+npm run freelance -- artifacts <job-id> --write-mode --confirm artifact:report-v2 artifact:readme-v2
+# Explicitly clear the list before delivery, if needed
+npm run freelance -- artifacts <job-id> --write-mode --confirm --clear
 # After manually confirming a payment, reconcile before closing a paid job
 npm run freelance -- reconcile <job-id> <public-payment-ref>
 npm run freelance -- transition <job-id> closed

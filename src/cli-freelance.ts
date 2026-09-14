@@ -1,5 +1,5 @@
 import { amountToMicros } from "./kernel/legacy.js";
-import { createFreelanceJob, listFreelanceJobs, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "./kernel/jobs.js";
+import { createFreelanceJob, listFreelanceJobs, reconcileFreelancePayment, setFreelanceArtifacts, setFreelanceReviewStatus, transitionFreelanceJob } from "./kernel/jobs.js";
 import type { FreelanceJob } from "./kernel/types.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 
@@ -18,6 +18,16 @@ try {
     if (!id || !status) throw new Error("usage: transition <job-id> <status> [public-payment-ref]");
     const job = transitionFreelanceJob(id, status, paymentRef ? { paymentRef } : {});
     console.log(`updated ${job.id} status=${job.status}`);
+  } else if (command === "artifacts") {
+    const [id, ...values] = args;
+    const flags = values.filter(value => value.startsWith("--"));
+    const refs = values.filter(value => !value.startsWith("--"));
+    if (!id || !/^[A-Za-z0-9:_-]{1,120}$/.test(id) || flags.some(flag => !["--write-mode", "--confirm", "--clear"].includes(flag)) || new Set(flags).size !== flags.length) throw new Error("usage: artifacts <job-id> --write-mode --confirm <ref>... | --clear");
+    if (!flags.includes("--write-mode") || !flags.includes("--confirm")) throw new Error("artifact changes require --write-mode and --confirm");
+    if (flags.includes("--clear") ? refs.length !== 0 : refs.length === 0) throw new Error("supply artifact references or --clear, not both");
+    if (refs.length > 50 || new Set(refs).size !== refs.length || refs.some(ref => !/^[A-Za-z0-9:_./-]{1,240}$/.test(ref))) throw new Error("artifact references must be valid, unique, and at most 50");
+    const job = setFreelanceArtifacts(id, refs);
+    console.log(`updated ${job.id} status=${job.status} review=${job.reviewStatus} artifacts=${job.artifactRefs.length}`);
   } else if (command === "review") {
     const id = args[0];
     const status = args[1] as FreelanceJob["reviewStatus"];
@@ -34,7 +44,7 @@ try {
     const status = args[0] as FreelanceJob["status"] | undefined;
     for (const job of listFreelanceJobs(status)) console.log(`${job.status.toUpperCase()} ${job.id} ${job.platform} ${job.title} amountAtomic=${job.amountMicros}`);
   } else {
-    console.log("usage: npm run freelance -- add ... | transition <id> <status> [payment-ref] | review <id> <status> | reconcile <id> <payment-ref> | list [status]");
+    console.log("usage: npm run freelance -- add ... | transition <id> <status> [payment-ref] | artifacts <id> --write-mode --confirm <ref>... | review <id> <status> | reconcile <id> <payment-ref> | list [status]");
   }
 } catch (error) {
   console.error("freelance command failed:", safeErrorMessage(error));

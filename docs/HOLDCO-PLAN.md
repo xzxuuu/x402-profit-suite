@@ -120,6 +120,12 @@ review to pending. Delivery requires approval of the current references, and
 delivered, paid, or closed jobs cannot replace those references. Each review
 round has its own append-only audit event; unchanged retries add no event.
 References alone do not verify file bytes or prove payment settlement.
+The local `freelance artifacts <id> --write-mode --confirm <ref>...` command
+replaces the entire reference list at the job's current state. `--clear` explicitly
+empties it. Changed references reset review; identical retries do not add audit
+events. Delivered, paid, and closed jobs cannot change references. The command
+does not read, upload, or send files, and its output includes counts rather than
+artifact contents. Reference changes and their audit event are transactional.
 Paid jobs must reconcile before closing. Reconciled payment references are
 immutable, and receipt reuse checks match the exact ledger job identity, amount,
 source, unit, and currency. Repeated reconciliation of the same paid job is a
