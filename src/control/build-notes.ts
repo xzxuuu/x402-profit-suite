@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-public-company-private-admin",
+    shippedAt: "2026-09-14",
+    title: "Public company, focused operating room",
+    summary: "Made the root a client and investor-facing company site, added a branded Cloudflare login handoff, and divided the private admin into six focused views behind exact origin path guards.",
+    commit: "ffa2e6a",
+    areas: ["brand", "workspace", "security"],
+  },
+  {
     id: "2026-09-14-minimal-workspace-overview",
     shippedAt: "2026-09-14",
     title: "Explicit workspace boundary",
