@@ -120,6 +120,10 @@ review to pending. Delivery requires approval of the current references, and
 delivered, paid, or closed jobs cannot replace those references. Each review
 round has its own append-only audit event; unchanged retries add no event.
 References alone do not verify file bytes or prove payment settlement.
+Paid jobs must reconcile before closing. Reconciled payment references are
+immutable, and receipt reuse checks match the exact ledger job identity, amount,
+source, unit, and currency. Repeated reconciliation of the same paid job is a
+no-op. Abandoned unpaid jobs can still close without creating earnings.
 
 ## Growth and security
 

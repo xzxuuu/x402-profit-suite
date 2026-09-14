@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
-import { createFreelanceJob, getFreelanceJob, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
+import { createFreelanceJob, getFreelanceJob, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
 
 test("freelance revisions require fresh review and repeated review rounds retain audit history", () => {
   resetDatabaseForTests();
@@ -34,6 +34,7 @@ test("freelance revisions require fresh review and repeated review rounds retain
   assert.ok(reviews.some(row => row.evidence_json.includes("fixture:readme-v4")));
   transitionFreelanceJob(job.id, "paid", { paymentRef: "synthetic-public-receipt" });
   assert.throws(() => transitionFreelanceJob(job.id, "paid", { artifactRefs: ["fixture:replacement"] }), /cannot be changed/);
+  reconcileFreelancePayment(job.id, "synthetic-public-receipt");
   transitionFreelanceJob(job.id, "closed");
   assert.throws(() => transitionFreelanceJob(job.id, "closed", { artifactRefs: ["fixture:replacement"] }), /cannot be changed/);
 });

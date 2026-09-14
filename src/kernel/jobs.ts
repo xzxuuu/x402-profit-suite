@@ -108,6 +108,8 @@ export function transitionFreelanceJob(id: string, status: FreelanceJob["status"
     const reviewStatus = artifactsChanged || (current.status === "review" && status === "in_progress") ? "pending" : current.reviewStatus;
     if (current.status === "review" && status === "delivered" && reviewStatus !== "approved") throw new Error("delivery requires an approved human review of the current artifacts");
     const paymentRef = metadata.paymentRef ?? current.paymentRef;
+    if (current.reconciliationStatus === "reconciled" && paymentRef !== current.paymentRef) throw new Error("reconciled payment reference cannot be changed");
+    if (current.status === "paid" && status === "closed" && current.reconciliationStatus !== "reconciled") throw new Error("paid job requires reconciliation before closing");
     if (status === "paid" && !paymentRef) throw new Error("paid job requires a public payment reference");
     if (paymentRef && !/^[A-Za-z0-9:_-]{1,240}$/.test(paymentRef)) throw new Error("payment reference is invalid");
     if (current.status === status && JSON.stringify(artifactRefs) === JSON.stringify(current.artifactRefs) && paymentRef === current.paymentRef) return current;
@@ -147,7 +149,7 @@ export function reconcileFreelancePayment(id: string, paymentRef: string): Freel
     if (current.paymentRef && current.paymentRef !== paymentRef) throw new Error("job payment reference conflicts with the existing reference");
     const externalRef = `freelance:${paymentRef}`;
     const existing = db.prepare("SELECT amount_micros, source, unit, currency, note FROM earns WHERE external_ref=?").get(externalRef) as { amount_micros: number; source: string; unit: string; currency: string; note: string } | undefined;
-    if (existing && (!existing.note.includes(`job:${id}`) || existing.amount_micros !== current.amountMicros || existing.source !== "freelance" || existing.unit !== "freelance" || existing.currency !== current.currency)) throw new Error("payment reference is already reconciled to another ledger entry");
+    if (existing && (existing.note !== `freelance job:${id} payment` || existing.amount_micros !== current.amountMicros || existing.source !== "freelance" || existing.unit !== "freelance" || existing.currency !== current.currency)) throw new Error("payment reference is already reconciled to another ledger entry");
     if (!existing) insertEarn(db, "freelance", current.amountMicros, `freelance job:${id} payment`, "freelance", externalRef, current.currency);
     const updatedAt = new Date().toISOString();
     db.prepare("UPDATE freelance_jobs SET payment_ref=?, reconciliation_status='reconciled', updated_at=? WHERE id=?").run(paymentRef, updatedAt, id);

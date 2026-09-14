@@ -167,6 +167,9 @@ printed, or bundled.
 npm run ledger -- show
 npm run ledger -- earn seller 5 "reviewed Base revenue" payments
 npm run freelance -- list
+# After manually confirming a payment, reconcile before closing a paid job
+npm run freelance -- reconcile <job-id> <public-payment-ref>
+npm run freelance -- transition <job-id> closed
 npm run security -- list
 npm run labs -- list
 npm run desk -- list
