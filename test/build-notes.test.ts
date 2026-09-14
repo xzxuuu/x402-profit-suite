@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { listBuildNotes } from "../src/control/build-notes.js";
 
 test("build notes are bounded, unique, newest-first release metadata", () => {
-  const notes = listBuildNotes(3);
-  assert.equal(notes.length, 3);
+  const notes = listBuildNotes(50);
+  assert.ok(notes.length >= 3);
   assert.deepEqual(notes.map((note) => note.shippedAt), [...notes.map((note) => note.shippedAt)].sort().reverse());
   assert.equal(new Set(notes.map((note) => note.id)).size, notes.length);
   for (const note of notes) {
@@ -17,6 +17,7 @@ test("build notes are bounded, unique, newest-first release metadata", () => {
   }
   notes[0].areas.push("fixture");
   assert.ok(!listBuildNotes(1)[0].areas.includes("fixture"));
+  assert.equal(listBuildNotes(3).length, 3);
   assert.throws(() => listBuildNotes(0), /limit/);
   assert.throws(() => listBuildNotes(51), /limit/);
 });

@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-audit-timeline",
+    shippedAt: "2026-09-14",
+    title: "Payload-free audit timeline",
+    summary: "Added a bounded lifecycle timeline and read-only CLI without exposing event payloads, evidence references, idempotency keys, or internal identifiers.",
+    commit: "d5de1df",
+    areas: ["audit", "workspace", "security"],
+  },
+  {
     id: "2026-09-14-api-performance",
     shippedAt: "2026-09-14",
     title: "Catalog API performance",
