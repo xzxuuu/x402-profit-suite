@@ -141,6 +141,11 @@ no simulated or real trading profits are produced. See
 
 ## Unit map
 
+Local Algorand challenge preparation is documented in
+[`docs/ALGORAND-CHALLENGE.md`](docs/ALGORAND-CHALLENGE.md). Its synthetic README
+report demo (`npx tsx src/challenge/demo.ts`) performs no network or payment
+operations. The challenge prototype is not connected to a public route.
+
 - `kernel` — policy, migrations, evidence, accounting, locks.
 - `payments` — Base x402 routes, meter/product reconciliation, settlement
   receipts.
