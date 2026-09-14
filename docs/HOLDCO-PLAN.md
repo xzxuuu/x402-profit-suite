@@ -94,6 +94,7 @@ npm run proposals -- execute <id>
 npm run proposals -- expire
 npm run notes
 npm run audit -- list 20
+npm run evidence -- list 20
 npm run reconcile -- base <verified-base-transaction-hash>
 ```
 
@@ -125,6 +126,11 @@ Data services remain the source primitives. Reviewed artifacts carry schema
 version, sources, retrieval time, freshness, disclaimer, content hash,
 deterministic fixture reference, and delivery format. Existing API response
 shapes are not changed.
+
+Routine workspace review uses a minimized artifact projection: unit, kind,
+schema version, retention, recorded time, and content hash. Artifact paths,
+arbitrary metadata, internal IDs, and contents remain outside the overview.
+The stored hash is recorded identity, not a live revalidation of file bytes.
 
 Freelance jobs use:
 

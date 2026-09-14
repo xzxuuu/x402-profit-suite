@@ -7,7 +7,7 @@ import { PRICES } from "../config.js";
 import { meterSummary } from "../meter.js";
 import { listUnitStates } from "../kernel/unit-state.js";
 import { approvalFor, approveProposal, getProposal, listProposals, rejectProposal } from "../kernel/proposals.js";
-import { executeLocalProposal, listArtifacts } from "../kernel/artifacts.js";
+import { executeLocalProposal } from "../kernel/artifacts.js";
 import { safeErrorMessage } from "../kernel/log-safe.js";
 import { ensureProductCatalog, listProducts } from "../kernel/catalog.js";
 import { listFreelanceJobs } from "../kernel/jobs.js";
@@ -20,6 +20,7 @@ import { getDatabase } from "../kernel/database.js";
 import { revenueOverview } from "../kernel/revenue.js";
 import { listBuildNotes } from "./build-notes.js";
 import { listAuditEvents } from "../kernel/audit.js";
+import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
 
 export function createOpsApp({ writeMode = false, port = 8403, remote = false } = {}) {
 if (remote && writeMode) throw new Error("Remote workspace cannot enable writes");
@@ -99,7 +100,7 @@ app.get("/workspace-api/overview", (_req, res) => {
     paymentMetrics: paymentMetrics(),
     units: listUnitStates().map(({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion }) => ({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion })),
     proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),
-    artifacts: listArtifacts().slice(0, 20),
+    artifactSummaries: listArtifactSummaries(),
     products: listProducts(),
     freelance: listFreelanceJobs().slice(0, 50),
     freelanceNext: freelanceNext(listFreelanceJobs()).slice(0, 20),

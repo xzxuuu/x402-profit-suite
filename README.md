@@ -120,6 +120,7 @@ npm run proposals -- execute <proposal-id>
 npm run proposals -- expire
 npm run notes
 npm run audit -- list 20
+npm run evidence -- list 20
 
 # Revenue reconciliation uses a verified public Base transaction and rejects duplicates
 npm run reconcile -- base <base-transaction-hash>
@@ -136,6 +137,11 @@ verified settlements or recorded earnings.
 The recent audit trail shows only bounded lifecycle metadata. Event payloads,
 evidence references, idempotency keys, and internal identifiers remain outside
 the homepage and the `audit-summary-v1` CLI output.
+The evidence library replaces full artifact records in the overview with
+content-addressed summaries. It retains unit, kind, schema, retention, time,
+and SHA-256 while excluding paths, arbitrary metadata, internal IDs, and file
+contents. A stored hash identifies the recorded artifact; it does not prove
+that current file bytes were revalidated.
 All displayed records use text rendering; no external fonts or scripts load.
 Its accounting view preserves six-decimal precision and shows current freelance
 amounts alongside the next-action queue. Job values and request counts (including

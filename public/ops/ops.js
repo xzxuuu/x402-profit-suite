@@ -99,6 +99,18 @@
         audit.append(row);
       }
     }
+    const evidence = byId("artifact-summaries");
+    if (evidence) {
+      evidence.replaceChildren();
+      if (!value.artifactSummaries?.length) evidence.append(element("p", "empty", "No artifact evidence has been recorded yet."));
+      for (const artifact of value.artifactSummaries || []) {
+        const card = element("article", "evidence-card");
+        const head = element("div", "evidence-head");
+        head.append(element("h3", "", human(artifact.kind)), element("span", artifact.retention === "active" ? "status" : "status stopped", human(artifact.retention)));
+        card.append(head, element("p", "muted", human(artifact.unitId) + " · Schema " + artifact.schemaVersion + " · " + date(artifact.createdAt)), element("small", "hash-label", "Stored SHA-256"), element("code", "evidence-hash", artifact.sha256));
+        evidence.append(card);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -141,7 +153,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "audit-events", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }
