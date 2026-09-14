@@ -19,6 +19,7 @@ import { paymentMetrics } from "../kernel/payments.js";
 import { getDatabase } from "../kernel/database.js";
 import { revenueOverview } from "../kernel/revenue.js";
 import { listBuildNotes } from "./build-notes.js";
+import { listAuditEvents } from "../kernel/audit.js";
 
 export function createOpsApp({ writeMode = false, port = 8403, remote = false } = {}) {
 if (remote && writeMode) throw new Error("Remote workspace cannot enable writes");
@@ -107,6 +108,7 @@ app.get("/workspace-api/overview", (_req, res) => {
     paperPositions: listPaperPositions().slice(0, 50),
     locks: listJobLocks(),
     buildNotes: listBuildNotes(),
+    recentEvents: listAuditEvents(),
   });
 });
 

@@ -87,6 +87,18 @@
         performance.append(card);
       }
     }
+    const audit = byId("audit-events");
+    if (audit) {
+      audit.replaceChildren();
+      if (!value.recentEvents?.length) audit.append(element("p", "empty", "No lifecycle events have been recorded yet."));
+      for (const event of value.recentEvents || []) {
+        const row = element("article", "audit-event");
+        const body = element("div", "audit-body");
+        body.append(element("h3", "", human(event.action)), element("p", "muted", human(event.actor) + " · " + human(event.outcome) + " · " + date(event.createdAt)));
+        row.append(element("span", ["failed", "rejected"].includes(event.outcome) ? "audit-mark stopped" : "audit-mark"), body, element("span", "tag", human(event.unitId)));
+        audit.append(row);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -129,7 +141,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "audit-events", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }

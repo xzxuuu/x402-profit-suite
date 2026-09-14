@@ -72,6 +72,11 @@ console uses a per-process in-memory session cookie, same-origin POST checks,
 proposal hashes, expiry validation, and idempotency keys. The public Express
 server does not expose the console or its mutation endpoints.
 
+The console and `npm run audit` expose a bounded, newest-first lifecycle
+timeline. Its projection omits payloads, evidence references, idempotency keys,
+and event identifiers so routine review does not unnecessarily spread internal
+details. The append-only source events remain unchanged in SQLite.
+
 Commands:
 
 ```text
@@ -88,6 +93,7 @@ npm run proposals -- reject <id> --reason "..."
 npm run proposals -- execute <id>
 npm run proposals -- expire
 npm run notes
+npm run audit -- list 20
 npm run reconcile -- base <verified-base-transaction-hash>
 ```
 
