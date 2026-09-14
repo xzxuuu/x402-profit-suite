@@ -34,6 +34,18 @@
     [["Requests (includes probes)", traffic.requests ?? "—"], ["Successful requests", traffic.successful ?? "—"], ["Awaiting payment", revenue.attention?.awaitingPayment ?? "—"], ["Pending proposals", counts.pending_approval ?? 0]].forEach(([label, number]) => {
       const card = element("div", "metric"); card.append(element("small", "", label), element("strong", "", number)); target.append(card);
     });
+    const boundaries = byId("workspace-boundaries");
+    if (boundaries) {
+      boundaries.replaceChildren();
+      if (!value.workspaceBoundaries?.length) boundaries.append(element("p", "empty", "Operating boundary data is unavailable."));
+      for (const boundary of value.workspaceBoundaries || []) {
+        const card = element("article", "boundary-card");
+        const head = element("div", "boundary-head");
+        head.append(element("small", "", boundary.label), element("span", boundary.tone === "guarded" ? "status stopped" : "status", boundary.state));
+        card.append(head, element("p", "muted", boundary.detail));
+        boundaries.append(card);
+      }
+    }
     const revenueTarget = byId("revenue");
     if (revenueTarget) {
       revenueTarget.replaceChildren();
@@ -153,7 +165,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }

@@ -77,6 +77,15 @@ timeline. Its projection omits payloads, evidence references, idempotency keys,
 and event identifiers so routine review does not unnecessarily spread internal
 details. The append-only source events remain unchanged in SQLite.
 
+The homepage overview is a dedicated display DTO rather than a bundle of raw
+repository records. It includes only the fields rendered by the workspace and
+an operating-boundary projection for access, local writes, public payments, and
+financial execution. Job scopes, titles, acceptance criteria, amounts in the
+next-action queue, artifact paths and metadata, security targets, asset state,
+locks, unit budgets, and policy internals stay outside this response. Catalog
+metadata is synchronized once at process startup, so private GET handlers do
+not create or update control-plane records.
+
 Commands:
 
 ```text

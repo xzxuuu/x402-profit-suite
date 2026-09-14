@@ -21,6 +21,7 @@ import { createLimiter } from "./ratelimit.js";
 import { assertRuntimeDatabaseReady } from "./kernel/database.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 import { createOpsApp } from "./control/app.js";
+import { ensureProductCatalog } from "./kernel/catalog.js";
 import { accessVerifier, isPrivateWorkspaceHost, isPublicServicePath, privateAccessGate } from "./control/private-access.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
@@ -256,4 +257,5 @@ app.use("/api/", apiLimiter);
 
 await armX402();
 assertRuntimeDatabaseReady();
+ensureProductCatalog();
 app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));

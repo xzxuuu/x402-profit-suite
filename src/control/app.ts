@@ -2,25 +2,13 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
-import { loadLedger, summary } from "../ledger.js";
-import { PRICES } from "../config.js";
-import { meterSummary } from "../meter.js";
-import { listUnitStates } from "../kernel/unit-state.js";
 import { approvalFor, approveProposal, getProposal, listProposals, rejectProposal } from "../kernel/proposals.js";
 import { executeLocalProposal } from "../kernel/artifacts.js";
 import { safeErrorMessage } from "../kernel/log-safe.js";
-import { ensureProductCatalog, listProducts } from "../kernel/catalog.js";
+import { listProducts } from "../kernel/catalog.js";
 import { listFreelanceJobs } from "../kernel/jobs.js";
-import { freelanceNext } from "../kernel/freelance-next.js";
 import { listSecurityTargets } from "../kernel/security.js";
-import { listAssetLots, listPaperPositions } from "../kernel/assets.js";
-import { listJobLocks } from "../kernel/locks.js";
-import { paymentMetrics } from "../kernel/payments.js";
-import { getDatabase } from "../kernel/database.js";
-import { revenueOverview } from "../kernel/revenue.js";
-import { listBuildNotes } from "./build-notes.js";
-import { listAuditEvents } from "../kernel/audit.js";
-import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
+import { workspaceOverview } from "./overview.js";
 
 export function createOpsApp({ writeMode = false, port = 8403, remote = false } = {}) {
 if (remote && writeMode) throw new Error("Remote workspace cannot enable writes");
@@ -89,28 +77,7 @@ app.get("/", (_req, res) => {
 app.use(express.static(root, { index: false, dotfiles: "deny" }));
 
 app.get("/workspace-api/overview", (_req, res) => {
-  ensureProductCatalog();
-  const ledger = summary(loadLedger());
-  const proposals = listProposals();
-  res.json({
-    writeMode,
-    ledger,
-    revenue: revenueOverview(getDatabase()),
-    meter: meterSummary(PRICES),
-    paymentMetrics: paymentMetrics(),
-    units: listUnitStates().map(({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion }) => ({ id, name, mandate, status, defaultRisk, budgetMicros, killCriteria, policyVersion })),
-    proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),
-    artifactSummaries: listArtifactSummaries(),
-    products: listProducts(),
-    freelance: listFreelanceJobs().slice(0, 50),
-    freelanceNext: freelanceNext(listFreelanceJobs()).slice(0, 20),
-    securityTargets: listSecurityTargets().slice(0, 50),
-    assetLots: listAssetLots().slice(0, 50),
-    paperPositions: listPaperPositions().slice(0, 50),
-    locks: listJobLocks(),
-    buildNotes: listBuildNotes(),
-    recentEvents: listAuditEvents(),
-  });
+  res.json(workspaceOverview({ writeMode, remote }));
 });
 
 app.get("/workspace-api/proposals", (req, res) => {
@@ -120,7 +87,6 @@ app.get("/workspace-api/proposals", (req, res) => {
 
 app.get("/workspace-api/products", (_req, res) => {
   try {
-    ensureProductCatalog();
     res.json(listProducts());
   } catch (error) {
     res.status(500).json({ error: safeErrorMessage(error) });

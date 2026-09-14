@@ -1,12 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureProductCatalog } from "../src/kernel/catalog.js";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
 import { paymentMetrics } from "../src/kernel/payments.js";
 
 test("product performance is exact, catalog-bounded, and labels completed meter value separately", () => {
   resetDatabaseForTests();
-  ensureProductCatalog();
+  assert.equal((getDatabase().prepare("SELECT COUNT(*) AS count FROM product_catalog").get() as { count: number }).count, 0);
   const insert = getDatabase().prepare("INSERT INTO meter_events(id, ts, route, network, amount_micros, ok, ms, ref) VALUES (?, '2026-01-01', ?, 'eip155:8453', ?, ?, 1, '')");
   insert.run("success", "GET /api/github-stats", 0, 1);
   insert.run("success-micro", "GET /api/github-stats", 1, 1);

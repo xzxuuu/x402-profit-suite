@@ -1,5 +1,5 @@
 import { getDatabase } from "./database.js";
-import { listProducts } from "./catalog.js";
+import { PRODUCT_CATALOG } from "./catalog.js";
 
 export interface RouteMetrics {
   route: string;
@@ -25,7 +25,7 @@ function decimal(micros: bigint): string {
 
 /** Derive product-only operational metrics from append-only meter events. */
 export function paymentMetrics(): RouteMetrics[] {
-  const products = listProducts();
+  const products = PRODUCT_CATALOG;
   const productByRoute = new Map(products.map((product) => [product.route, product]));
   const rows = getDatabase().prepare("SELECT route, amount_micros, ok FROM meter_events ORDER BY route, ts, id").safeIntegers().all() as { route: string; amount_micros: bigint; ok: bigint }[];
   const byRoute = new Map(products.map((product) => [product.route, {

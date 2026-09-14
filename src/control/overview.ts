@@ -1,0 +1,69 @@
+import { NETWORKS } from "../config.js";
+import { getDatabase } from "../kernel/database.js";
+import { listUnitStates } from "../kernel/unit-state.js";
+import { listProposals } from "../kernel/proposals.js";
+import { listFreelanceJobs } from "../kernel/jobs.js";
+import { freelanceNext } from "../kernel/freelance-next.js";
+import { paymentMetrics } from "../kernel/payments.js";
+import { revenueOverview } from "../kernel/revenue.js";
+import { listAuditEvents } from "../kernel/audit.js";
+import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
+import { listBuildNotes } from "./build-notes.js";
+
+export interface WorkspaceBoundary {
+  id: string;
+  label: string;
+  state: string;
+  detail: string;
+  tone: "active" | "guarded";
+}
+
+/** Build the exact data transfer object consumed by the private homepage. */
+export function workspaceOverview({ writeMode = false, remote = false } = {}) {
+  const proposals = listProposals();
+  const jobs = listFreelanceJobs();
+  const publicNetwork = NETWORKS[0] === "eip155:8453" ? "Base mainnet only" : "Base testnet only";
+  const boundaries: WorkspaceBoundary[] = [
+    {
+      id: "workspace-access",
+      label: "Workspace access",
+      state: remote ? "Owner authenticated" : "Loopback only",
+      detail: remote ? "Cloudflare Access and origin verification protect this read-only view." : "The local console binds to 127.0.0.1.",
+      tone: "active",
+    },
+    {
+      id: "workspace-writes",
+      label: "Workspace writes",
+      state: writeMode ? "Local decisions enabled" : "Disabled",
+      detail: writeMode ? "Approved local actions still require exact hashes and idempotency keys." : "This workspace cannot mutate control-plane records.",
+      tone: writeMode ? "active" : "guarded",
+    },
+    {
+      id: "financial-execution",
+      label: "Financial execution",
+      state: "Disabled",
+      detail: "Trading, transfers, deposits, lending, bridging, and yield execution remain disabled.",
+      tone: "guarded",
+    },
+    {
+      id: "public-payments",
+      label: "Public payment rail",
+      state: publicNetwork,
+      detail: "Existing x402 products keep their current prices. Solana public payments remain disabled.",
+      tone: "active",
+    },
+  ];
+
+  return {
+    writeMode,
+    revenue: revenueOverview(getDatabase()),
+    paymentMetrics: paymentMetrics().map(({ route, productName, price, calls, successes, completionPct, meteredValueUsdc }) => ({ route, productName, price, calls, successes, completionPct, meteredValueUsdc })),
+    units: listUnitStates().map(({ id, name, mandate, status, defaultRisk }) => ({ id, name, mandate, status, defaultRisk })),
+    proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),
+    freelanceNext: freelanceNext(jobs).slice(0, 20).map(({ id, status, action, overdue, dueAt }) => ({ id, status, action, overdue, dueAt })),
+    artifactSummaries: listArtifactSummaries(),
+    recentEvents: listAuditEvents(),
+    buildNotes: listBuildNotes(),
+    workspaceBoundaries: boundaries,
+  };
+}

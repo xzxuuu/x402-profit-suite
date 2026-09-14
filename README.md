@@ -134,6 +134,13 @@ explicit loading/disconnection states. Product performance uses exact integer
 meter values and labels completed responses as operational evidence because
 probes can be counted; it does not present those values as independently
 verified settlements or recorded earnings.
+An operating-boundary panel makes workspace access, write mode, the public
+payment rail, and disabled financial execution visible beside the operating
+data. The overview response is an explicit display-only projection: it omits
+raw ledger state, catalog records, job scopes and titles, security targets,
+asset positions, process locks, policy internals, and other repository fields
+the homepage does not render. Product catalog synchronization runs once during
+process startup; overview and product reads do not write to SQLite.
 The recent audit trail shows only bounded lifecycle metadata. Event payloads,
 evidence references, idempotency keys, and internal identifiers remain outside
 the homepage and the `audit-summary-v1` CLI output.
