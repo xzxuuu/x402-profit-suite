@@ -14,14 +14,31 @@ builds on BH's existing README service and private accounting system.
 The local prototype detects installation, usage, configuration, testing, and
 license signals. It ignores fenced examples and HTML comments. This is a
 heuristic triage report, not a security audit or certification. It does not
-verify that commands work. Commit identity and retrieval time remain explicitly
-caller-supplied and unverified until a bounded source adapter is implemented.
+verify that commands work. The pure builder labels supplied provenance as
+unverified; the GitHub adapter adds separately identified acquisition evidence.
 
 Run the synthetic demo without a server, wallet, database, or network:
 
 ```sh
 npx tsx src/challenge/demo.ts
 ```
+
+The read-only acquisition command can now produce a report from a public GitHub
+repository at an exact commit:
+
+```sh
+npx tsx src/challenge/fetch-report.ts <owner/repo> <full-lowercase-commit-sha>
+```
+
+It makes two unauthenticated GETs to api.github.com, with a shared 10-second
+deadline, a 512 KiB response limit, redirect refusal, and a 256 KiB decoded
+README limit. It checks commit identity reported by GitHub, canonical Base64,
+byte count, UTF-8, and the Git blob SHA. It does not download returned URLs,
+follow README links, execute source text, or fetch repository license metadata.
+The acquisition evidence is API-observed, not independent commit-tree proof.
+Raw source text and remote errors are excluded from CLI output. GitHub's public
+rate limit applies. The original synthetic product provenance remains distinct
+from the acquisition evidence.
 
 Demo narrative: inspect the missing configuration/testing/license findings;
 add those sections in a synthetic fixture; rerun the report; show changed
@@ -61,9 +78,9 @@ Sources:
 1. Pin and test an isolated official AVM dependency set. Verify extension/API
    compatibility, amount encoding, exact network/asset/recipient binding,
    failed settlements, replay behavior, and sanitized errors using fixtures.
-2. Implement bounded GitHub snapshot retrieval: fixed host, redirect refusal,
-   time/body limits, exact resolved commit, source/license evidence, and no
-   arbitrary source URLs. Keep the legacy Base response unchanged.
+2. Bounded GitHub retrieval is implemented for an explicitly supplied commit.
+   Before launch, decide whether branch resolution and separate license evidence
+   justify additional requests. The legacy Base retrieval remains unchanged.
 3. Connect the product to the official middleware only after those tests pass.
    Specify how settled-but-failed deliveries are audited and recovered.
 4. Prepare the exact Railway service/domain, recipient public address, chosen
