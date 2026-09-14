@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-evidence-library",
+    shippedAt: "2026-09-14",
+    title: "Data-minimized evidence library",
+    summary: "Replaced full artifact records in the workspace overview with content-addressed summaries that omit paths, arbitrary metadata, contents, and internal IDs.",
+    commit: "266cc34",
+    areas: ["data", "workspace", "security"],
+  },
+  {
     id: "2026-09-14-audit-timeline",
     shippedAt: "2026-09-14",
     title: "Payload-free audit timeline",
