@@ -1,16 +1,17 @@
 # Private bh.dev workspace
 
 The owner requested remote private access to the existing BH workspace. The
-Railway service uses one custom domain, `bh.dev`, for an authenticated,
-read-only console and the existing public API. The owner approved replacing
+Railway service uses one custom domain, `bh.dev`, for a public company site, an
+authenticated read-only console at `/admin/`, and the existing public API. The owner approved replacing
 `api.bh.dev` to fit the trial's one-custom-domain limit. Clients must migrate
 from `https://api.bh.dev/api/...` to `https://bh.dev/api/...` after cutover.
 
 ## Access boundary
 
-Cloudflare Access protects `bh.dev` with one Allow policy for the owner's exact
-email. A separate, more-specific public-services application bypasses Access
-only for `/api/*`, `/health`, `/pricing`, `/stats`, and `/paywall.js`.
+Cloudflare Access protects `/admin*` and `/workspace-api*` with one Allow policy
+for the owner's exact email. The root site and `/login` are public. Existing
+public services remain available at `/api/*`, `/health`, `/pricing`, `/stats`,
+and `/paywall.js`.
 The owner application must never have Everyone, domain-wide, Bypass, or
 service-token rules. Use the existing Cloudflare identity provider for owner
 sign-in. Any login credentials or codes are entered by the owner in the browser,
@@ -25,10 +26,10 @@ origin with a forged Host. Invalid or absent configuration returns 503; invalid
 or absent identity returns 403. Verification failures never print assertions.
 
 Private data and local mutation endpoints use `/workspace-api/*`, never `/api/*`.
-The application uses an exact allowlist of the seven existing paid routes and
-four supporting public paths. Unknown or ambiguous paths on `bh.dev` require
-authentication even if the gateway exception is broader. The existing paywall
-bundle remains public so buyers can load the browser payment interface.
+Private browser assets use `/admin/*`. Railway applies origin JWT verification
+to both prefixes and keeps legacy `/identity`, `/ledger`, and `/risk` paths
+behind the same gate so the routing change cannot expose them. The existing
+paywall bundle remains public so buyers can load the browser payment interface.
 
 The remote console accepts only GET and HEAD. Local proposal approval and
 execution remain available exclusively through the localhost console/CLI.
@@ -38,8 +39,10 @@ a side effect of an import. The localhost session value is no longer logged.
 
 ## Configuration and rollout
 
-1. Create a Cloudflare Access self-hosted application for exactly `bh.dev`,
-   covering all paths, with the owner-only email policy and a 30-minute session.
+1. Configure the Cloudflare Access self-hosted application for the two specific
+   paths `bh.dev/admin*` and `bh.dev/workspace-api*`, with the owner-only email
+   policy and a 30-minute session. Both path rules must share the application
+   audience used by Railway verification.
 2. Set these non-secret Railway configuration values for that application:
    `OPS_ACCESS_TEAM` (team slug), `OPS_ACCESS_AUDIENCE` (application AUD), and
    `OPS_OWNER_EMAIL` (sole owner). These are identifiers, not access credentials.
@@ -51,16 +54,29 @@ a side effect of an import. The localhost session value is no longer logged.
 4. Point the apex Cloudflare record to that Railway domain with proxy enabled.
    Cloudflare is an identity gateway, not a second application host. Railway
    remains the deployment boundary. Never remove Access to troubleshoot access.
-5. Verify anonymous `bh.dev` requests reach sign-in and cannot obtain assets or
-   data; direct-origin requests with Host `bh.dev` and no valid assertion fail.
-   Verify owner sign-in renders real production data. The owner completes any
+5. Verify anonymous `/` and `/login` requests render public pages; anonymous
+   `/admin/` and `/workspace-api/overview` requests reach sign-in and cannot
+   obtain assets or data. Direct-origin requests with Host `bh.dev` and no valid
+   assertion fail. Verify owner sign-in renders real production data. The owner completes any
    login challenge. Do not collect cookies or tokens to test authenticated APIs.
-6. Verify public health, pricing, stats, and the private homepage; do not call
+6. Verify public health, pricing, stats, root, login, and the private admin; do not call
    paid routes. A green deployment alone does not prove owner sign-in works.
 
 If configuration is incomplete, leave access denied and report the missing
 step. Revert to the preceding commit to remove remote serving; never bypass
-the identity gate as a rollback. Keep Cloudflare Access protecting the hostname.
+the identity gate as a rollback. Keep Cloudflare Access protecting both private path prefixes.
+
+## Authentication decision
+
+The public `/login` page does not collect credentials. Its only action enters
+Cloudflare Access, which issues the assertion Railway verifies. Sign-In with
+Ethereum is deferred. A production SIWE flow would add nonce issuance and
+single-use storage, exact domain and URI checks, signature verification,
+allowlisted owner-address authorization, secure sessions, logout, rate limits,
+and remote POST endpoints. For a sole owner this duplicates the established
+email identity boundary without adding a distinct authorization requirement.
+Reconsider SIWE if a future client portal needs wallet-native identities or if
+an owner-controlled address is deliberately required as a second factor.
 
 ## Review coverage
 

@@ -33,35 +33,42 @@
     if (!href) return;
     const card = document.createElement("div");
     card.className = "card";
-    const copy = document.createElement("div");
-    const code = document.createElement("code");
-    code.textContent = meta.description;
-    copy.append(code, document.createElement("br"));
+    const head = document.createElement("div");
+    head.className = "product-head";
+    const description = document.createElement("strong");
+    description.textContent = meta.description;
     const hint = document.createElement("span");
-    hint.style.color = "var(--mut)";
-    hint.style.fontSize = "14px";
+    hint.className = "route";
     hint.textContent = route;
     const amount = document.createElement("span");
     amount.className = "price";
     amount.textContent = String(price);
-    copy.append(hint, document.createTextNode(" "), amount);
+    head.append(description, amount);
     const link = document.createElement("a");
-    link.className = "btn";
+    link.className = "try";
     link.href = href;
-    link.textContent = "Try it \u2192";
-    card.append(copy, link);
+    link.textContent = "Open paid endpoint \u2192";
+    card.append(head, hint, link);
     container.append(card);
   }
   fetch("/pricing").then((response) => response.json()).then((pricing) => {
     const cards = document.getElementById("cards");
     if (cards) {
+      cards.replaceChildren();
       for (const [route, price] of Object.entries(pricing.prices ?? {})) addCard(cards, route, price);
     }
     const networks = document.getElementById("n");
     if (networks) networks.textContent = (pricing.networks ?? []).map(String).join(" \xB7 ");
   }).catch(() => void 0);
   fetch("/stats").then((response) => response.json()).then((stats) => {
-    const output = document.getElementById("s");
-    if (output) output.textContent = JSON.stringify(stats, null, 2);
-  }).catch(() => void 0);
+    const calls = document.getElementById("calls");
+    const metered = document.getElementById("metered");
+    const note = document.getElementById("stats-note");
+    if (calls) calls.textContent = Number.isSafeInteger(stats.calls) ? Number(stats.calls).toLocaleString() : "\u2014";
+    if (metered) metered.textContent = Number.isFinite(Number(stats.revenueUsdc)) ? Number(stats.revenueUsdc).toLocaleString(void 0, { maximumFractionDigits: 6 }) + " USDC" : "\u2014";
+    if (note) note.textContent = "Live public meter \xB7 request activity is not a customer or earnings count.";
+  }).catch(() => {
+    const note = document.getElementById("stats-note");
+    if (note) note.textContent = "Public operating signals are temporarily unavailable.";
+  });
 })();

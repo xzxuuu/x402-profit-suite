@@ -47,3 +47,14 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["workspace-boundaries"]), /Unavailable/);
   assert.equal(ids.refresh.disabled, false);
 });
+
+test("operator workspace defines six focused navigation views", () => {
+  const html = readFileSync("public/ops/index.html", "utf8");
+  const source = readFileSync("public/ops/ops.js", "utf8");
+  for (const view of ["overview", "revenue", "work", "governance", "evidence", "system"]) {
+    assert.match(html, new RegExp('data-view="' + view + '"'));
+    assert.match(html, new RegExp('data-view-target="' + view + '"'));
+  }
+  assert.match(source, /selectView/);
+  assert.match(source, /history\.replaceState/);
+});

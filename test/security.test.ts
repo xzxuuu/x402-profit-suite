@@ -577,6 +577,8 @@ test("secret-bearing diagnostics are redacted and production is statically fail-
 test("shipped browser assets have no runtime CDN, inline executable script, or unsafe HTML sink", () => {
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
   const indexHtml = readFileSync(path.join(root, "public/index.html"), "utf8");
+  const loginHtml = readFileSync(path.join(root, "public/login.html"), "utf8");
+  const opsHtml = readFileSync(path.join(root, "public/ops/index.html"), "utf8");
   const indexSource = readFileSync(path.join(root, "src/client/index.ts"), "utf8");
   const paywallSource = readFileSync(path.join(root, "src/client/paywall.ts"), "utf8");
   const paywallServerSource = readFileSync(path.join(root, "src/paywall.ts"), "utf8");
@@ -588,6 +590,10 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   const paywallBundle = readFileSync(path.join(root, "public/paywall.js"), "utf8");
   assert.match(indexHtml, /<script src="\/index\.js" defer><\/script>/);
   assert.doesNotMatch(indexHtml, /<script(?! src=)[^>]*>/i);
+  assert.doesNotMatch(loginHtml, /<script/i);
+  assert.match(loginHtml, /href="\/admin\/"/);
+  assert.match(opsHtml, /<script src="ops\.js" defer><\/script>/);
+  assert.doesNotMatch(opsHtml, /<script(?! src=)[^>]*>/i);
   assert.doesNotMatch(`${indexSource}\n${paywallSource}\n${indexBundle}\n${paywallBundle}`, /cdn\.jsdelivr|javascript:/i);
   assert.doesNotMatch(`${indexBundle}\n${paywallBundle}`, /CDP_API_KEY|EVM_PRIVATE_KEY|SOL_PAYER_KEY|process\.env/);
   assert.doesNotMatch(indexSource, /innerHTML/);

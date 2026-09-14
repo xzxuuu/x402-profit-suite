@@ -22,7 +22,7 @@ import { assertRuntimeDatabaseReady } from "./kernel/database.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 import { createOpsApp } from "./control/app.js";
 import { ensureProductCatalog } from "./kernel/catalog.js";
-import { accessVerifier, isPrivateWorkspaceHost, isPublicServicePath, privateAccessGate } from "./control/private-access.js";
+import { accessVerifier, isPrivateWorkspaceHost, isPrivateWorkspacePath, privateAccessGate } from "./control/private-access.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 
@@ -43,7 +43,7 @@ privateApp.use(privateAccessGate(verifyPrivateAccess));
 privateApp.use(createOpsApp({ remote: true }));
 privateApp.use((_req, res) => res.status(404).end());
 app.use((req, res, next) => {
-  if (isPrivateWorkspaceHost(req.get("host")) && !isPublicServicePath(req.path)) privateApp(req, res, next);
+  if (isPrivateWorkspaceHost(req.get("host")) && isPrivateWorkspacePath(req.path)) privateApp(req, res, next);
   else next();
 });
 app.use(cors());
@@ -91,6 +91,7 @@ app.use(globalLimiter); // global abuse throttle
 // files out of the public Express surface even though the Docker image carries
 // the shared public directory.
 app.use("/ops", (_req, res) => res.status(404).end());
+app.get("/login", (_req, res) => res.sendFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "login.html")));
 app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public")));
 
 // ---- free routes ----

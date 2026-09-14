@@ -1,7 +1,7 @@
 # Codex security review — closure and operating boundary
 
 Repo: private. Stack: Node 22 + TypeScript + Express 4 + x402 v2, Railway
-volume, SQLite kernel. Live: `https://api.bh.dev`, Base only. No Solana public
+volume, SQLite kernel. Live: `https://bh.dev`, Base only. No Solana public
 payment path.
 
 ## Closure state
@@ -26,8 +26,10 @@ paths and prices are unchanged.
 
 ## Regression scope
 
-Owner-requested boundary extension: `bh.dev` supports remote read-only workspace
-access behind Cloudflare Access and independent origin JWT verification.
+Owner-requested boundary extension: `bh.dev/admin/*` and
+`bh.dev/workspace-api/*` support remote read-only workspace access behind
+Cloudflare Access and independent origin JWT verification. The root company
+site and branded `/login` handoff are public.
 See `docs/PRIVATE-WORKSPACE.md` for gates and rollout evidence requirements.
 The public API host retains its existing payment and ingress boundary.
 
@@ -50,7 +52,7 @@ The public API host retains its existing payment and ingress boundary.
    `trust proxy 1` is preserved for Railway-only ingress.
 7. Control plane: local writes only, read-only by default, exact proposal hash,
    approval/expiry/idempotency checks, no financial execution, no arbitrary URL
-   connector, and no public admin route. The homepage overview uses an explicit
+   connector, and no public admin route. The admin overview uses an explicit
    field allowlist, and its GET handlers perform no catalog synchronization or
    other database writes.
 

@@ -54,8 +54,16 @@ export function isPrivateWorkspaceHost(host: string | undefined): boolean {
   return /^(bh\.dev)(:443)?$/i.test(host ?? "");
 }
 
-// Exact public exceptions. All other bh.dev paths require owner identity.
-// Private handlers must never live beneath /api, including in the local app.
+/** Private routes protected at both Cloudflare and the Railway origin. */
+export function isPrivateWorkspacePath(path: string): boolean {
+  const normalized = path.toLowerCase();
+  return normalized === "/admin" || normalized.startsWith("/admin/")
+    || normalized === "/workspace-api" || normalized.startsWith("/workspace-api/")
+    || /^\/(?:identity|ledger|risk)\/?$/.test(normalized);
+}
+
+// Exact public service endpoints. Private handlers must never live beneath
+// /api, including in the local app.
 export function isPublicServicePath(path: string): boolean {
   return [
     "/api/summarize", "/api/github-stats", "/api/signal-pack", "/api/readme-audit",

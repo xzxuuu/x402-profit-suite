@@ -5,7 +5,7 @@
 - Units: holdco 0.07 / payments 0.02 · No spends · No open trades (FLAT) · No open claims
 
 ## Live assets
-- Canonical: https://api.bh.dev (cert VALID, Base-only production, custom domain verified)
+- Canonical: https://bh.dev (public company site, Base-only API, private `/admin/`)
 - Fallback: https://x402-profit-suite-production.up.railway.app (Railway authed itsdankk@gmail.com)
 - Data persists on Railway volume `/app/data` (seeded from repo on first boot)
 - Repo: https://github.com/xzxuuu/x402-profit-suite (PRIVATE, main pushed)

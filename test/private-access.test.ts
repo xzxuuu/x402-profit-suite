@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPair, SignJWT, exportJWK, createLocalJWKSet } from "jose";
-import { accessVerifier, privateAccessGate, isPrivateWorkspaceHost, isPublicServicePath } from "../src/control/private-access.js";
+import { accessVerifier, privateAccessGate, isPrivateWorkspaceHost, isPrivateWorkspacePath, isPublicServicePath } from "../src/control/private-access.js";
 import { readFileSync } from "node:fs";
 import { createOpsApp } from "../src/control/app.js";
 
@@ -61,7 +61,9 @@ test("private gate fails closed, never trusts email headers, and denies all writ
 
 test("single-domain routing keeps private data outside public API exceptions", () => {
   for (const path of ["/api/github-stats", "/api/summarize-batch", "/health", "/pricing", "/stats", "/paywall.js"]) assert.equal(isPublicServicePath(path), true);
-  for (const path of ["/", "/ops.js", "/ops.css", "/workspace-api/overview", "/workspace-api/proposals", "/api", "/api-private/overview", "/API/overview", "/api%2foverview", "/api/../ops/index.html", "/api/overview", "/health/private", "/ledger", "/risk"]) assert.equal(isPublicServicePath(path), false);
+  for (const path of ["/", "/login", "/admin", "/workspace-api/overview", "/api", "/api-private/overview", "/API/overview", "/api%2foverview", "/api/../ops/index.html", "/api/overview", "/health/private", "/ledger", "/risk"]) assert.equal(isPublicServicePath(path), false);
+  for (const path of ["/admin", "/admin/", "/ADMIN/ops.js", "/workspace-api", "/Workspace-API/overview", "/identity", "/IDENTITY/", "/ledger", "/ledger/", "/risk", "/RISK/"]) assert.equal(isPrivateWorkspacePath(path), true);
+  for (const path of ["/", "/login", "/index.js", "/api/github-stats", "/administrator", "/workspace-api-public"]) assert.equal(isPrivateWorkspacePath(path), false);
   const app = readFileSync("src/control/app.ts", "utf8");
   const ui = readFileSync("public/ops/ops.js", "utf8");
   assert.ok(!app.includes('"/api/'));

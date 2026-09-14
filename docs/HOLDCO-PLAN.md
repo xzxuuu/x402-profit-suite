@@ -62,9 +62,11 @@ route, payment rail, or pricing change is introduced by the kernel.
 
 ## Control plane
 
-The owner-authorized private `bh.dev` frontend extends read access remotely
-through Cloudflare Access with origin JWT verification. It remains read-only
-and shares the existing Railway database. See `docs/PRIVATE-WORKSPACE.md`.
+The public `bh.dev` root describes the company, operating model, portfolio, and
+live products. The branded `/login` page hands the sole owner to the private
+`/admin/` frontend, which extends read access remotely through Cloudflare Access
+with origin JWT verification. It remains read-only and shares the existing
+Railway database. See `docs/PRIVATE-WORKSPACE.md`.
 
 `npm run ops` starts a separate local console on `127.0.0.1:8403`, read-only by
 default. `npm run ops -- --write-mode` enables local approval mutations. The
@@ -77,8 +79,10 @@ timeline. Its projection omits payloads, evidence references, idempotency keys,
 and event identifiers so routine review does not unnecessarily spread internal
 details. The append-only source events remain unchanged in SQLite.
 
-The homepage overview is a dedicated display DTO rather than a bundle of raw
-repository records. It includes only the fields rendered by the workspace and
+The admin is divided into Overview, Revenue, Work, Governance, Evidence, and
+System views so each operating question has a focused surface. Its overview is
+a dedicated display DTO rather than a bundle of raw repository records. It
+includes only the fields rendered by the workspace and
 an operating-boundary projection for access, local writes, public payments, and
 financial execution. Job scopes, titles, acceptance criteria, amounts in the
 next-action queue, artifact paths and metadata, security targets, asset state,

@@ -1,21 +1,32 @@
 # bh.dev custom domain (Cloudflare → Railway)
 
-Goal: `api.bh.dev` → Railway service `x402-profit-suite`.
+`bh.dev` is the sole production custom domain for the Railway service
+`x402-profit-suite`. Cloudflare proxies the apex record to Railway with Full
+(Strict) TLS. `api.bh.dev` is retired.
 
-## In Cloudflare (bh.dev zone)
-1. DNS → record: Type `CNAME`, Name `api`, Target
-   `x402-profit-suite-production.up.railway.app`, Proxy OFF (grey cloud, DNS-only).
-   Railway cannot validate ownership or issue certs through the orange proxy.
-2. SSL/TLS mode: Full (Strict).
-3. Apex: Railway free plan allows ONE custom domain per service, so `bh.dev`
-   cannot attach as a second domain. Options: (a) upgrade Railway, or (b) free
-   Cloudflare Redirect Rule: `bh.dev/*` → `https://api.bh.dev/:splat` (301).
-   Landing lives at `/` so api host serves it fine.
+Public paths:
 
-## In Railway (project beff227e-1237-493c-a074-14f3cbda0d1f)
-Service `x402-profit-suite` → custom domain `api.bh.dev` attached via CLI.
-Verify:
+- `/` — company and portfolio site
+- `/login` — branded handoff to owner authentication
+- `/api/*` — existing Base x402 products
+- `/health`, `/pricing`, `/stats`, `/paywall.js` — existing public support paths
+
+Private paths:
+
+- `/admin*` — owner operating-room assets
+- `/workspace-api*` — owner read-only workspace data
+
+Cloudflare Access applies the exact owner-email policy to both private path
+prefixes. Railway independently validates the shared application assertion and
+rejects remote mutation methods. Keep the two paths in one Access application
+so they share the audience configured in `OPS_ACCESS_AUDIENCE`.
+
+Read-only verification:
+
 ```bash
-curl -s https://api.bh.dev/health
-curl -s https://api.bh.dev/identity
+curl -s https://bh.dev/health
+curl -s https://bh.dev/pricing
+curl -s https://bh.dev/stats
+curl -I https://bh.dev/
+curl -I https://bh.dev/admin/
 ```

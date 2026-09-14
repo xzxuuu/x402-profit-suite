@@ -9,6 +9,20 @@
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   let refreshing = false;
+  const viewNames = { overview: "Overview", revenue: "Revenue", work: "Work", governance: "Governance", evidence: "Evidence", system: "System" };
+
+  function selectView(view, updateHash = true) {
+    if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
+    for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
+    for (const button of document.querySelectorAll("[data-view-target]")) {
+      const active = button.dataset.viewTarget === view;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-current", active ? "page" : "false");
+    }
+    text(byId("view-title"), viewNames[view]);
+    if (updateHash && typeof history !== "undefined") history.replaceState(null, "", "#" + view);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
+  }
 
   async function getJson(path) {
     const response = await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
@@ -206,5 +220,10 @@
   }
 
   byId("refresh")?.addEventListener("click", refresh);
+  if (typeof document.querySelectorAll === "function" && typeof window !== "undefined") {
+    for (const button of document.querySelectorAll("[data-view-target]")) button.addEventListener("click", () => selectView(button.dataset.viewTarget));
+    window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
+    selectView(Object.hasOwn(viewNames, location.hash.slice(1)) ? location.hash.slice(1) : "overview", false);
+  }
   refresh();
 })();

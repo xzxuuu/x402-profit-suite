@@ -70,11 +70,12 @@ function mutationBody(body: unknown): { proposalHash: string; idempotencyKey: st
   return { proposalHash, idempotencyKey, reason: parseReason(body) };
 }
 
-app.get("/", (_req, res) => {
+if (remote) app.get("/admin", (_req, res) => res.redirect(308, "/admin/"));
+app.get(remote ? "/admin/" : "/", (_req, res) => {
   if (!remote) setSession(res);
   res.sendFile(path.join(root, "index.html"));
 });
-app.use(express.static(root, { index: false, dotfiles: "deny" }));
+app.use(remote ? "/admin" : "/", express.static(root, { index: false, dotfiles: "deny" }));
 
 app.get("/workspace-api/overview", (_req, res) => {
   res.json(workspaceOverview({ writeMode, remote }));

@@ -1,14 +1,17 @@
 # Being Human Holdings ⊙
 
-The approved single-domain layout uses `https://bh.dev/` for owner-only workspace
-access and `https://bh.dev/api/...` for the existing public paid services. Private
-workspace data lives under `/workspace-api/*`. See
+The approved single-domain layout uses `https://bh.dev/` for the public company
+site, `https://bh.dev/api/...` for the existing paid services, and
+`https://bh.dev/admin/` for the owner-only workspace. The branded `/login` page
+hands authentication to Cloudflare Access; private workspace data remains under
+`/workspace-api/*`. See
 [private workspace rollout](docs/PRIVATE-WORKSPACE.md) for cutover requirements.
 
 Revenue-first operating system around a single transactional kernel. The live
 public surface remains the existing Base x402 API and its current prices. The
-private operating surface records proposals, approvals, evidence, artifacts,
-metering, and double-entry accounting in SQLite.
+private operating surface is divided into Overview, Revenue, Work, Governance,
+Evidence, and System views. It records proposals, approvals, artifacts, metering,
+and double-entry accounting in SQLite.
 Shipped increments are summarized in the private workspace and the versioned
 [build notes](docs/BUILD-NOTES.md).
 
