@@ -7,6 +7,7 @@
   const date = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not set"; };
   const day = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "Not set"; };
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
+  const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   let refreshing = false;
 
   async function getJson(path) {
@@ -68,6 +69,24 @@
         units.append(card);
       }
     }
+    const performance = byId("product-performance");
+    if (performance) {
+      performance.replaceChildren();
+      if (!value.paymentMetrics?.length) performance.append(element("p", "empty", "No catalog products are available."));
+      for (const metric of value.paymentMetrics || []) {
+        const card = element("article", "service");
+        const head = element("div", "service-head");
+        head.append(element("h3", "", metric.productName), element("span", "tag", metric.price));
+        const stats = element("div", "service-stats");
+        [["Requests", metric.calls], ["Completed", metric.successes], ["Completion", percent(metric.completionPct)]].forEach(([label, number]) => {
+          const item = element("div", "");
+          item.append(element("small", "", label), element("strong", "", number));
+          stats.append(item);
+        });
+        card.append(head, element("code", "service-route", metric.route), stats, element("p", "metered", amount(metric.meteredValueUsdc) + " USDC metered value"));
+        performance.append(card);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -110,7 +129,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "revenue", "units", "work-list", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "revenue", "units", "work-list", "product-performance", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }

@@ -109,6 +109,12 @@ network, exact USDC, positive amount at or below the fixed $0.10 smoke cap,
 configured recipient, verified transaction status, and a unique transaction
 reference.
 
+The private workspace derives one performance card per catalog product. It
+excludes unknown and method-mismatched probe routes, preserves legacy
+zero-valued successful events using the catalog price, and totals metered value
+with integer micro-USDC. Completed responses and metered value remain
+operational evidence rather than proof of independent settlement or earnings.
+
 Data services remain the source primitives. Reviewed artifacts carry schema
 version, sources, retrieval time, freshness, disclaimer, content hash,
 deterministic fixture reference, and delivery format. Existing API response

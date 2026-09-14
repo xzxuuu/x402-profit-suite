@@ -127,7 +127,11 @@ npm run reconcile -- base <base-transaction-hash>
 The console's revenue overview separates all-time recorded earnings by source and
 currency. The responsive workspace includes section navigation, a freelance
 next-action queue (up to 20 open jobs), readable proposal summaries with
-expandable technical evidence, and explicit loading/disconnection states.
+expandable technical evidence, catalog-bounded API performance cards, and
+explicit loading/disconnection states. Product performance uses exact integer
+meter values and labels completed responses as operational evidence because
+probes can be counted; it does not present those values as independently
+verified settlements or recorded earnings.
 All displayed records use text rendering; no external fonts or scripts load.
 Its accounting view preserves six-decimal precision and shows current freelance
 amounts alongside the next-action queue. Job values and request counts (including
