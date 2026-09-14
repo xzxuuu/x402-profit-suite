@@ -85,7 +85,7 @@ app.get("/", (_req, res) => {
 });
 app.use(express.static(root, { index: false, dotfiles: "deny" }));
 
-app.get("/api/overview", (_req, res) => {
+app.get("/workspace-api/overview", (_req, res) => {
   ensureProductCatalog();
   const ledger = summary(loadLedger());
   const proposals = listProposals();
@@ -108,12 +108,12 @@ app.get("/api/overview", (_req, res) => {
   });
 });
 
-app.get("/api/proposals", (req, res) => {
+app.get("/workspace-api/proposals", (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
   res.json(listProposals(status as any).map((proposal) => ({ ...proposal, approval: approvalFor(proposal.id) ?? null })));
 });
 
-app.get("/api/products", (_req, res) => {
+app.get("/workspace-api/products", (_req, res) => {
   try {
     ensureProductCatalog();
     res.json(listProducts());
@@ -122,17 +122,17 @@ app.get("/api/products", (_req, res) => {
   }
 });
 
-app.get("/api/freelance", (req, res) => {
+app.get("/workspace-api/freelance", (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status as any : undefined;
   try { res.json(listFreelanceJobs(status)); } catch (error) { res.status(400).json({ error: safeErrorMessage(error) }); }
 });
 
-app.get("/api/security-targets", (req, res) => {
+app.get("/workspace-api/security-targets", (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status as any : undefined;
   try { res.json(listSecurityTargets(status)); } catch (error) { res.status(400).json({ error: safeErrorMessage(error) }); }
 });
 
-app.post("/api/proposals/:id/approve", requireWrite, (req, res) => {
+app.post("/workspace-api/proposals/:id/approve", requireWrite, (req, res) => {
   try {
     const mutation = mutationBody(req.body);
     const proposal = approveProposal(req.params.id, "owner", mutation.reason, mutation.proposalHash, mutation.idempotencyKey);
@@ -142,7 +142,7 @@ app.post("/api/proposals/:id/approve", requireWrite, (req, res) => {
   }
 });
 
-app.post("/api/proposals/:id/reject", requireWrite, (req, res) => {
+app.post("/workspace-api/proposals/:id/reject", requireWrite, (req, res) => {
   try {
     const mutation = mutationBody(req.body);
     const proposal = rejectProposal(req.params.id, "owner", mutation.reason, mutation.proposalHash, mutation.idempotencyKey);
@@ -152,7 +152,7 @@ app.post("/api/proposals/:id/reject", requireWrite, (req, res) => {
   }
 });
 
-app.post("/api/proposals/:id/execute", requireWrite, async (req, res) => {
+app.post("/workspace-api/proposals/:id/execute", requireWrite, async (req, res) => {
   try {
     const mutation = mutationBody(req.body);
     const proposal = getProposal(req.params.id);

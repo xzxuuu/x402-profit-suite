@@ -77,7 +77,7 @@
     const proposals = byId("proposals");
     const approved = byId("approved");
     try {
-      const [overview, allProposals] = await Promise.all([getJson("/api/overview"), getJson("/api/proposals")]);
+      const [overview, allProposals] = await Promise.all([getJson("/workspace-api/overview"), getJson("/workspace-api/proposals")]);
       const pending = allProposals.filter((proposal) => proposal.status === "pending_approval");
       const approvedRows = allProposals.filter((proposal) => proposal.status === "approved");
       renderOverview(overview);
@@ -94,7 +94,7 @@
       }
     } catch (error) {
       text(byId("mode"), "Disconnected");
-      text(byId("sync"), "Could not load the local workspace. Check that the operator console is available, then refresh.");
+      text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
       for (const id of ["summary", "revenue", "units", "work-list"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
@@ -122,12 +122,12 @@
       if (proposal.status === "pending_approval") {
         const approve = element("button", "action approve", "Approve");
         const reject = element("button", "action reject", "Reject");
-        approve.addEventListener("click", () => { const reason = window.prompt("Approval reason", "approved in local console"); if (reason !== null) void run(approve, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/approve`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("approve") })); });
-        reject.addEventListener("click", () => { const reason = window.prompt("Rejection reason", "rejected in local console"); if (reason !== null) void run(reject, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/reject`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("reject") })); });
+        approve.addEventListener("click", () => { const reason = window.prompt("Approval reason", "approved in local console"); if (reason !== null) void run(approve, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/approve`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("approve") })); });
+        reject.addEventListener("click", () => { const reason = window.prompt("Rejection reason", "rejected in local console"); if (reason !== null) void run(reject, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/reject`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("reject") })); });
         actions.append(approve, reject);
       } else if (proposal.status === "approved") {
         const execute = element("button", "action approve", "Execute local action");
-        execute.addEventListener("click", () => void run(execute, () => postJson(`/api/proposals/${encodeURIComponent(proposal.id)}/execute`, { reason: "executed in local console", proposalHash: proposal.proposalHash, idempotencyKey: key("execute") })));
+        execute.addEventListener("click", () => void run(execute, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/execute`, { reason: "executed in local console", proposalHash: proposal.proposalHash, idempotencyKey: key("execute") })));
         actions.append(execute);
       }
       if (actions.childElementCount) card.append(actions);

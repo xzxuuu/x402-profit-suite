@@ -53,3 +53,13 @@ export function privateAccessGate(verify?: (token: string) => Promise<void>): Re
 export function isPrivateWorkspaceHost(host: string | undefined): boolean {
   return /^(bh\.dev)(:443)?$/i.test(host ?? "");
 }
+
+// Exact public exceptions. All other bh.dev paths require owner identity.
+// Private handlers must never live beneath /api, including in the local app.
+export function isPublicServicePath(path: string): boolean {
+  return [
+    "/api/summarize", "/api/github-stats", "/api/signal-pack", "/api/readme-audit",
+    "/api/summarize-batch", "/api/arb-scan", "/api/treasury-quote",
+    "/health", "/pricing", "/stats", "/paywall.js",
+  ].includes(path);
+}

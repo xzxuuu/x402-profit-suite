@@ -21,14 +21,13 @@ import { createLimiter } from "./ratelimit.js";
 import { assertRuntimeDatabaseReady } from "./kernel/database.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 import { createOpsApp } from "./control/app.js";
-import { accessVerifier, isPrivateWorkspaceHost, privateAccessGate } from "./control/private-access.js";
+import { accessVerifier, isPrivateWorkspaceHost, isPublicServicePath, privateAccessGate } from "./control/private-access.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 
 const app = express();
 app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
-// bh.dev is an owner-authenticated, read-only workspace on the same Railway
-// service/volume. api.bh.dev keeps the existing public payment ingress.
+// Single-domain layout: public x402 services and owner-only workspace.
 const privateConfig = {
   team: process.env.OPS_ACCESS_TEAM ?? "",
   audience: process.env.OPS_ACCESS_AUDIENCE ?? "",
@@ -43,7 +42,7 @@ privateApp.use(privateAccessGate(verifyPrivateAccess));
 privateApp.use(createOpsApp({ remote: true }));
 privateApp.use((_req, res) => res.status(404).end());
 app.use((req, res, next) => {
-  if (isPrivateWorkspaceHost(req.get("host"))) privateApp(req, res, next);
+  if (isPrivateWorkspaceHost(req.get("host")) && !isPublicServicePath(req.path)) privateApp(req, res, next);
   else next();
 });
 app.use(cors());

@@ -1,5 +1,10 @@
 # Being Human Holdings ⊙
 
+The approved single-domain layout uses `https://bh.dev/` for owner-only workspace
+access and `https://bh.dev/api/...` for the existing public paid services. Private
+workspace data lives under `/workspace-api/*`. See
+[private workspace rollout](docs/PRIVATE-WORKSPACE.md) for cutover requirements.
+
 Revenue-first operating system around a single transactional kernel. The live
 public surface remains the existing Base x402 API and its current prices. The
 private operating surface records proposals, approvals, evidence, artifacts,
