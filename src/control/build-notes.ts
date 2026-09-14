@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-api-performance",
+    shippedAt: "2026-09-14",
+    title: "Catalog API performance",
+    summary: "Added exact product-level request, completion, and metered-value cards while keeping probe activity and independently recorded earnings clearly separate.",
+    commit: "bf4ba89",
+    areas: ["payments", "workspace", "accounting"],
+  },
+  {
     id: "2026-09-14-versioned-build-notes",
     shippedAt: "2026-09-14",
     title: "Versioned build notes",
