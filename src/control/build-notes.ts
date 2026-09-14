@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-minimal-workspace-overview",
+    shippedAt: "2026-09-14",
+    title: "Explicit workspace boundary",
+    summary: "Reduced the private overview to a tested display-only projection, moved catalog synchronization out of GET handlers, and made access, write, payment, and financial-execution limits visible.",
+    commit: "784e4b8",
+    areas: ["workspace", "security", "operations"],
+  },
+  {
     id: "2026-09-14-evidence-library",
     shippedAt: "2026-09-14",
     title: "Data-minimized evidence library",
