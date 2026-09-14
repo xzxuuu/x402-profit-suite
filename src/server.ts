@@ -20,11 +20,32 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { createLimiter } from "./ratelimit.js";
 import { assertRuntimeDatabaseReady } from "./kernel/database.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
+import { createOpsApp } from "./control/app.js";
+import { accessVerifier, isPrivateWorkspaceHost, privateAccessGate } from "./control/private-access.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 
 const app = express();
 app.set("trust proxy", 1); // Railway terminates TLS; resource URLs must render https://
+// bh.dev is an owner-authenticated, read-only workspace on the same Railway
+// service/volume. api.bh.dev keeps the existing public payment ingress.
+const privateConfig = {
+  team: process.env.OPS_ACCESS_TEAM ?? "",
+  audience: process.env.OPS_ACCESS_AUDIENCE ?? "",
+  ownerEmail: process.env.OPS_OWNER_EMAIL ?? "",
+};
+let verifyPrivateAccess: ReturnType<typeof accessVerifier> | undefined;
+try { verifyPrivateAccess = accessVerifier(privateConfig); } catch { /* deny until configured */ }
+const privateApp = express();
+privateApp.disable("x-powered-by");
+privateApp.use(createLimiter(60, 60_000));
+privateApp.use(privateAccessGate(verifyPrivateAccess));
+privateApp.use(createOpsApp({ remote: true }));
+privateApp.use((_req, res) => res.status(404).end());
+app.use((req, res, next) => {
+  if (isPrivateWorkspaceHost(req.get("host"))) privateApp(req, res, next);
+  else next();
+});
 app.use(cors());
 app.use(express.json({ limit: "50kb" }));
 // Security headers. Paywall signs money: DENY framing kills clickjacking;

@@ -62,6 +62,10 @@ route, payment rail, or pricing change is introduced by the kernel.
 
 ## Control plane
 
+The owner-authorized private `bh.dev` frontend extends read access remotely
+through Cloudflare Access with origin JWT verification. It remains read-only
+and shares the existing Railway database. See `docs/PRIVATE-WORKSPACE.md`.
+
 `npm run ops` starts a separate local console on `127.0.0.1:8403`, read-only by
 default. `npm run ops -- --write-mode` enables local approval mutations. The
 console uses a per-process in-memory session cookie, same-origin POST checks,

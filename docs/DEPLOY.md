@@ -84,6 +84,10 @@ process, bound to `127.0.0.1:8403`, and is not deployed by the public server.
 
 ## Private operations
 
+For owner-only browser access at `bh.dev`, follow `docs/PRIVATE-WORKSPACE.md`.
+This uses the existing Railway service with a separate authenticated hostname;
+the public API host still excludes `/ops`. Remote writes remain disabled.
+
 Run the console from the Railway execution environment or a local copy of the
 volume:
 

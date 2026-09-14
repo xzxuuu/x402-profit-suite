@@ -26,6 +26,11 @@ paths and prices are unchanged.
 
 ## Regression scope
 
+Owner-requested boundary extension: `bh.dev` supports remote read-only workspace
+access behind Cloudflare Access and independent origin JWT verification.
+See `docs/PRIVATE-WORKSPACE.md` for gates and rollout evidence requirements.
+The public API host retains its existing payment and ingress boundary.
+
 1. Buyer/browser payment boundary: exact x402 v2, official USDC, exact selected
    network, configured recipient, same-origin resource, safe target URL,
    redirect refusal, fixed amount cap, and POST method/body preservation.
@@ -43,7 +48,7 @@ paths and prices are unchanged.
    duplicate-safe by external reference.
 6. Limiting and ingress: per-policy limiter stores remain isolated and bounded;
    `trust proxy 1` is preserved for Railway-only ingress.
-7. Control plane: localhost-only, read-only by default, exact proposal hash,
+7. Control plane: local writes only, read-only by default, exact proposal hash,
    approval/expiry/idempotency checks, no financial execution, no arbitrary URL
    connector, and no public admin route.
 

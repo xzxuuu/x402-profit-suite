@@ -136,7 +136,9 @@ or start execution of already-approved proposals. Blocked execution leaves the
 approval intact; an explicit reactivation permits execution if the proposal
 and approval are still valid. Status changes do not cancel execution already
 in progress.
-No remote admin API is deployed.
+Owner-only remote read access at `bh.dev` is supported through Cloudflare Access
+and independent origin JWT verification; it denies access until configured.
+Remote mutations remain disabled. See [private workspace setup](docs/PRIVATE-WORKSPACE.md).
 
 The private Pons monitor observes one Robinhood Chain V2 factory. It records
 launch evidence only; deployment provenance remains `observed-code-only` and
