@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-14-versioned-build-notes",
+    shippedAt: "2026-09-14",
+    title: "Versioned build notes",
+    summary: "Added one typed release journal for the private homepage and read-only CLI, with bounded entries, review guidance, and text-only rendering.",
+    commit: "40a1c36",
+    areas: ["operations", "workspace", "audit"],
+  },
+  {
     id: "2026-09-14-dark-workspace",
     shippedAt: "2026-09-14",
     title: "Dark forest workspace",
