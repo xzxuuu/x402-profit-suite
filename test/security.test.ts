@@ -588,8 +588,7 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   const dockerignore = readFileSync(path.join(root, ".dockerignore"), "utf8");
   const indexBundle = readFileSync(path.join(root, "public/index.js"), "utf8");
   const paywallBundle = readFileSync(path.join(root, "public/paywall.js"), "utf8");
-  assert.match(indexHtml, /<script src="\/index\.js" defer><\/script>/);
-  assert.doesNotMatch(indexHtml, /<script(?! src=)[^>]*>/i);
+  assert.doesNotMatch(indexHtml, /<script/i);
   assert.doesNotMatch(loginHtml, /<script/i);
   assert.match(loginHtml, /href="\/admin\/"/);
   assert.match(opsHtml, /<script src="ops\.js" defer><\/script>/);
@@ -618,7 +617,6 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.doesNotMatch(paywallSource, /encodePaymentSignatureHeader|retryOptions\(/);
   assert.match(paywallSource, /payment failed without a protocol reason/);
   assert.match(paywallServerSource, /expectedRecipients/);
-  assert.match(indexSource, /textContent/);
   assert.match(serverSource, /script-src 'self';/);
   assert.match(serverSource, /Access-Control-Expose-Headers.*PAYMENT-RESPONSE/);
   assert.match(serverSource, /onSettleFailure/);

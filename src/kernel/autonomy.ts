@@ -75,7 +75,7 @@ export function yieldShadow(quote: { apyPct: number; gate: { canFund: boolean; e
 }
 
 function previewHtml(site: string, css: string, calls: number, successful: number, sourceHash: string, styleHash: string): string {
-  const oldText = "Paid API calls on Base. No account required.";
+  const oldText = "Let the token decide itself.";
   const newText = `Operating meter: ${calls} requests, ${successful} successful responses. Requests may include probes; these figures are not customers, verified settlement, or profit.`;
   const banner = `<aside style="position:relative;z-index:2;margin:0;padding:18px 34px;background:#dce4d6;border-bottom:2px solid #405d45;color:#202720;font:13px/1.5 system-ui"><strong>⊙ Local preview only — not published.</strong> Proposed diff: <del>− ${escapeHtml(oldText)}</del> <ins>+ ${escapeHtml(newText)}</ins><br>Evidence: public operational meter. Rollback target: public/index.html SHA-256 ${sourceHash} and public/home.css SHA-256 ${styleHash}. The tracked site was not changed.</aside>`;
   return site.replace(`<p data-preview-target>${oldText}</p>`, `<p data-preview-target>${escapeHtml(newText)}</p>`).replace("<body>", `<body>${banner}`).replace('<link rel="stylesheet" href="/home.css">', `<style>${css}</style>`).replace('<script src="/index.js" defer></script>', "");
@@ -120,7 +120,7 @@ export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => R
     try {
       // Recheck status immediately before any local write; never route through a proposal connector.
       if (selected.unitId && getUnitState(selected.unitId).status !== "active") throw new Error("selected unit is no longer active");
-      if (!site.includes("<p data-preview-target>Paid API calls on Base. No account required.</p>")) throw new Error("site preview anchor changed; no preview was generated");
+      if (!site.includes("<p data-preview-target>Let the token decide itself.</p>")) throw new Error("site preview anchor changed; no preview was generated");
       const preview = (deps.artifact ?? createArtifact)("kernel", "autonomy_site_preview", previewHtml(site, css, metrics.calls, metrics.successful, sourceHash, styleHash), "autonomy-preview-v1", { sourceSha256: sourceHash, styleSha256: styleHash, runId: id }, "html");
       run.artifactId = preview.id;
       db.prepare("UPDATE import_records SET payload_json=?, imported_at=? WHERE collection=? AND source_id=?").run(JSON.stringify(run), new Date().toISOString(), COLLECTION, idempotencyKey);

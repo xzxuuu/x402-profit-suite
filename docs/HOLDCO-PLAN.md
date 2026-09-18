@@ -1,4 +1,4 @@
-# Being Human Holdings ⊙ — operating architecture
+# Being Human ⊙ — operating architecture
 
 This document is the implementation boundary for the modular operating
 system. Revenue comes first: payments, data, and freelance are the first deep
@@ -64,8 +64,8 @@ route, payment rail, or pricing change is introduced by the kernel.
 
 ## Control plane
 
-The public `bh.dev` root is a minimal introduction with three direct service
-links; detailed operating information lives in the private workspace. The
+The public `bh.dev` root is a single-screen Being Human splash page with owner
+sign-in; detailed operating information lives in the private workspace. The
 branded `/login` page hands the sole owner to the private
 `/admin/` frontend, which extends read access remotely through Cloudflare Access
 with origin JWT verification. It remains read-only and shares the existing

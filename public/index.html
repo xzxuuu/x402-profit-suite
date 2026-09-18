@@ -3,57 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f2f1eb">
-  <meta name="description" content="Being Human Holdings builds useful software, paid APIs, and carefully reviewed work.">
-  <title>Being Human Holdings — useful work, honestly done</title>
+  <meta name="theme-color" content="#050a07">
+  <meta name="description" content="Being Human. Let the token decide itself.">
+  <title>Being Human</title>
   <link rel="stylesheet" href="/home.css">
-  <script src="/index.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="page">
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Being Human Holdings, home"><span class="brand-mark" aria-hidden="true">⊙</span><span class="brand-name">Being Human<small>Holdings</small></span></a>
-      <nav aria-label="Main navigation">
-        <a href="#work">Our work</a>
-        <a href="#services">Services</a>
-        <a class="owner-link" href="/login">Owner sign in <span aria-hidden="true">↗</span></a>
-      </nav>
-    </header>
-
-    <main id="main">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <p class="eyebrow">A small independent company</p>
-          <h1 id="hero-title">Build what helps.<br><em>Account for what happens.</em></h1>
-          <p class="hero-intro">Paid APIs, source-backed research, and selected engineering work.</p>
-          <a class="text-link hero-link" href="#services">Explore services <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="hero-symbol" aria-hidden="true">⊙</div>
-        <div class="hero-foot"><span>Being Human Holdings</span></div>
-      </section>
-
-      <section class="work-section" id="work" aria-labelledby="work-title">
-        <div class="section-heading"><p class="eyebrow">What we do</p><h2 id="work-title">What we make.</h2></div>
-        <div class="work-list">
-          <div class="work-row"><span class="row-number">01</span><h3>Paid APIs</h3><p>Small services for research and analysis, paid per call.</p></div>
-          <div class="work-row"><span class="row-number">02</span><h3>Research tools</h3><p>Source-backed reports and useful ways to inspect data.</p></div>
-          <div class="work-row"><span class="row-number">03</span><h3>Client work</h3><p>Scoped engineering and research, reviewed by a person.</p></div>
-        </div>
-      </section>
-
-      <section class="services-section" id="services" aria-labelledby="services-title">
-        <div class="section-heading"><p class="eyebrow">Live services</p><h2 id="services-title">Try an API.</h2><p data-preview-target>Paid API calls on Base. No account required.</p></div>
-        <div class="service-list">
-          <a class="service-row" href="/api/github-stats?repo=coinbase/x402"><span class="row-number">01</span><span class="service-name"><strong>Repository stats</strong><small>A quick look at a public GitHub project.</small></span><span class="service-price" data-price-route="GET /api/github-stats">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
-          <a class="service-row" href="/api/readme-audit?repo=coinbase/x402"><span class="row-number">02</span><span class="service-name"><strong>README audit</strong><small>A practical documentation review.</small></span><span class="service-price" data-price-route="GET /api/readme-audit">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
-          <a class="service-row" href="/api/summarize?url=https://example.com"><span class="row-number">03</span><span class="service-name"><strong>Page summary</strong><small>The important points from a public page.</small></span><span class="service-price" data-price-route="GET /api/summarize">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
-        </div>
-        <a class="all-services" href="/pricing">All API routes &amp; prices <span aria-hidden="true">↗</span></a>
-      </section>
-    </main>
-
-    <footer class="site-footer"><span>⊙ Being Human Holdings</span><span>Let the token decide itself.</span><a href="/login">Owner sign in <span aria-hidden="true">↗</span></a></footer>
-  </div>
+  <main id="main" class="terminal">
+    <div class="identity">
+      <span class="mark" aria-hidden="true">⊙</span>
+      <h1>Being Human<span class="cursor" aria-hidden="true"></span></h1>
+      <p data-preview-target>Let the token decide itself.</p>
+    </div>
+  </main>
+  <footer><span>bh.dev</span><a href="/login">Owner sign in <span aria-hidden="true">↗</span></a></footer>
 </body>
 </html>
