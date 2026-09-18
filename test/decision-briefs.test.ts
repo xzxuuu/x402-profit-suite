@@ -30,6 +30,7 @@ test("decision briefs compare review snapshots, keep budget advisory, and do not
   assert.equal(payments.currentMilestone?.description, input.milestone);
   assert.match(payments.missingEvidence.join(" "), /milestone has no recorded outcome/);
   assert.equal(value.decisionBriefs.find((row) => row.unitId === "data")?.sinceReview, null);
+  assert.ok(!value.decisionBriefs.find((row) => row.unitId === "data")?.missingEvidence.some((item) => item.includes("Repeatability")));
   assert.deepEqual(db.prepare("SELECT total_changes() AS n").get(), before);
 });
 

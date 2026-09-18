@@ -40,7 +40,7 @@ export function decisionBriefs(
     else if (!latest.outcome) missing.push("The latest milestone has no recorded outcome or supporting outcome evidence.");
     if (unit.evidence.earnRecords === 0 && unit.role !== "platform") missing.push("No recorded paid proof point for this unit.");
     if (unit.role === "platform" && !positive.length) missing.push("No bounded reliability or service evidence is attached to this shared platform unit.");
-    else if (unit.evidence.earnRecords < 3) missing.push("Repeatability is not established by the recorded earning count alone.");
+    if (unit.evidence.earnRecords > 0 && unit.evidence.earnRecords < 3) missing.push("Repeatability is not established by the recorded earning count alone.");
     if (!positive.length) missing.push("A bounded operating artifact, completion, or paid outcome is needed to test the thesis.");
 
     let prompt: AttentionPrompt = "investigate";
