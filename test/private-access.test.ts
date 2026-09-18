@@ -4,6 +4,7 @@ import { generateKeyPair, SignJWT, exportJWK, createLocalJWKSet } from "jose";
 import { accessVerifier, privateAccessGate, isPrivateWorkspaceHost, isPrivateWorkspacePath, isPublicServicePath } from "../src/control/private-access.js";
 import { readFileSync } from "node:fs";
 import { createOpsApp } from "../src/control/app.js";
+import type { AddressInfo } from "node:net";
 
 test("private access verifies signature, app audience, expiry and exact owner", async () => {
   const pair = await generateKeyPair("RS256");
@@ -70,4 +71,22 @@ test("single-domain routing keeps private data outside public API exceptions", (
   assert.ok(!ui.includes('"/api/') && !ui.includes('`/api/'));
   assert.ok(app.includes('"/workspace-api/overview"'));
   assert.ok(ui.includes('"/workspace-api/overview"'));
+});
+
+test("remote admin redirects only the slashless path", async () => {
+  const server = createOpsApp({ remote: true }).listen(0);
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const slashless = await fetch(`${base}/admin`, { redirect: "manual" });
+    assert.equal(slashless.status, 308);
+    assert.equal(slashless.headers.get("location"), "/admin/");
+    const canonical = await fetch(`${base}/admin/`, { redirect: "manual" });
+    assert.equal(canonical.status, 200);
+    assert.match(await canonical.text(), /Being Human/);
+    const asset = await fetch(`${base}/admin/ops.js`, { redirect: "manual" });
+    assert.equal(asset.status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

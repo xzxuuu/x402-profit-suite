@@ -14,6 +14,9 @@ export function createOpsApp({ writeMode = false, port = 8403, remote = false } 
 if (remote && writeMode) throw new Error("Remote workspace cannot enable writes");
 
 const app = express();
+// Express normally treats /admin and /admin/ as the same route. The former
+// redirects to the latter, so that default would redirect /admin/ to itself.
+if (remote) app.enable("strict routing");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../public/ops");
 const session = crypto.randomBytes(24).toString("hex");
 
