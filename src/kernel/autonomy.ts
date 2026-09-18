@@ -78,7 +78,7 @@ function previewHtml(site: string, css: string, calls: number, successful: numbe
   const oldText = "Let the token decide itself.";
   const newText = `Operating meter: ${calls} requests, ${successful} successful responses. Requests may include probes; these figures are not customers, verified settlement, or profit.`;
   const banner = `<aside style="position:relative;z-index:2;margin:0;padding:18px 34px;background:#dce4d6;border-bottom:2px solid #405d45;color:#202720;font:13px/1.5 system-ui"><strong>⊙ Local preview only — not published.</strong> Proposed diff: <del>− ${escapeHtml(oldText)}</del> <ins>+ ${escapeHtml(newText)}</ins><br>Evidence: public operational meter. Rollback target: public/index.html SHA-256 ${sourceHash} and public/home.css SHA-256 ${styleHash}. The tracked site was not changed.</aside>`;
-  return site.replace(`<p data-preview-target>${oldText}</p>`, `<p data-preview-target>${escapeHtml(newText)}</p>`).replace("<body>", `<body>${banner}`).replace('<link rel="stylesheet" href="/home.css">', `<style>${css}</style>`).replace('<script src="/index.js" defer></script>', "");
+  return site.replace(`<p data-preview-target>${oldText}</p>`, `<p data-preview-target>${escapeHtml(newText)}</p>`).replace("<body>", `<body>${banner}`).replace(/<link rel="stylesheet" href="\/home\.css(?:\?v=[a-z0-9]+)?">/, `<style>${css}</style>`).replace('<script src="/index.js" defer></script>', "");
 }
 
 const COLLECTION = "autonomy-runs";
