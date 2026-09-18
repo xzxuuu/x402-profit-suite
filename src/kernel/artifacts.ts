@@ -13,13 +13,13 @@ function safeId(prefix: string): string {
   return `${prefix}-${randomUUID()}`;
 }
 
-export function createArtifact(unitId: UnitId, kind: string, content: string, schemaVersion = "1", metadata: Record<string, unknown> = {}): Artifact {
+export function createArtifact(unitId: UnitId, kind: string, content: string, schemaVersion = "1", metadata: Record<string, unknown> = {}, extension: "json" | "html" = "json"): Artifact {
   if (!/^[a-z][a-z0-9_-]{1,63}$/.test(kind)) throw new Error("artifact kind is invalid");
   const bytes = Buffer.byteLength(content, "utf8");
   if (bytes > MAX_ARTIFACT_BYTES) throw new Error("artifact is too large");
   mkdirSync(ARTIFACT_ROOT, { recursive: true });
   const id = safeId("artifact");
-  const file = path.join(ARTIFACT_ROOT, `${id}.json`);
+  const file = path.join(ARTIFACT_ROOT, `${id}.${extension}`);
   const temp = `${file}.tmp`;
   try {
     writeFileSync(temp, content, { encoding: "utf8", flag: "wx" });

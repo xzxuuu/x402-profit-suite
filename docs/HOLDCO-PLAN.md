@@ -123,6 +123,20 @@ reviews, or financial execution. Owners inspect it remotely or with the
 read-only `portfolio brief` CLI and record their actual quarterly decision
 through the existing local `review --write-mode --confirm` workflow.
 
+The bounded autonomy pilot is an owner-triggered one-shot local command. It
+consumes the same decision briefs rather than inventing a second score, selects
+an active unit with recorded proof, and writes only a capped local assessment
+artifact. Every run stores an input hash, deterministic verdict, outcome,
+shadow-lane summaries, and an audit event. A repeated daily idempotency key
+returns the same result; `--key` permits an explicit distinct run. The local
+HTML website preview shows a proposed public-meter copy change, diff, and the
+current `public/index.html` hash as rollback target, but never edits or deploys
+the site. Spot and yield lanes quote at most $5 hypothetical exposure each,
+label freshness and costs, and cannot sign, trade, deposit, or publish. External
+and financial proposal policy remains unchanged; neither the remote admin nor
+the public server can initiate a run. A real pilot needs a separate enablement
+design, limits, and approval.
+
 Commands:
 
 ```text
@@ -142,6 +156,8 @@ npm run notes
 npm run portfolio -- list
 npm run portfolio -- debt
 npm run portfolio -- brief [unit]
+npm run autonomy -- once [--key unique-key]
+npm run autonomy -- list
 npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "..." --milestone "..." --rationale "..." --next-review 2026-12-15 --write-mode --confirm
 npm run portfolio -- outcome <review-id> achieved --note "..." --evidence artifact:receipt-rollup-v1 --write-mode --confirm
 npm run audit -- list 20

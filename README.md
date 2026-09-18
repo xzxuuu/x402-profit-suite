@@ -135,6 +135,8 @@ npm run notes
 npm run portfolio -- list
 npm run portfolio -- debt # read-only review obligations
 npm run portfolio -- brief payments # read-only evidence-backed decision brief
+npm run autonomy -- once # owner-triggered, duplicate-safe local assessment + shadow decisions
+npm run autonomy -- list # recent audited runs; no remote write endpoint
 # Advisory owner review; does not change budget or unit status
 npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "Small paid APIs can become repeatable distribution." --milestone "Three reconciled customer payments." --rationale "Repeatability still needs proof." --next-review 2026-12-15 --write-mode --confirm
 # Close the milestone without changing the unit's status or budget

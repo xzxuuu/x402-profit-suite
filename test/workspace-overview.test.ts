@@ -23,7 +23,7 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
 
   const value = workspaceOverview({ remote: true });
 
-  assert.deepEqual(Object.keys(value).sort(), ["artifactSummaries", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
+  assert.deepEqual(Object.keys(value).sort(), ["artifactSummaries", "autonomyRuns", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
   assert.deepEqual(Object.keys(value.units[0]).sort(), ["defaultRisk", "id", "mandate", "name", "status"].sort());
   assert.deepEqual(Object.keys(value.freelanceNext[0]).sort(), ["action", "dueAt", "id", "overdue", "status"].sort());
   assert.deepEqual(Object.keys(value.paymentMetrics[0]).sort(), ["calls", "completionPct", "meteredValueUsdc", "price", "productName", "route", "successes"].sort());

@@ -10,6 +10,7 @@ import { listAuditEvents } from "../kernel/audit.js";
 import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
 import { listBuildNotes } from "./build-notes.js";
 import { portfolioOverview } from "../kernel/portfolio.js";
+import { listAutonomyRuns } from "../kernel/autonomy.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -66,6 +67,12 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
     recentEvents: listAuditEvents(),
     buildNotes: listBuildNotes(),
     portfolio: portfolioOverview(getDatabase()),
+    autonomyRuns: listAutonomyRuns(getDatabase(), 10).map((run) => ({
+      unitId: run.unitId, action: run.action, verdict: run.verdict, status: run.status,
+      reason: run.status === "failed" ? "Local run failed; inspect its audit record on the owner machine." : run.reason,
+      startedAt: run.startedAt, completedAt: run.completedAt,
+      shadow: run.shadow.map(({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates }) => ({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates })),
+    })),
     workspaceBoundaries: boundaries,
   };
 }

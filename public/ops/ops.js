@@ -259,6 +259,24 @@
         briefs.append(card);
       }
     }
+    const runs = byId("autonomy-runs");
+    if (runs) {
+      runs.replaceChildren();
+      if (!value.autonomyRuns?.length) runs.append(element("p", "empty", "No one-shot autonomy runs recorded yet."));
+      for (const run of value.autonomyRuns || []) {
+        const card = element("article", "decision-brief");
+        const head = element("div", "brief-head");
+        head.append(element("h3", "", `${human(run.unitId || "portfolio")} · ${human(run.action)}`), element("span", run.status === "failed" ? "status stopped" : "status", human(run.status)));
+        card.append(head, element("p", "muted", `${day(run.startedAt)} · ${human(run.verdict)} · ${run.reason}`));
+        for (const shadow of run.shadow || []) {
+          const line = element("p", "brief-change", `${human(shadow.lane)} shadow: ${human(shadow.verdict)} · ${shadow.reason} ${shadow.proposedSizeUsdc ? `· hypothetical ${shadow.proposedSizeUsdc} USDC` : ""}`);
+          card.append(line);
+          card.append(element("small", "brief-owner", `${shadow.source} · ${shadow.ageSeconds === null ? "quote age unavailable" : `${shadow.ageSeconds}s old`} · ${shadow.costs}`));
+          card.append(element("small", "brief-owner", `Gates: ${(shadow.gates || []).join(" · ")}`));
+        }
+        runs.append(card);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -301,7 +319,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       text(byId("governance-debt-total"), "Unavailable");
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
