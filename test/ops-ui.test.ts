@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 class Node {
-  children: Node[] = []; textContent = ""; className = ""; disabled = false;
+  children: Node[] = []; textContent = ""; className = ""; disabled = false; style: Record<string, string> = {};
   handlers: Record<string, () => Promise<void>> = {};
   append(...nodes: Node[]) { this.children.push(...nodes); }
   replaceChildren(...nodes: Node[]) { this.children = nodes; }
@@ -14,9 +14,11 @@ class Node {
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 
 test("operator UI shows readable data, keeps evidence text-only, and clears stale content on failure", async () => {
-  const ids = Object.fromEntries(["summary", "workspace-boundaries", "revenue", "work-list", "units", "product-performance", "audit-events", "artifact-summaries", "build-notes", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["summary", "workspace-boundaries", "revenue", "work-list", "units", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "envelope-total", "governance-debt-total", "governance-debt-counts", "governance-debt-items", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
   let fail = false;
-  const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, workspaceBoundaries: [{ label: "Financial execution", state: "Disabled", detail: "No transfers or trading.", tone: "guarded" }], freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }], paymentMetrics: [{ productName: "<img onerror=fixture>", route: "GET /api/fixture", price: "$0.02", calls: 4, successes: 1, completionPct: 25, meteredValueUsdc: "0.020000" }], recentEvents: [{ unitId: "data", actor: "owner", action: "<script>approved</script>", outcome: "completed", createdAt: "2026-01-01T00:00:00Z" }], artifactSummaries: [{ unitId: "data", kind: "<script>report</script>", sha256: "a".repeat(64), schemaVersion: "report-v1", createdAt: "2026-01-01T00:00:00Z", retention: "active", path: "private-path", metadata: "private-metadata" }], buildNotes: [{ shippedAt: "2026-09-14", commit: "abcdef0", title: "<script>fixture</script>", summary: "Reviewable release", areas: ["workspace"] }] };
+  const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, portfolio: { capital: { cashBooks: [{ currency: "USDC", balance: "99.000000" }], totalPlanningEnvelopeUsdc: "100.000000", envelopes: [{ name: "Payments", envelopeUsdc: "35.000000", portfolioSharePct: 35, spentUsdc: "1.000000", utilizationPct: 2.85, remainingUsdc: "34.000000", overEnvelope: false }], doctrine: [{ name: "Proof before scale", rule: "Use paid evidence." }] }, concentration: [{ currency: "USDC", totalRecorded: "0.030001", sourceCount: 1, topSource: "seller", topSharePct: 100, band: "concentrated" }], scorecards: [{ name: "Payments", role: "core", status: "active", signal: "compound", rationale: "Recorded earnings exist.", evidence: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 }, review: { period: "2026-Q3", decision: "increase_attention", thesis: "Small APIs can win", milestone: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", state: "scheduled" } }] }, workspaceBoundaries: [{ label: "Financial execution", state: "Disabled", detail: "No transfers or trading.", tone: "guarded" }], freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }], paymentMetrics: [{ productName: "<img onerror=fixture>", route: "GET /api/fixture", price: "$0.02", calls: 4, successes: 1, completionPct: 25, meteredValueUsdc: "0.020000" }], recentEvents: [{ unitId: "data", actor: "owner", action: "<script>approved</script>", outcome: "completed", createdAt: "2026-01-01T00:00:00Z" }], artifactSummaries: [{ unitId: "data", kind: "<script>report</script>", sha256: "a".repeat(64), schemaVersion: "report-v1", createdAt: "2026-01-01T00:00:00Z", retention: "active", path: "private-path", metadata: "private-metadata" }], buildNotes: [{ shippedAt: "2026-09-14", commit: "abcdef0", title: "<script>fixture</script>", summary: "Reviewable release", areas: ["workspace"] }] };
+  overview.portfolio.scorecards.push({ name: "Data", role: "core", status: "active", signal: "hold", rationale: "The latest milestone was missed.", evidence: { earnRecords: 0, completedProposals: 0, activeArtifacts: 1, openWork: 0, successfulRequests: 0 }, review: { period: "2026-Q3", decision: "continue", thesis: "Reports can sell", milestone: "One paid report", nextReviewAt: "2026-12-15T00:00:00.000Z", state: "missed", outcome: { status: "missed", note: "No paid report", evidenceCount: 0, recordedAt: "2026-12-14T00:00:00.000Z" } } } as any);
+  (overview.portfolio as any).governanceDebt = { total: 2, counts: { overdueOutcomes: 1, dueReviews: 0, followUps: 1, unreviewedUnits: 0 }, items: [{ unitName: "Payments", unitStatus: "active", kind: "overdue_outcome", period: "2026-Q2", dueAt: "2026-08-01T00:00:00.000Z", daysOverdue: 49 }, { unitName: "Data", unitStatus: "active", kind: "follow_up", period: "2026-Q3", dueAt: null, daysOverdue: null }] };
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
   vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
@@ -34,6 +36,16 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.ok(!content(ids["artifact-summaries"]).includes("private-path"));
   assert.ok(!content(ids["artifact-summaries"]).includes("private-metadata"));
   assert.match(content(ids["build-notes"]), /<script>fixture<\/script>.*Reviewable release.*Workspace/);
+  assert.match(content(ids["capital-books"]), /99 USDC/);
+  assert.match(content(ids["revenue-concentration"]), /100% from Seller.*Concentrated/);
+  assert.match(content(ids["capital-envelopes"]), /Payments.*1 \/ 35 USDC.*2.85% used/);
+  assert.match(content(ids["capital-doctrine"]), /Proof before scale.*Use paid evidence/);
+  assert.match(content(ids["portfolio-scorecards"]), /Payments.*Compound.*Recorded earnings exist.*1 earnings/);
+  assert.match(content(ids["portfolio-scorecards"]), /Scheduled review.*2026 Q3.*Increase attention.*Three paid customers/);
+  assert.match(content(ids["portfolio-scorecards"]), /Thesis: Small APIs can win/);
+  assert.match(content(ids["portfolio-scorecards"]), /Milestone Missed.*2026 Q3.*Outcome note: No paid report.*0 evidence references/);
+  assert.match(content(ids["governance-debt-counts"]), /Overdue outcomes.*1.*Reviews due.*0.*Follow-ups.*1.*Unreviewed units.*0/);
+  assert.match(content(ids["governance-debt-items"]), /Payments.*Close overdue milestone.*49 days overdue.*Data.*Record a fresh review/);
   assert.ok(!content(ids.proposals).includes("ApproveReject"));
   fail = true;
   await ids.refresh.handlers.click();
@@ -45,13 +57,15 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["artifact-summaries"]), /Unavailable/);
   assert.match(content(ids["build-notes"]), /Unavailable/);
   assert.match(content(ids["workspace-boundaries"]), /Unavailable/);
+  assert.match(content(ids["portfolio-scorecards"]), /Unavailable/);
+  assert.match(content(ids["governance-debt-items"]), /Unavailable/);
   assert.equal(ids.refresh.disabled, false);
 });
 
-test("operator workspace defines six focused navigation views", () => {
+test("operator workspace defines seven focused navigation views", () => {
   const html = readFileSync("public/ops/index.html", "utf8");
   const source = readFileSync("public/ops/ops.js", "utf8");
-  for (const view of ["overview", "revenue", "work", "governance", "evidence", "system"]) {
+  for (const view of ["overview", "portfolio", "revenue", "work", "governance", "evidence", "system"]) {
     assert.match(html, new RegExp('data-view="' + view + '"'));
     assert.match(html, new RegExp('data-view-target="' + view + '"'));
   }

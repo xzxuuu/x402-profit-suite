@@ -9,7 +9,7 @@
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   let refreshing = false;
-  const viewNames = { overview: "Overview", revenue: "Revenue", work: "Work", governance: "Governance", evidence: "Evidence", system: "System" };
+  const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", governance: "Governance", evidence: "Evidence", system: "System" };
 
   function selectView(view, updateHash = true) {
     if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
@@ -137,6 +137,100 @@
         evidence.append(card);
       }
     }
+    const portfolio = value.portfolio || {};
+    const capital = portfolio.capital || {};
+    const debt = portfolio.governanceDebt || {};
+    text(byId("governance-debt-total"), `${debt.total ?? 0} items`);
+    const debtCounts = byId("governance-debt-counts");
+    if (debtCounts) {
+      debtCounts.replaceChildren();
+      [["Overdue outcomes", debt.counts?.overdueOutcomes ?? 0], ["Reviews due", debt.counts?.dueReviews ?? 0], ["Follow-ups", debt.counts?.followUps ?? 0], ["Unreviewed units", debt.counts?.unreviewedUnits ?? 0]].forEach(([label, count]) => {
+        const card = element("div", "debt-count");
+        card.append(element("small", "", label), element("strong", "", count)); debtCounts.append(card);
+      });
+    }
+    const debtItems = byId("governance-debt-items");
+    if (debtItems) {
+      debtItems.replaceChildren();
+      if (!debt.items?.length) debtItems.append(element("p", "empty", "No review obligations need attention."));
+      for (const item of debt.items || []) {
+        const card = element("article", "debt-item");
+        const label = item.kind === "overdue_outcome" ? "Close overdue milestone" : item.kind === "review_due" ? "Record next review" : item.kind === "follow_up" ? "Record a fresh review" : "Record first review";
+        card.append(element("strong", "", item.unitName), element("span", "status stopped", label));
+        const detail = item.kind === "overdue_outcome" || item.kind === "review_due"
+          ? `${human(item.period)} · due ${day(item.dueAt)} · ${item.daysOverdue} days overdue`
+          : item.kind === "follow_up" ? `${human(item.period)} · latest milestone missed or superseded` : `${human(item.unitStatus)} unit`;
+        card.append(element("p", "muted", detail)); debtItems.append(card);
+      }
+      if (debt.total > debt.items.length) debtItems.append(element("p", "muted", `Showing the first ${debt.items.length} of ${debt.total} obligations.`));
+    }
+    const books = byId("capital-books");
+    if (books) {
+      books.replaceChildren();
+      if (!capital.cashBooks?.length) books.append(element("p", "empty", "No cash book balances are available."));
+      for (const book of capital.cashBooks || []) {
+        const row = element("div", "ledger-row");
+        row.append(element("span", "", book.currency), element("strong", "", amount(book.balance) + " " + book.currency));
+        books.append(row);
+      }
+    }
+    const concentration = byId("revenue-concentration");
+    if (concentration) {
+      concentration.replaceChildren();
+      if (!portfolio.concentration?.length) concentration.append(element("p", "empty", "No recorded earnings yet; concentration will appear after the first record."));
+      for (const item of portfolio.concentration || []) {
+        const row = element("article", "concentration-row");
+        row.append(element("strong", "", `${percent(item.topSharePct)} from ${human(item.topSource)}`), element("span", item.band === "concentrated" ? "status stopped" : "status", human(item.band)), element("p", "muted", `${item.sourceCount} ${item.sourceCount === 1 ? "source" : "sources"} · ${amount(item.totalRecorded)} ${item.currency} recorded`));
+        concentration.append(row);
+      }
+    }
+    text(byId("envelope-total"), `${amount(capital.totalPlanningEnvelopeUsdc)} USDC total`);
+    const envelopes = byId("capital-envelopes");
+    if (envelopes) {
+      envelopes.replaceChildren();
+      if (!capital.envelopes?.length) envelopes.append(element("p", "empty", "No unit planning envelopes are configured."));
+      for (const item of capital.envelopes || []) {
+        const card = element("article", item.overEnvelope ? "envelope over" : "envelope");
+        const head = element("div", "envelope-head");
+        head.append(element("strong", "", item.name), element("span", "tag", percent(item.portfolioSharePct) + " of envelopes"));
+        const meter = element("div", "envelope-meter"), fill = element("span", "");
+        fill.style.width = `${Math.min(100, Math.max(0, Number(item.utilizationPct || 0)))}%`; meter.append(fill);
+        card.append(head, element("p", "envelope-value", `${amount(item.spentUsdc)} / ${amount(item.envelopeUsdc)} USDC`), meter, element("small", "muted", item.utilizationPct === null ? "No configured ceiling" : `${percent(item.utilizationPct)} used · ${amount(item.remainingUsdc)} USDC remaining`));
+        envelopes.append(card);
+      }
+    }
+    const doctrine = byId("capital-doctrine");
+    if (doctrine) {
+      doctrine.replaceChildren();
+      for (const principle of capital.doctrine || []) {
+        const card = element("article", "doctrine");
+        card.append(element("strong", "", principle.name), element("p", "muted", principle.rule));
+        doctrine.append(card);
+      }
+    }
+    const scorecards = byId("portfolio-scorecards");
+    if (scorecards) {
+      scorecards.replaceChildren();
+      if (!portfolio.scorecards?.length) scorecards.append(element("p", "empty", "No business-unit scorecards are available."));
+      for (const unit of portfolio.scorecards || []) {
+        const card = element("article", "portfolio-card");
+        const head = element("div", "portfolio-card-head");
+        head.append(element("div", "", unit.name), element("span", ["hold", "explore"].includes(unit.signal) ? "status stopped" : "status", human(unit.signal)));
+        const proof = unit.evidence || {};
+        card.append(head, element("small", "portfolio-role", `${human(unit.role)} · ${human(unit.status)}`), element("p", "muted", unit.rationale), element("div", "proof-strip", `${proof.earnRecords || 0} earnings · ${proof.completedProposals || 0} completions · ${proof.activeArtifacts || 0} artifacts · ${proof.openWork || 0} open work · ${proof.successfulRequests || 0} successful requests`));
+        const review = unit.review;
+        const reviewLine = review?.outcome
+          ? `Milestone ${human(review.outcome.status)} · ${human(review.period)} · recorded ${day(review.outcome.recordedAt)}`
+          : review
+          ? `${human(review.state)} review · ${human(review.period)} · ${human(review.decision)} · next ${day(review.nextReviewAt)}`
+          : "Owner review not yet recorded";
+        card.append(element("div", ["due", "missed", "superseded"].includes(review?.state) ? "review-line due" : "review-line", reviewLine));
+        if (review?.thesis) card.append(element("p", "review-thesis", `Thesis: ${review.thesis}`));
+        if (review?.milestone) card.append(element("p", "review-milestone", `Milestone: ${review.milestone}`));
+        if (review?.outcome) card.append(element("p", "review-outcome", `Outcome note: ${review.outcome.note} · ${review.outcome.evidenceCount} evidence ${review.outcome.evidenceCount === 1 ? "reference" : "references"}`));
+        scorecards.append(card);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -179,7 +273,8 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      text(byId("governance-debt-total"), "Unavailable");
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
     } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }

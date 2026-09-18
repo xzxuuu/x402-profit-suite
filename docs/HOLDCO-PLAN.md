@@ -27,6 +27,8 @@ The schema contains:
 - spends, earns, paper trades, asset lots, and paper positions;
 - meter events, product catalog rows, artifacts, source snapshots, and model
   telemetry;
+- append-only quarterly unit reviews with theses, milestones, captured evidence,
+  advisory decisions, next-review dates, and immutable milestone outcomes;
 - freelance jobs, authorized security targets, migration runs/records, and job
   locks.
 
@@ -79,14 +81,33 @@ timeline. Its projection omits payloads, evidence references, idempotency keys,
 and event identifiers so routine review does not unnecessarily spread internal
 details. The append-only source events remain unchanged in SQLite.
 
-The admin is divided into Overview, Revenue, Work, Governance, Evidence, and
-System views so each operating question has a focused surface. Its overview is
-a dedicated display DTO rather than a bundle of raw repository records. It
+The admin is divided into Overview, Portfolio, Revenue, Work, Governance,
+Evidence, and System views so each operating question has a focused surface.
+Portfolio adds a read-only management-accounting layer: cash books remain
+separate by currency, configured unit budgets are shown as planning ceilings,
+recorded revenue concentration is calculated per currency, and deterministic
+unit scorecards translate bounded proof points into maintain, compound,
+validate, explore, or hold prompts. These prompts do not change unit state or
+authorize capital deployment. Quarterly owner reviews record the current unit
+thesis, next milestone, rationale, captured proof points, and one advisory
+decision: continue, increase attention, harvest, pause candidate, or close
+candidate. Reviews are append-only, duplicate-safe by unit and quarter, and
+audited; even a pause or close candidate does not mutate lifecycle state. A
+milestone may later receive one immutable achieved, missed, or superseded
+outcome. Achieved outcomes require at least one bounded evidence reference;
+outcomes are audited and remain unable to change budgets or lifecycle state.
+The read-only governance-debt queue counts historical overdue open milestones,
+reviews due after achieved outcomes, missed or superseded follow-ups, and units
+never reviewed. Its bounded workspace projection omits review identifiers,
+theses, rationales, outcome notes, and evidence references. The overview is a
+dedicated display DTO rather than a bundle of raw repository records. It
 includes only the fields rendered by the workspace and
 an operating-boundary projection for access, local writes, public payments, and
 financial execution. Job scopes, titles, acceptance criteria, amounts in the
 next-action queue, artifact paths and metadata, security targets, asset state,
-locks, unit budgets, and policy internals stay outside this response. Catalog
+locks, and policy internals stay outside this response. The Portfolio section
+does expose configured unit budget envelopes and aggregate utilization to the
+owner, explicitly labeled as planning data rather than spend authority. Catalog
 metadata is synchronized once at process startup, so private GET handlers do
 not create or update control-plane records.
 
@@ -106,6 +127,10 @@ npm run proposals -- reject <id> --reason "..."
 npm run proposals -- execute <id>
 npm run proposals -- expire
 npm run notes
+npm run portfolio -- list
+npm run portfolio -- debt
+npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "..." --milestone "..." --rationale "..." --next-review 2026-12-15 --write-mode --confirm
+npm run portfolio -- outcome <review-id> achieved --note "..." --evidence artifact:receipt-rollup-v1 --write-mode --confirm
 npm run audit -- list 20
 npm run evidence -- list 20
 npm run reconcile -- base <verified-base-transaction-hash>

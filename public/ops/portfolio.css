@@ -1,0 +1,139 @@
+.portfolio-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.debt-counts,
+.debt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.debt-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.debt-count,
+.debt-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 16px 20px;
+  min-width: 0;
+}
+.debt-count small { display: block; color: var(--muted); font-size: 11px; }
+.debt-count strong { display: block; font: 28px/1.2 Georgia, serif; margin-top: 5px; }
+.debt-item { display: grid; gap: 9px; justify-items: start; }
+.debt-item > strong { font: 19px/1.3 Georgia, serif; }
+.debt-item p { margin: 0; }
+.envelope-grid,
+.scorecard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.doctrine-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.envelope,
+.portfolio-card,
+.doctrine {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 20px;
+  min-width: 0;
+}
+.envelope.over { border-color: #785943; }
+.envelope-head,
+.portfolio-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.envelope-head strong,
+.portfolio-card-head > div { font: 19px/1.3 Georgia, serif; }
+.envelope-value {
+  font: 25px/1.3 Georgia, serif;
+  margin: 18px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.envelope-meter {
+  height: 6px;
+  background: #0e1b15;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 0 10px;
+}
+.envelope-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 10px;
+}
+.envelope.over .envelope-meter span { background: #efbb97; }
+.doctrine strong {
+  display: block;
+  font: 17px/1.35 Georgia, serif;
+  margin-bottom: 8px;
+}
+.doctrine p,
+.portfolio-card p { margin: 9px 0; }
+.portfolio-role {
+  display: block;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-top: 8px;
+}
+.proof-strip {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 14px;
+  color: #cbd9bc;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.review-line {
+  margin-top: 12px;
+  color: #d3e2b7;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.review-line.due { color: #efbb97; }
+.review-thesis,
+.review-milestone,
+.review-outcome {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.concentration-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.concentration-row:last-child { border-bottom: 0; }
+.concentration-row p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .debt-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .debt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .envelope-grid,
+  .scorecard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .doctrine-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .debt-counts,
+  .debt-grid { grid-template-columns: 1fr; }
+  .portfolio-summary,
+  .envelope-grid,
+  .scorecard-grid,
+  .doctrine-grid { grid-template-columns: 1fr; }
+}

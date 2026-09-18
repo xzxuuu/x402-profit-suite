@@ -5,7 +5,7 @@ import { importLegacyLedger, type LegacyLedger } from "./legacy.js";
 import { UNIT_MANIFESTS } from "./units.js";
 import type { UnitId } from "./types.js";
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 6;
 const DEFAULT_DB = path.resolve(process.cwd(), "data", "holdco.sqlite");
 const TEST_DB = ":memory:";
 let singleton: Database.Database | undefined;
@@ -313,6 +313,39 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       ALTER TABLE earns ADD COLUMN currency TEXT NOT NULL DEFAULT 'USDC' CHECK (currency IN ('USD', 'USDC'));
     `,
   },
+  {
+    version: 5,
+    sql: `
+      CREATE TABLE unit_reviews (
+        id TEXT PRIMARY KEY,
+        unit_id TEXT NOT NULL REFERENCES units(id),
+        period TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('continue', 'increase_attention', 'harvest', 'pause_candidate', 'close_candidate')),
+        thesis TEXT NOT NULL,
+        milestone TEXT NOT NULL,
+        rationale TEXT NOT NULL,
+        evidence_json TEXT NOT NULL,
+        next_review_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (unit_id, period)
+      );
+      CREATE INDEX unit_reviews_next_idx ON unit_reviews(next_review_at, unit_id);
+    `,
+  },
+  {
+    version: 6,
+    sql: `
+      CREATE TABLE unit_review_outcomes (
+        id TEXT PRIMARY KEY,
+        review_id TEXT NOT NULL UNIQUE REFERENCES unit_reviews(id),
+        outcome TEXT NOT NULL CHECK (outcome IN ('achieved', 'missed', 'superseded')),
+        note TEXT NOT NULL,
+        evidence_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX unit_review_outcomes_created_idx ON unit_review_outcomes(created_at, review_id);
+    `,
+  },
 ];
 
 function dbPath(): string {
@@ -477,6 +510,8 @@ export function resetDatabaseForTests(): void {
     DELETE FROM job_locks;
     DELETE FROM freelance_jobs;
     DELETE FROM security_targets;
+    DELETE FROM unit_review_outcomes;
+    DELETE FROM unit_reviews;
     DELETE FROM settings;
   `);
   applySchema(db);

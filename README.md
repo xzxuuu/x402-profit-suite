@@ -9,9 +9,19 @@ hands authentication to Cloudflare Access; private workspace data remains under
 
 Revenue-first operating system around a single transactional kernel. The live
 public surface remains the existing Base x402 API and its current prices. The
-private operating surface is divided into Overview, Revenue, Work, Governance,
-Evidence, and System views. It records proposals, approvals, artifacts, metering,
-and double-entry accounting in SQLite.
+private operating surface is divided into Overview, Portfolio, Revenue, Work,
+Governance, Evidence, and System views. It records proposals, approvals,
+artifacts, metering, and double-entry accounting in SQLite. The Portfolio view
+keeps cash books separate by currency, shows unit envelopes as planning
+ceilings, measures recorded revenue concentration, and derives review prompts
+for each unit without authorizing spend or changing lifecycle state. An
+append-only quarterly review binds each unit thesis and milestone to a captured
+evidence snapshot and next review date. Milestones close with one immutable
+achieved, missed, or superseded outcome; achieved claims require an evidence
+reference and outcomes remain advisory.
+The read-only governance-debt queue separates overdue open milestones, next
+reviews due after achieved outcomes, missed or superseded follow-ups, and units
+never reviewed. Older unresolved milestones remain visible after a newer review.
 Shipped increments are summarized in the private workspace and the versioned
 [build notes](docs/BUILD-NOTES.md).
 
@@ -122,6 +132,12 @@ npm run proposals -- approve <proposal-id> --reason "reviewed locally"
 npm run proposals -- execute <proposal-id>
 npm run proposals -- expire
 npm run notes
+npm run portfolio -- list
+npm run portfolio -- debt # read-only review obligations
+# Advisory owner review; does not change budget or unit status
+npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "Small paid APIs can become repeatable distribution." --milestone "Three reconciled customer payments." --rationale "Repeatability still needs proof." --next-review 2026-12-15 --write-mode --confirm
+# Close the milestone without changing the unit's status or budget
+npm run portfolio -- outcome <review-id> achieved --note "Three payments reconciled." --evidence artifact:receipt-rollup-v1 --write-mode --confirm
 npm run audit -- list 20
 npm run evidence -- list 20
 

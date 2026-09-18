@@ -9,6 +9,7 @@ import { revenueOverview } from "../kernel/revenue.js";
 import { listAuditEvents } from "../kernel/audit.js";
 import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
 import { listBuildNotes } from "./build-notes.js";
+import { portfolioOverview } from "../kernel/portfolio.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -64,6 +65,7 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
     artifactSummaries: listArtifactSummaries(),
     recentEvents: listAuditEvents(),
     buildNotes: listBuildNotes(),
+    portfolio: portfolioOverview(getDatabase()),
     workspaceBoundaries: boundaries,
   };
 }

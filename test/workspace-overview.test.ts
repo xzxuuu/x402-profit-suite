@@ -23,7 +23,7 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
 
   const value = workspaceOverview({ remote: true });
 
-  assert.deepEqual(Object.keys(value).sort(), ["artifactSummaries", "buildNotes", "freelanceNext", "paymentMetrics", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
+  assert.deepEqual(Object.keys(value).sort(), ["artifactSummaries", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
   assert.deepEqual(Object.keys(value.units[0]).sort(), ["defaultRisk", "id", "mandate", "name", "status"].sort());
   assert.deepEqual(Object.keys(value.freelanceNext[0]).sort(), ["action", "dueAt", "id", "overdue", "status"].sort());
   assert.deepEqual(Object.keys(value.paymentMetrics[0]).sort(), ["calls", "completionPct", "meteredValueUsdc", "price", "productName", "route", "successes"].sort());
@@ -31,6 +31,9 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
   assert.equal(value.workspaceBoundaries.find(row => row.id === "workspace-access")?.state, "Owner authenticated");
   assert.equal(value.workspaceBoundaries.find(row => row.id === "workspace-writes")?.state, "Disabled");
   assert.equal(value.workspaceBoundaries.find(row => row.id === "financial-execution")?.state, "Disabled");
+  assert.equal(value.portfolio.capital.totalPlanningEnvelopeUsdc, "100.000000");
+  assert.equal(value.portfolio.scorecards.find(row => row.unitId === "freelance")?.signal, "validate");
+  assert.ok(value.portfolio.capital.doctrine.some(row => row.name === "No implied authority"));
   assert.ok(!JSON.stringify(value).includes("private-platform"));
   assert.ok(!JSON.stringify(value).includes("private title"));
   assert.ok(!JSON.stringify(value).includes("secret-like scope"));
