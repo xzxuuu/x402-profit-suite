@@ -64,8 +64,9 @@ route, payment rail, or pricing change is introduced by the kernel.
 
 ## Control plane
 
-The public `bh.dev` root describes the company, operating model, portfolio, and
-live products. The branded `/login` page hands the sole owner to the private
+The public `bh.dev` root is a minimal introduction with three direct service
+links; detailed operating information lives in the private workspace. The
+branded `/login` page hands the sole owner to the private
 `/admin/` frontend, which extends read access remotely through Cloudflare Access
 with origin JWT verification. It remains read-only and shares the existing
 Railway database. See `docs/PRIVATE-WORKSPACE.md`.

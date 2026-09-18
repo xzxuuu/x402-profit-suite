@@ -1,97 +1,59 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Being Human Holdings ⊙ — useful systems, honestly operated</title><meta name="description" content="Being Human Holdings builds paid data services, reviewed artifacts, and human-delivered work on a security-first operating system.">
-<style>
-:root{color-scheme:dark;--bg:#0c1814;--panel:#14251d;--line:#31483a;--text:#ececdf;--muted:#aebcad;--accent:#c6d899}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-body:before{content:"";position:absolute;inset:0 0 auto;height:760px;pointer-events:none;background:radial-gradient(circle at 78% 10%,#263b2b 0,transparent 34%),radial-gradient(circle at 18% 0,#1a3127 0,transparent 31%)}
-a{color:inherit}
-.wrap{position:relative;max-width:1180px;margin:auto;padding:0 34px}
-.top{height:86px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font:21px/1.1 Georgia,serif}
-.brand b{font:38px/1 Georgia,serif;color:var(--accent)}
-.brand small{display:block;margin-top:5px;font:8px/1 system-ui;letter-spacing:.25em;color:var(--muted)}
-nav{display:flex;align-items:center;gap:25px}
-nav a{text-decoration:none;font-size:12px;color:var(--muted)}
-nav a:hover{color:var(--text)}
-.owner{border:1px solid #566d54;border-radius:5px;padding:8px 12px;color:var(--text)}
-.hero{min-height:620px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(290px,.7fr);align-items:center;gap:70px;padding:70px 0}
-.eyebrow{font-size:10px;letter-spacing:.17em;font-weight:700;color:var(--muted);text-transform:uppercase}
-.hero h1{font:clamp(50px,7vw,91px)/.98 Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.055em;margin:20px 0 28px;max-width:820px}
-.hero .lede{max-width:620px;color:#c5cec1;font-size:17px}
-.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:33px}
-.button{display:inline-block;text-decoration:none;border:1px solid #5b7358;border-radius:5px;padding:11px 17px;font-size:13px}
-.button.primary{background:var(--accent);border-color:var(--accent);color:#142019;font-weight:700}
-.principle{border:1px solid var(--line);background:rgba(20,37,29,.72);padding:35px;border-radius:12px}
-.principle .glyph{font:88px/1 Georgia,serif;color:var(--accent)}
-.principle blockquote{font:italic 23px/1.45 Georgia,serif;margin:24px 0 8px}
-.principle p{color:var(--muted);font-size:12px;margin:0}
-.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr)}
-.strip div{padding:27px 28px;border-right:1px solid var(--line)}
-.strip div:last-child{border:0}
-.strip small{display:block;color:var(--muted);font-size:9px;letter-spacing:.12em;text-transform:uppercase}
-.strip strong{display:block;font:19px/1.35 Georgia,serif;margin-top:8px}
-.section{padding:95px 0;border-bottom:1px solid var(--line)}
-.section-head{display:grid;grid-template-columns:.8fr 1.2fr;gap:50px;margin-bottom:42px}
-.section h2{font:clamp(35px,5vw,58px)/1.05 Georgia,serif;font-weight:400;letter-spacing:-.04em;margin:8px 0}
-.section-intro{color:var(--muted);max-width:620px;margin-top:16px}
-.model,.portfolio,.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.model article,.unit,.card,.signal{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:25px;min-width:0}
-.number{font:13px/1 ui-monospace,monospace;color:var(--accent)}
-.model h3,.unit h3{font:24px/1.2 Georgia,serif;margin:35px 0 10px}
-.model p,.unit p,.card p{font-size:12px;color:var(--muted);margin:0}
-.unit .state{display:inline-block;margin-top:25px;border:1px solid #4c6549;color:#cee0af;padding:4px 8px;border-radius:4px;font-size:9px}
-.portfolio{grid-template-columns:repeat(6,1fr)}
-.unit{grid-column:span 2}
-.unit.wide{grid-column:span 3}
-.product-head{display:flex;justify-content:space-between;gap:18px;align-items:start}
-.card .route{display:block;font:10px/1.5 ui-monospace,monospace;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
-.card .price{color:var(--accent);font-weight:700;font-size:12px}
-.card .try{display:inline-block;margin-top:25px;color:var(--text);font-size:12px}
-.proof{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.signal strong{display:block;font:36px/1.1 Georgia,serif;margin:9px 0}
-.signal p{color:var(--muted);font-size:11px;margin:0}
-.caveat{font-size:11px;color:var(--muted);margin-top:14px}
-.manifesto{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
-.manifesto h2{font:clamp(39px,5vw,65px)/1.05 Georgia,serif;font-weight:400;letter-spacing:-.04em;margin:0}
-.tenets{display:grid}
-.tenet{padding:20px 0;border-bottom:1px solid var(--line)}
-.tenet strong{display:block;font-size:13px}
-.tenet span{color:var(--muted);font-size:12px}
-footer{padding:38px 0 55px;display:flex;justify-content:space-between;gap:30px;color:var(--muted);font-size:10px}
-.loading{color:var(--muted);font-size:12px}
-@media(max-width:900px){.hero{grid-template-columns:1fr;gap:25px;padding:80px 0}
-.principle{max-width:500px}
-.section-head,.manifesto{grid-template-columns:1fr}
-.portfolio{grid-template-columns:repeat(2,1fr)}
-.unit,.unit.wide{grid-column:span 1}
-.model,.cards{grid-template-columns:1fr 1fr}
-}
-@media(max-width:620px){.wrap{padding:0 20px}
-.top{height:auto;padding:18px 0;align-items:start}
-.top nav a:not(.owner){display:none}
-.hero{min-height:auto;padding:70px 0}
-.hero h1{font-size:50px}
-.principle{padding:25px}
-.strip,.model,.portfolio,.cards,.proof{grid-template-columns:1fr}
-.strip div{border-right:0;border-bottom:1px solid var(--line)}
-.strip div:last-child{border:0}
-.section{padding:68px 0}
-.section-head{gap:10px}
-.manifesto{gap:25px}
-footer{flex-direction:column}
-.owner{padding:6px 10px}
-}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1eb">
+  <meta name="description" content="Being Human Holdings builds useful software, paid APIs, and carefully reviewed work.">
+  <title>Being Human Holdings — useful work, honestly done</title>
+  <link rel="stylesheet" href="/home.css">
+  <script src="/index.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Being Human Holdings, home"><span class="brand-mark" aria-hidden="true">⊙</span><span class="brand-name">Being Human<small>Holdings</small></span></a>
+      <nav aria-label="Main navigation">
+        <a href="#work">Our work</a>
+        <a href="#services">Services</a>
+        <a class="owner-link" href="/login">Owner sign in <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
 
-</style></head><body><div class="wrap">
-<header class="top"><a class="brand" href="/"><b>⊙</b><span>Being Human<small>HOLDINGS</small></span></a><nav aria-label="Main navigation"><a href="#company">Company</a><a href="#portfolio">Portfolio</a><a href="#products">Products</a><a href="#proof">Proof</a><a class="owner" href="/login">Owner sign in</a></nav></header>
-<main><section class="hero"><div><p class="eyebrow">Useful systems · honestly operated</p><h1>Build what helps.<br>Account for what happens.</h1><p class="lede">Being Human Holdings is a small operating company for machine-readable services and human-reviewed work. We combine paid data APIs, reviewable artifacts, and disciplined delivery on one security-first control plane.</p><div class="actions"><a class="button primary" href="#products">Explore live products</a><a class="button" href="#company">How we operate</a></div></div><aside class="principle"><div class="glyph">⊙</div><blockquote>Let the token decide itself.</blockquote><p>A symbol for patient iteration: observe, decide, record, improve.</p></aside></section>
-<div class="strip"><div><small>Revenue rail</small><strong>USDC · Base x402</strong></div><div><small>Delivery standard</small><strong>Human reviewed</strong></div><div><small>Operating posture</small><strong>Security first</strong></div></div>
-<section id="company" class="section"><div class="section-head"><div><p class="eyebrow">The company</p><h2>A practical operating system.</h2></div><p class="section-intro">The transactional kernel keeps money, evidence, approvals, and operating state separate. Every business unit works within explicit limits. External communication and financial execution stay under human control.</p></div><div class="model"><article><span class="number">01 · OBSERVE</span><h3>Collect evidence</h3><p>Use bounded public sources, append-only events, and content-addressed artifacts to make the state of the work inspectable.</p></article><article><span class="number">02 · DECIDE</span><h3>Apply judgment</h3><p>Turn research into proposals and reviewed deliverables. Material decisions remain visible to the owner.</p></article><article><span class="number">03 · ACCOUNT</span><h3>Record outcomes</h3><p>Keep operational meters, independently recorded earnings, and workflow values distinct so the numbers retain their meaning.</p></article></div></section>
-<section id="portfolio" class="section"><div class="section-head"><div><p class="eyebrow">The portfolio</p><h2>One company, clear mandates.</h2></div><p class="section-intro">The portfolio grows through bounded units that share the same accounting, evidence, approval, and lifecycle rules.</p></div><div class="portfolio"><article class="unit"><p class="eyebrow">Payments</p><h3>x402 services</h3><p>Pay-per-call data products with exact Base settlement controls.</p><span class="state">OPERATING</span></article><article class="unit"><p class="eyebrow">Data</p><h3>Reports &amp; artifacts</h3><p>Versioned, source-backed work prepared for review and reuse.</p><span class="state">OPERATING</span></article><article class="unit"><p class="eyebrow">Freelance</p><h3>Human delivery</h3><p>Scoped engineering and research with explicit review before delivery.</p><span class="state">HUMAN REVIEW</span></article><article class="unit wide"><p class="eyebrow">Markets</p><h3>Read-only intelligence</h3><p>Market observations and paper analysis without live trading.</p><span class="state">PAPER ONLY</span></article><article class="unit wide"><p class="eyebrow">Treasury</p><h3>Reserve visibility</h3><p>Coverage and rate observations without deposits, lending, or yield execution.</p><span class="state">READ ONLY</span></article></div></section>
-<section id="products" class="section"><div class="section-head"><div><p class="eyebrow">Live products</p><h2>Small calls. Useful answers.</h2></div><p class="section-intro">Seven x402 endpoints provide summaries, repository analysis, market observations, and read-only treasury information. Pay only for the response you request; no account or subscription is required.</p></div><div id="cards" class="cards"><p class="loading">Loading the product catalog…</p></div></section>
-<section id="proof" class="section"><div class="section-head"><div><p class="eyebrow">Public operating signals</p><h2>Evidence before narrative.</h2></div><p class="section-intro">These are public service counters from the operational meter. Requests may include health checks and probes, so they do not represent customers or independently verified settlement.</p></div><div class="proof"><article class="signal"><p>Metered requests</p><strong id="calls">—</strong><p>Includes unsuccessful calls and probes</p></article><article class="signal"><p>Metered service value</p><strong id="metered">—</strong><p>Successful route value; not receipt verification</p></article><article class="signal"><p>Production network</p><strong id="n">—</strong><p>Solana public payments are disabled</p></article></div><p id="stats-note" class="caveat" role="status" aria-live="polite">Loading public operating signals…</p></section>
-<section class="section manifesto"><h2>Built for useful work, patient growth, and honest accounts.</h2><div class="tenets"><div class="tenet"><strong>Modular by default</strong><span>Business units share primitives without sharing every risk.</span></div><div class="tenet"><strong>Review before consequence</strong><span>Automation prepares decisions; humans control external action.</span></div><div class="tenet"><strong>Claims follow evidence</strong><span>Traffic, pipeline, recorded earnings, and settlement remain distinct.</span></div><div class="tenet"><strong>Limits stay visible</strong><span>Financial execution is disabled unless separately designed and approved.</span></div></div></section></main>
-<footer><span>⊙ Being Human Holdings · bh.dev</span><span>Base x402 · Reviewed artifacts · Human delivery</span></footer></div><script src="/index.js" defer></script></body></html>
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">A small independent company</p>
+          <h1 id="hero-title">Build what helps.<br><em>Account for what happens.</em></h1>
+          <p class="hero-intro">Paid APIs, source-backed research, and selected engineering work.</p>
+          <a class="text-link hero-link" href="#services">Explore services <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-symbol" aria-hidden="true">⊙</div>
+        <div class="hero-foot"><span>Being Human Holdings</span></div>
+      </section>
+
+      <section class="work-section" id="work" aria-labelledby="work-title">
+        <div class="section-heading"><p class="eyebrow">What we do</p><h2 id="work-title">What we make.</h2></div>
+        <div class="work-list">
+          <div class="work-row"><span class="row-number">01</span><h3>Paid APIs</h3><p>Small services for research and analysis, paid per call.</p></div>
+          <div class="work-row"><span class="row-number">02</span><h3>Research tools</h3><p>Source-backed reports and useful ways to inspect data.</p></div>
+          <div class="work-row"><span class="row-number">03</span><h3>Client work</h3><p>Scoped engineering and research, reviewed by a person.</p></div>
+        </div>
+      </section>
+
+      <section class="services-section" id="services" aria-labelledby="services-title">
+        <div class="section-heading"><p class="eyebrow">Live services</p><h2 id="services-title">Try an API.</h2><p data-preview-target>Paid API calls on Base. No account required.</p></div>
+        <div class="service-list">
+          <a class="service-row" href="/api/github-stats?repo=coinbase/x402"><span class="row-number">01</span><span class="service-name"><strong>Repository stats</strong><small>A quick look at a public GitHub project.</small></span><span class="service-price" data-price-route="GET /api/github-stats">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+          <a class="service-row" href="/api/readme-audit?repo=coinbase/x402"><span class="row-number">02</span><span class="service-name"><strong>README audit</strong><small>A practical documentation review.</small></span><span class="service-price" data-price-route="GET /api/readme-audit">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+          <a class="service-row" href="/api/summarize?url=https://example.com"><span class="row-number">03</span><span class="service-name"><strong>Page summary</strong><small>The important points from a public page.</small></span><span class="service-price" data-price-route="GET /api/summarize">Pay per call</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+        </div>
+        <a class="all-services" href="/pricing">All API routes &amp; prices <span aria-hidden="true">↗</span></a>
+      </section>
+    </main>
+
+    <footer class="site-footer"><span>⊙ Being Human Holdings</span><span>Let the token decide itself.</span><a href="/login">Owner sign in <span aria-hidden="true">↗</span></a></footer>
+  </div>
+</body>
+</html>

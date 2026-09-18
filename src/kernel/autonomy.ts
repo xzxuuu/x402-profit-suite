@@ -74,11 +74,11 @@ export function yieldShadow(quote: { apyPct: number; gate: { canFund: boolean; e
   return { lane: "yield", verdict, reason: verdict === "eligible" ? "The existing revenue gate passes for a paper Aave Base USDC quote; no deposit is authorized." : verdict === "insufficient_data" ? "A fresh, complete yield quote is unavailable." : `External revenue ${quote?.gate.externalRevenue ?? 0} is below the existing ${quote?.gate.tranche1Target ?? 500} USDC funding gate.`, proposedSizeUsdc: "5.000000", source: "Aave V3 Base USDC read-only rate observation", quotedAt, ageSeconds, costs: quote ? `Observed variable supply APY ${quote.apyPct}%; gas, withdrawal cost, and protocol risk not priced.` : "Gas, withdrawal cost, and protocol risk unverified.", gates: ["Shadow candidate only", "Live deposits and withdrawals disabled", "Existing $500 external-revenue gate retained"] };
 }
 
-function previewHtml(site: string, calls: number, successful: number, sourceHash: string): string {
-  const oldText = "Claims follow evidence";
+function previewHtml(site: string, css: string, calls: number, successful: number, sourceHash: string, styleHash: string): string {
+  const oldText = "Paid API calls on Base. No account required.";
   const newText = `Operating meter: ${calls} requests, ${successful} successful responses. Requests may include probes; these figures are not customers, verified settlement, or profit.`;
-  const banner = `<aside style="position:relative;z-index:2;margin:0;padding:18px 34px;background:#263b2b;border-bottom:2px solid #c6d899;color:#ececdf;font:13px/1.5 system-ui"><strong>⊙ Local preview only — not published.</strong> Proposed diff: <del>− ${escapeHtml(oldText)}</del> <ins>+ ${escapeHtml(newText)}</ins><br>Evidence: public operational meter. Rollback target: public/index.html SHA-256 ${sourceHash}. The tracked site was not changed.</aside>`;
-  return site.replace("<strong>Claims follow evidence</strong>", `<strong>${escapeHtml(newText)}</strong>`).replace("<body><div class=\"wrap\">", `<body>${banner}<div class="wrap">`).replace('<script src="/index.js" defer></script>', "");
+  const banner = `<aside style="position:relative;z-index:2;margin:0;padding:18px 34px;background:#dce4d6;border-bottom:2px solid #405d45;color:#202720;font:13px/1.5 system-ui"><strong>⊙ Local preview only — not published.</strong> Proposed diff: <del>− ${escapeHtml(oldText)}</del> <ins>+ ${escapeHtml(newText)}</ins><br>Evidence: public operational meter. Rollback target: public/index.html SHA-256 ${sourceHash} and public/home.css SHA-256 ${styleHash}. The tracked site was not changed.</aside>`;
+  return site.replace(`<p data-preview-target>${oldText}</p>`, `<p data-preview-target>${escapeHtml(newText)}</p>`).replace("<body>", `<body>${banner}`).replace('<link rel="stylesheet" href="/home.css">', `<style>${css}</style>`).replace('<script src="/index.js" defer></script>', "");
 }
 
 const COLLECTION = "autonomy-runs";
@@ -100,7 +100,9 @@ export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => R
     const portfolio = portfolioOverview(db, now);
     const selected = chooseLocalAction(portfolio.decisionBriefs);
     const site = readFileSync(path.resolve("public/index.html"), "utf8");
+    const css = readFileSync(path.resolve("public/home.css"), "utf8");
     const sourceHash = sha(site);
+    const styleHash = sha(css);
     const metrics = db.prepare("SELECT COUNT(*) AS calls, COALESCE(SUM(ok),0) AS successful FROM meter_events").get() as { calls: number; successful: number };
     const [spot, yieldQuote] = await Promise.all([
       (deps.spot ?? (() => arbScan("ethereum", 5)))().catch(() => null),
@@ -111,15 +113,15 @@ export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => R
       { lane: "website", verdict: "eligible", reason: "A local, evidence-labeled preview can be rendered without publishing.", proposedSizeUsdc: null, source: `public/index.html sha256:${sourceHash}`, quotedAt: now.toISOString(), ageSeconds: 0, costs: "No publishing or financial cost incurred.", gates: ["Local preview only", "No deploy or network write"] },
       spotShadow(spot, evaluatedAt), yieldShadow(yieldQuote?.value ?? null, yieldQuote?.at ?? null, evaluatedAt),
     ];
-    const inputSha256 = sha(JSON.stringify({ briefs: portfolio.decisionBriefs, sourceHash, metrics, shadow }));
+    const inputSha256 = sha(JSON.stringify({ briefs: portfolio.decisionBriefs, sourceHash, styleHash, metrics, shadow }));
     const id = `autonomy-${randomUUID()}`;
     const run: AutonomyRun = { id, inputSha256, unitId: selected.unitId, action: selected.action, verdict: selected.verdict, status: "running", reason: selected.reason, artifactId: null, shadow, startedAt: now.toISOString(), completedAt: null };
     db.prepare("INSERT INTO import_records(collection,source_id,source_file,source_index,payload_json,imported_at) VALUES (?,?,?,?,?,?)").run(COLLECTION, idempotencyKey, "runtime:autonomy", now.getTime(), JSON.stringify(run), now.toISOString());
     try {
       // Recheck status immediately before any local write; never route through a proposal connector.
       if (selected.unitId && getUnitState(selected.unitId).status !== "active") throw new Error("selected unit is no longer active");
-      if (!site.includes("<strong>Claims follow evidence</strong>")) throw new Error("site preview anchor changed; no preview was generated");
-      const preview = (deps.artifact ?? createArtifact)("kernel", "autonomy_site_preview", previewHtml(site, metrics.calls, metrics.successful, sourceHash), "autonomy-preview-v1", { sourceSha256: sourceHash, runId: id }, "html");
+      if (!site.includes("<p data-preview-target>Paid API calls on Base. No account required.</p>")) throw new Error("site preview anchor changed; no preview was generated");
+      const preview = (deps.artifact ?? createArtifact)("kernel", "autonomy_site_preview", previewHtml(site, css, metrics.calls, metrics.successful, sourceHash, styleHash), "autonomy-preview-v1", { sourceSha256: sourceHash, styleSha256: styleHash, runId: id }, "html");
       run.artifactId = preview.id;
       db.prepare("UPDATE import_records SET payload_json=?, imported_at=? WHERE collection=? AND source_id=?").run(JSON.stringify(run), new Date().toISOString(), COLLECTION, idempotencyKey);
       const assessment = selected.unitId ? (deps.artifact ?? createArtifact)(selected.unitId, "autonomy_assessment", JSON.stringify({ schemaVersion: "autonomy-assessment-v1", runId: id, inputSha256, unitId: selected.unitId, reason: selected.reason, brief: portfolio.decisionBriefs.find((item) => item.unitId === selected.unitId), shadow, previewArtifactId: preview.id }, null, 2), "autonomy-assessment-v1", { runId: id }) : null;

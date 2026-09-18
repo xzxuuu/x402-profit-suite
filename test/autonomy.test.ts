@@ -46,6 +46,9 @@ test("one-shot run selects evidence-backed local work, renders a preview, and is
   assert.match(written[0].content, /Local preview only/);
   assert.match(written[0].content, /Proposed diff/);
   assert.match(written[0].content, /Rollback target/);
+  assert.match(written[0].content, /<style>:root/);
+  assert.match(written[0].content, /Operating meter:/);
+  assert.doesNotMatch(written[0].content, /<script src="\/index.js"/);
   assert.equal((await runAutonomy("autonomy-test-1", deps)).id, first.id);
   assert.equal(written.length, 2);
   assert.equal(listAutonomyRuns(db)[0].id, first.id);
