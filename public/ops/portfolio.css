@@ -3,6 +3,28 @@
   grid-template-columns: 1fr 1fr;
   gap: 22px;
 }
+.brief-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.decision-brief {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.brief-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.brief-head h3 { margin: 0; font: 22px/1.25 Georgia, serif; }
+.decision-brief p { margin: 10px 0; }
+.brief-reason { color: #d8e6bf; }
+.brief-budget, .brief-change, .brief-milestone { color: var(--muted); font-size: 11px; }
+.brief-for, .brief-against, .brief-missing { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.brief-for strong, .brief-against strong, .brief-missing strong { color: #d8e6bf; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.brief-for p, .brief-against p, .brief-missing p { font-size: 11px; line-height: 1.5; }
+.brief-against strong, .brief-missing strong { color: #efbb97; }
+.brief-owner { display: block; margin-top: 18px; color: var(--muted); }
 .debt-counts,
 .debt-grid {
   display: grid;
@@ -130,6 +152,7 @@
   .doctrine-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 800px) {
+  .brief-grid { grid-template-columns: 1fr; }
   .debt-counts,
   .debt-grid { grid-template-columns: 1fr; }
   .portfolio-summary,

@@ -111,6 +111,18 @@ owner, explicitly labeled as planning data rather than spend authority. Catalog
 metadata is synchronized once at process startup, so private GET handlers do
 not create or update control-plane records.
 
+The Portfolio decision desk adds one advisory brief per unit. It compares
+current bounded proof-point counts with the snapshot captured at the latest
+owner review, shows recorded USDC spend against the planning envelope, carries
+the latest milestone and outcome, and separates evidence for, cautions, and
+missing evidence. A net count change is not a revenue-growth or causation
+claim; a payment record is not a customer or profit count. Prompts are
+continue, investigate, harvest (only after an owner harvest choice and recorded
+earnings), or consider pausing. The brief never mutates unit status, budgets,
+reviews, or financial execution. Owners inspect it remotely or with the
+read-only `portfolio brief` CLI and record their actual quarterly decision
+through the existing local `review --write-mode --confirm` workflow.
+
 Commands:
 
 ```text
@@ -129,6 +141,7 @@ npm run proposals -- expire
 npm run notes
 npm run portfolio -- list
 npm run portfolio -- debt
+npm run portfolio -- brief [unit]
 npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "..." --milestone "..." --rationale "..." --next-review 2026-12-15 --write-mode --confirm
 npm run portfolio -- outcome <review-id> achieved --note "..." --evidence artifact:receipt-rollup-v1 --write-mode --confirm
 npm run audit -- list 20

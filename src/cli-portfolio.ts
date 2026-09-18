@@ -3,11 +3,13 @@ import { safeErrorMessage } from "./kernel/log-safe.js";
 import { getDatabase } from "./kernel/database.js";
 import { governanceDebt } from "./kernel/governance-debt.js";
 import { listUnitReviews, PORTFOLIO_DECISIONS, recordReviewOutcome, recordUnitReview, REVIEW_OUTCOMES, type PortfolioDecision, type ReviewOutcomeStatus } from "./kernel/portfolio-reviews.js";
+import { portfolioOverview } from "./kernel/portfolio.js";
+import { assertUnitId } from "./kernel/units.js";
 
 const args = process.argv.slice(2);
 
 function usage(): never {
-  throw new Error("usage: npm run portfolio -- debt | list [unit] | review <unit> <decision> --period YYYY-QN --thesis <text> --milestone <text> --rationale <text> --next-review <ISO date> --write-mode --confirm | outcome <review-id> <achieved|missed|superseded> --note <text> [--evidence <ref> ...] --write-mode --confirm");
+  throw new Error("usage: npm run portfolio -- debt | brief [unit] | list [unit] | review <unit> <decision> --period YYYY-QN --thesis <text> --milestone <text> --rationale <text> --next-review <ISO date> --write-mode --confirm | outcome <review-id> <achieved|missed|superseded> --note <text> [--evidence <ref> ...] --write-mode --confirm");
 }
 
 function option(name: string): string {
@@ -61,6 +63,21 @@ try {
     console.log(`overdue_outcomes=${debt.counts.overdueOutcomes} due_reviews=${debt.counts.dueReviews} follow_up=${debt.counts.followUps} unreviewed=${debt.counts.unreviewedUnits} total=${debt.total}`);
     for (const item of debt.items) console.log(`${item.kind} unit=${item.unitId} status=${item.unitStatus}${item.period ? ` period=${item.period}` : ""}${item.dueAt ? ` due=${item.dueAt} days_overdue=${item.daysOverdue}` : ""}`);
     if (debt.total > debt.items.length) console.log(`showing first ${debt.items.length}; review the private workspace or unit history for the remainder`);
+  } else if (command === "brief") {
+    if (args.length > 2 || args.some((value) => value.startsWith("--"))) usage();
+    const unit = args[1] ? assertUnitId(args[1]) : undefined;
+    const briefs = portfolioOverview(getDatabase()).decisionBriefs.filter((brief) => !unit || brief.unitId === unit);
+    for (const brief of briefs) {
+      console.log(`${brief.unitName} (${brief.unitId}) · ${brief.prompt.replace(/_/g, " ")} · ${brief.status}`);
+      console.log(`  Why: ${brief.reason}`);
+      console.log(`  Budget: ${brief.budget ? `${brief.budget.spentUsdc} / ${brief.budget.envelopeUsdc} USDC recorded / planning envelope` : "No planning envelope"}`);
+      console.log(`  Since review: ${brief.sinceReview ? `${brief.sinceReview.period}; ${Object.entries(brief.sinceReview.delta).map(([key, value]) => `${key} ${value >= 0 ? "+" : ""}${value}`).join(", ")}` : "No prior review baseline"}`);
+      console.log(`  Milestone: ${brief.currentMilestone ? `${brief.currentMilestone.description} · ${brief.currentMilestone.outcome ?? "open"} · review by ${brief.currentMilestone.nextReviewAt}` : "Not recorded"}`);
+      for (const item of brief.proofFor) console.log(`  For: ${item}`);
+      for (const item of brief.proofAgainst) console.log(`  Caution: ${item}`);
+      for (const item of brief.missingEvidence) console.log(`  Missing: ${item}`);
+      console.log("  Owner decision: record a quarterly review locally with npm run portfolio -- review ... --write-mode --confirm");
+    }
   } else if (command === "list") {
     if (args.length > 2 || args.some((value) => value.startsWith("--"))) usage();
     const reviews = listUnitReviews(args[1]);

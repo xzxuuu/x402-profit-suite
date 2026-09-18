@@ -231,6 +231,34 @@
         scorecards.append(card);
       }
     }
+    const briefs = byId("decision-briefs");
+    if (briefs) {
+      briefs.replaceChildren();
+      if (!portfolio.decisionBriefs?.length) briefs.append(element("p", "empty", "No decision briefs are available."));
+      for (const brief of portfolio.decisionBriefs || []) {
+        const card = element("article", "decision-brief");
+        const head = element("div", "brief-head");
+        head.append(element("h3", "", brief.unitName), element("span", brief.prompt === "consider_pausing" ? "status stopped" : "status", human(brief.prompt)));
+        card.append(head, element("p", "brief-reason", brief.reason));
+        const budget = brief.budget;
+        card.append(element("p", "brief-budget", budget ? `${amount(budget.spentUsdc)} / ${amount(budget.envelopeUsdc)} USDC recorded spend / planning envelope${budget.overEnvelope ? " · over envelope" : ""}` : "No planning envelope configured"));
+        const change = brief.sinceReview;
+        const delta = change?.delta || {};
+        const deltaText = change ? `Since ${human(change.period)} review: ${delta.earnRecords || 0} earnings · ${delta.completedProposals || 0} completions · ${delta.activeArtifacts || 0} active artifacts · ${delta.openWork || 0} open work · ${delta.successfulRequests || 0} successful requests (net count changes)` : "No prior review baseline";
+        card.append(element("p", "brief-change", deltaText));
+        const milestone = brief.currentMilestone;
+        card.append(element("p", "brief-milestone", milestone ? `Next milestone: ${milestone.description} · ${milestone.outcome ? human(milestone.outcome) : "Open"} · review by ${day(milestone.nextReviewAt)}` : "Next milestone: not yet recorded"));
+        for (const [label, values, className] of [["Evidence for", brief.proofFor, "brief-for"], ["Cautions", brief.proofAgainst, "brief-against"], ["Missing evidence", brief.missingEvidence, "brief-missing"]]) {
+          const section = element("div", className);
+          section.append(element("strong", "", label));
+          if (!values?.length) section.append(element("p", "muted", "None recorded."));
+          for (const line of values || []) section.append(element("p", "", line));
+          card.append(section);
+        }
+        card.append(element("small", "brief-owner", `Last owner decision: ${brief.ownerDecision ? human(brief.ownerDecision) : "Not recorded"} · new decisions are recorded locally`));
+        briefs.append(card);
+      }
+    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
@@ -273,7 +301,7 @@
     } catch (error) {
       text(byId("mode"), "Disconnected");
       text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
+      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
       text(byId("governance-debt-total"), "Unavailable");
       if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
       if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }

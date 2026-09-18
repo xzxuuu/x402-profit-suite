@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import type { UnitId, UnitStatus } from "./types.js";
 import { latestUnitReviews } from "./portfolio-reviews.js";
 import { governanceDebt } from "./governance-debt.js";
+import { decisionBriefs } from "./decision-briefs.js";
 
 const MICROS = 1_000_000n;
 
@@ -190,6 +191,7 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
       concentration,
       governanceDebt: governanceDebt(db, asOf),
       scorecards,
+      decisionBriefs: decisionBriefs(scorecards, envelopes, latestReviews),
     };
   }).deferred();
 }
