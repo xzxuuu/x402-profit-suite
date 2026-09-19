@@ -28,3 +28,13 @@ No production run, deployment, real owner review, financial transaction, or live
 ## Deployment preflight
 
 On the owner's subsequent deployment request, repeated the full verification/build successfully and visually inspected expanded Activity experiment details against a synthetic in-memory local database. The assumption, success criterion, deadline, stop condition, unresolved outcome, candidate reasons, and shadow-only labels render correctly. The synthetic database is not part of deployment. Production rollout is authorized for the read-only presentation; owner reviews and one-shot runs remain local and explicit.
+
+## Production verification — 2026-09-19
+
+- Deployed commit `42250e4e4fb8cf53015eb71b9670fe9783b5486d`; Railway deployment `060f3103-7145-4b4e-b1a9-2cadf3386ae7` reports `SUCCESS`.
+- Authenticated `https://bh.dev/admin/#activity/runs` loads successfully as a read-only workspace. Admin HTML, CSS, JavaScript, overview JSON and proposals JSON returned HTTP 200 with expected MIME types.
+- Served `activity.js?v=experiment1` contains the new experiment and candidate renderers. No browser warnings or errors were recorded during the reload.
+- Production honestly shows zero recorded autonomy runs. No synthetic records, owner reviews, or one-shot executions were added to production. Populated rendering was verified against the isolated local fixture, not claimed as a production result.
+- Reloaded and visually checked the public dark-green splash page; it remains unchanged. Temporary local preview was closed.
+
+This documentation-only receipt is retained locally after deployment so it does not trigger another application release.
