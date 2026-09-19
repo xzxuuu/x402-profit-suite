@@ -70,6 +70,7 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
   return {
     writeMode,
     attention,
+    workSummary: { totalOpen: work.length, loaded: visibleWork.length },
     revenue: revenueOverview(getDatabase()),
     paymentMetrics: paymentMetrics().map(({ route, productName, price, calls, successes, completionPct, meteredValueUsdc }) => ({ route, productName, price, calls, successes, completionPct, meteredValueUsdc })),
     units: units.map(({ id, name, mandate, status, defaultRisk }) => ({ id, name, mandate, status, defaultRisk })),

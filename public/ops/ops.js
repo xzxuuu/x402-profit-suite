@@ -9,6 +9,7 @@
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   const portfolioView = globalThis.BHPortfolio?.create({ byId, element, text, human, amount, day, percent });
+  const workView = globalThis.BHWork?.create({ byId, element, human });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -28,6 +29,7 @@
     if (updateHash && typeof location !== "undefined" && location.hash !== "#" + view) location.hash = view;
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
     portfolioView?.syncHash();
+    workView?.syncHash();
     focusRecord();
   }
 
@@ -46,6 +48,7 @@
   let actionsFresh = false;
   const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
   function unavailable(dataset, message) {
+    workView?.setAvailable(dataset, false);
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
     for (const id of ids) byId(id)?.replaceChildren(element("p", "empty", message));
     if (dataset === "overview") {
@@ -162,6 +165,9 @@
       for (const job of value.freelanceNext || []) {
         const card = element("article", job.overdue ? "job overdue" : "job");
         card.id = "job-" + job.id;
+        card.dataset.workQueue = "jobs";
+        card.dataset.workState = job.status;
+        card.dataset.workUnit = "freelance";
         card.append(element("strong", "", human(job.action)), element("small", "", job.id), element("p", "", `${human(job.status)} · ${job.overdue ? "Overdue · " : ""}${job.dueAt ? `Due ${date(job.dueAt)}` : "No delivery date"}`)); work.append(card);
       }
       if (value.freelanceNext?.length >= 20) work.append(element("p", "muted", "Showing a bounded work list including linked attention items. Use freelance next for the complete queue."));
@@ -325,7 +331,7 @@
       const overview = results.overview;
       const proposals = results.proposals;
       if (!overview.error) {
-        try { renderOverview(overview.value); datasetState.overview.at = overview.at; }
+        try { renderOverview(overview.value); workView?.setAvailable("overview", true, overview.value.workSummary); datasetState.overview.at = overview.at; }
         catch { overview.error = "Invalid company data"; }
       }
       if (overview.error) unavailable("overview", "Unavailable — " + overview.error + ". Refresh to retry.");
@@ -341,6 +347,7 @@
             for (const proposal of rows) renderProposal(target, proposal, actionsFresh && overview.value.writeMode);
           }
           datasetState.proposals.at = proposals.at;
+          workView?.setAvailable("proposals", true);
         } catch { proposals.error = "Invalid proposal data"; actionsFresh = false; }
       }
       if (proposals.error) unavailable("proposals", "Unavailable — " + proposals.error + ". Refresh to retry.");
@@ -353,6 +360,7 @@
           : label + ": received " + date(last);
       });
       text(byId("sync"), summary.join(" · ") + ". Refresh data to retry or update.");
+      workView?.syncHash();
       focusRecord();
     } finally {
       refreshing = false;
@@ -363,9 +371,15 @@
   function renderProposal(parent, proposal, writeMode) {
     const card = element("article", "proposal");
     card.id = "proposal-" + proposal.id;
+    card.dataset.workQueue = proposal.status === "approved" ? "approved" : "pending";
+    card.dataset.workUnit = proposal.unitId;
+    const expiry = Date.parse(proposal.expiresAt);
+    const expired = Number.isFinite(expiry) && expiry <= Date.now();
+    const validWindow = Number.isFinite(expiry) && !expired;
+    card.dataset.workState = expired ? "expired" : !Number.isFinite(expiry) ? "expiry_unknown" : proposal.status;
     const head = element("div", "proposal-head");
     const title = element("div", "proposal-title", `${human(proposal.unitId)} · ${human(proposal.actionType)}`);
-    const meta = element("div", "proposal-meta", `${human(proposal.riskClass)} · Expires ${date(proposal.expiresAt)}`);
+    const meta = element("div", "proposal-meta", `${human(card.dataset.workState)} · ${human(proposal.riskClass)} · ${expired ? "Expired" : "Expires"} ${date(proposal.expiresAt)}`);
     head.append(title, meta);
     card.append(head);
     if (typeof proposal.expectedResult === "string") card.append(element("p", "muted", proposal.expectedResult));
@@ -385,8 +399,9 @@
         const reject = element("button", "action reject", "Reject");
         approve.addEventListener("click", () => { const reason = window.prompt("Approval reason", "approved in local console"); if (reason !== null) void run(approve, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/approve`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("approve") })); });
         reject.addEventListener("click", () => { const reason = window.prompt("Rejection reason", "rejected in local console"); if (reason !== null) void run(reject, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/reject`, { reason, proposalHash: proposal.proposalHash, idempotencyKey: key("reject") })); });
-        actions.append(approve, reject);
-      } else if (proposal.status === "approved") {
+        if (validWindow) actions.append(approve);
+        actions.append(reject);
+      } else if (proposal.status === "approved" && validWindow) {
         const execute = element("button", "action approve", "Execute local action");
         execute.addEventListener("click", () => void run(execute, () => postJson(`/workspace-api/proposals/${encodeURIComponent(proposal.id)}/execute`, { reason: "executed in local console", proposalHash: proposal.proposalHash, idempotencyKey: key("execute") })));
         actions.append(execute);

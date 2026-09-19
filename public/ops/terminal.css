@@ -29,6 +29,15 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 .attention-row strong{display:block;margin-top:5px;font:15px/1.5 var(--mono);color:var(--accent)}
 .attention-row p{margin:6px 0}.attention-source,.attention-row small{font:11px/1.6 var(--mono);color:var(--muted)}
 .attention-links{display:flex;gap:24px;flex-wrap:wrap}.attention-links a{color:var(--accent);padding:10px 0}
+.work-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.work-tabs a{padding:12px;border:1px solid var(--line);border-radius:3px;text-decoration:none;font:12px/1.5 var(--mono);color:var(--muted)}
+.work-tabs a[aria-current="page"]{color:var(--accent);background:#14281b;border-color:var(--accent)}
+.work-filters{display:flex;gap:18px;flex-wrap:wrap}.work-filters label{display:grid;gap:6px;font:12px/1.5 var(--mono);color:var(--muted);min-width:140px;flex:1;max-width:260px}
+.work-filters select{min-height:44px;padding:8px;background:var(--panel);color:var(--text);border:1px solid var(--line);font:13px var(--mono);max-width:100%}
+.work-filters select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#work-filter-message:empty{display:none}
+[data-work-panel] .job,[data-work-panel] .proposal{border-radius:3px}
+[hidden]{display:none!important}
 [tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:5px}
 .view,.panel,.section,.topbar>div{min-width:0}.view p,.view code{overflow-wrap:anywhere}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}

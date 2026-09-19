@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 class Node {
+  dataset: Record<string, string> = {};
   children: Node[] = []; textContent = ""; className = ""; disabled = false; href = "";
   handlers: Record<string, () => Promise<void>> = {};
   append(...nodes: Node[]) { this.children.push(...nodes); }
@@ -97,7 +98,7 @@ test("local approval controls disable during refresh and disappear on partial fa
   let fail = false;
   const h = harness(async path => {
     if (fail && path.endsWith("overview")) throw Error("Connection unavailable");
-    return json(path.endsWith("overview") ? { ...overview, writeMode: true } : [{ status: "pending_approval", unitId: "data", actionType: "create_artifact", riskClass: "low" }]);
+    return json(path.endsWith("overview") ? { ...overview, writeMode: true } : [{ status: "pending_approval", unitId: "data", actionType: "create_artifact", riskClass: "low", expiresAt: "2040-01-01T00:00:00Z" }]);
   });
   await tick(); assert.equal(h.actions().length, 2);
   const buttons = h.actions(); fail = true;
@@ -106,4 +107,16 @@ test("local approval controls disable during refresh and disappear on partial fa
   await pending; assert.equal(h.actions().length, 0);
   assert.match(content(h.ids.proposals), /Data/);
   assert.equal(h.ids.mode.textContent, "Partial data · actions disabled");
+});
+
+test("expired or unknown proposal windows cannot expose local approval or execution", async () => {
+  for (const expiresAt of ["2020-01-01T00:00:00Z", "invalid"]) {
+    const h = harness(async path => json(path.endsWith("overview") ? { ...overview, writeMode: true } : [
+      { id: "pending", status: "pending_approval", unitId: "data", actionType: "create_artifact", expiresAt },
+      { id: "approved", status: "approved", unitId: "data", actionType: "create_artifact", expiresAt },
+    ]));
+    await tick();
+    assert.deepEqual(h.actions().map(node => node.textContent), ["Reject"]);
+    assert.match(content(h.ids.proposals), /Expired|Expiry unknown/);
+  }
 });

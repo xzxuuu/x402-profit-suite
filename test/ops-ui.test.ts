@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 class Node {
+  dataset: Record<string, string> = {};
   children: Node[] = []; textContent = ""; className = ""; disabled = false; style: Record<string, string> = {};
   handlers: Record<string, () => Promise<void>> = {};
   append(...nodes: Node[]) { this.children.push(...nodes); }
