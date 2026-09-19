@@ -23,3 +23,11 @@ The private Revenue view includes the four transaction links and a clearly label
 `npm run verify` passed all 121 tests plus frontend safety, wallet reproducibility and database checks; `npm run build` and `git diff --check` passed. Visual inspection confirmed the local Revenue view shows 0.09 USDC across four owner-test records, zero eligible external USDC, the closed paper funding gate, all four transaction links, and the stopped-Solana note.
 
 Before applying annotations locally, saved `data/archive/payments-preflight-OtOmZZ/before-classifications.sqlite`. Fingerprint comparison afterwards confirmed that eight financial tables and both owner review/outcome tables remained unchanged. The original earning and journal records remain intact.
+
+## Production verification — 2026-09-19
+
+Deployed `664f5db8317a2913001c47fbefaf1bf519f22c82`; Railway deployment `949dbcef-98e6-435b-b515-851b58bff8df` reports SUCCESS. Authenticated Revenue view and its overview/proposals JSON requests returned HTTP 200. The new `revenue.js?v=receipts1` asset loaded successfully; no browser warnings/errors were recorded.
+
+The production overview reports four applied exclusions, 0.090000 USDC owner tests, 0.000000 eligible external USDC, `canFund: false`, and `writeMode: false`. Original gross recorded earnings remain 0.09 USDC. Payments is now `validate` with an `investigate` brief. Production autonomy history remains empty; the reviewed local evidence snapshot was not turned into a production run. The four explorer links and owner-reported stopped-Solana note render in the private Revenue view.
+
+This documentation-only post-deployment receipt is committed locally without triggering a second application release.
