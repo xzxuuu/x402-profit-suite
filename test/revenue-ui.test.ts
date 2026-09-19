@@ -12,13 +12,25 @@ class Node {
 }
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 function setup() {
-  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort", "receipt-classifications", "reviewed-evidence"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort", "receipt-classifications", "reviewed-evidence", "receipt-review-queue"].map(id => [id, new Node()]));
   const context = vm.createContext({}); vm.runInContext(readFileSync("public/ops/revenue.js", "utf8"), context);
   const api = (context as any).BHRevenue;
   const controller = api.create({ byId: (id: string) => ids[id], element: (_tag: string, _cls: string, value = "") => Object.assign(new Node(), { textContent: String(value) }), human: (v: unknown) => String(v), amount: (v: unknown) => String(v), percent: (v: unknown) => `${v}%` });
   return { ids, api, controller };
 }
 const product = (route: string, calls: number, money = "0.000001") => ({ route, productName: route, calls, successes: calls, completionPct: 100, price: "$0.01", meteredValueUsdc: money });
+
+test("receipt queue distinguishes unavailable and empty, renders text and clears private content", () => {
+  const { controller, ids } = setup();
+  controller.update({}, []);
+  assert.match(content(ids["receipt-review-queue"]), /unavailable/);
+  controller.update({ receiptReviewQueue: { total: 0, limit: 20, items: [] } }, []);
+  assert.match(content(ids["receipt-review-queue"]), /not evidence of independent customer demand/);
+  controller.update({ receiptReviewQueue: { total: 1, limit: 20, items: [{ unitId: "payments", amount: "0.02", currency: "USDC", reason: "missing_classification", recordedAt: "today", nextStep: "<script>inert</script>", fingerprint: "abc" }] } }, []);
+  assert.match(content(ids["receipt-review-queue"]), /1 of 1.*<script>inert<\/script>.*abc/);
+  controller.clear("Sign in required");
+  assert.equal(content(ids["receipt-review-queue"]), "Sign in required");
+});
 
 test("product sorting is numeric, stable, non-mutating and precise beyond Number money limits", () => {
   const { api } = setup();

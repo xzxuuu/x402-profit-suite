@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { receiptClassificationSummary } from "./receipt-classifications.js";
+import { receiptClassificationSummary, receiptReviewQueue } from "./receipt-classifications.js";
 import { reviewedReceiptSummary } from "./reviewed-receipts.js";
 
 const decimal = (micros: bigint): string => `${micros / 1_000_000n}.${(micros % 1_000_000n).toString().padStart(6, "0")}`;
@@ -31,6 +31,7 @@ export function revenueOverview(db: Database.Database) {
       freelance: [...pipeline.values()].map(({ micros, ...row }) => ({ ...row, amount: decimal(micros) })),
       attention, traffic,
       receiptClasses: receiptClassificationSummary(db),
+      receiptReviewQueue: receiptReviewQueue(db),
       reviewedEvidence: reviewedReceiptSummary(db),
     };
   }).deferred();

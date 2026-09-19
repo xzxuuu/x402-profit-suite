@@ -22,6 +22,34 @@ function readClassifications(db: Database.Database): ReceiptClassification[] {
   return (db.prepare("SELECT payload_json FROM import_records WHERE collection=?").all(COLLECTION) as {payload_json: string}[]).map(row => JSON.parse(row.payload_json));
 }
 
+export function receiptReviewCandidates(db: Database.Database) {
+  const annotations = readClassifications(db);
+  return earningIdentities(db).map(earning => {
+    const matches = annotations.filter(row => row.earnId === earning.id);
+    const annotation = matches.length === 1 ? matches[0] : undefined;
+    let reason: "missing_classification" | "conflicting_classifications" | "changed_evidence" | "invalid_classification" | "reused_settlement" | null = null;
+    if (!matches.length) reason = "missing_classification";
+    else if (matches.length !== 1) reason = "conflicting_classifications";
+    else if (annotation!.fingerprint !== earningFingerprint(earning)) reason = "changed_evidence";
+    else if (!RECEIPT_CLASSES.includes(annotation!.category) || !/^eip155:8453:0x[a-f0-9]{64}:\d+$/.test(annotation!.settlementRef) || (annotation!.category === "external_customer" && annotation!.independentPayerConfirmed !== true)) reason = "invalid_classification";
+    else if (annotations.filter(row => row.settlementRef === annotation!.settlementRef).length !== 1) reason = "reused_settlement";
+    return {earning, category: reason ? "unclassified" as const : annotation!.category, reason};
+  });
+}
+
+/** Display-only projection. Owner IDs and raw notes stay on the owner machine. */
+export function receiptReviewQueue(db: Database.Database) {
+  const pending = receiptReviewCandidates(db).filter(row => row.reason !== null)
+    .sort((a, b) => b.earning.ts.localeCompare(a.earning.ts) || a.earning.id.localeCompare(b.earning.id));
+  return {total: pending.length, limit: 20, items: pending.slice(0, 20).map(({earning, reason}) => ({
+    fingerprint: earningFingerprint(earning), unitId: earning.unit,
+    recordedAt: earning.ts, amount: exactAmount(earning.amount_micros), currency: earning.currency, reason,
+    nextStep: earning.currency !== "USDC" ? "The local verifier supports Base USDC only. Keep this receipt unclassified pending a currency-specific review." : reason === "missing_classification"
+      ? "Review locally: exact settlement, business attribution, and payer independence. No approval is inferred."
+      : "Existing annotation conflicts with current evidence. Inspect locally; this command cannot overwrite history.",
+  }))};
+}
+
 /** Explicit owner annotation only. No ledger, settlement, review outcome or balance mutation. */
 export function recordReceiptClassification(db: Database.Database, input: Omit<ReceiptClassification, "recordedAt">): ReceiptClassification {
   if (!RECEIPT_CLASSES.includes(input.category) || !/^[a-f0-9]{64}$/.test(input.fingerprint) || !/^eip155:8453:0x[a-f0-9]{64}:\d+$/.test(input.settlementRef) || !/^[a-z0-9:_-]{1,160}$/.test(input.source)) throw new Error("invalid receipt classification");
@@ -45,19 +73,10 @@ export function recordReceiptClassification(db: Database.Database, input: Omit<R
 
 /** Exact accounting totals remain separate from owner-reviewed business interpretation. */
 export function receiptClassificationSummary(db: Database.Database) {
-  const annotations = readClassifications(db);
   const groups = new Map<string, {category: ReceiptClass | "unclassified"; currency: string; count: number; micros: bigint}>();
   let eligible = 0n;
   const externalCustomerRecordsByUnit: Record<string, number> = {};
-  for (const earning of earningIdentities(db)) {
-    const matches = annotations.filter(row => row.earnId === earning.id);
-    const annotation = matches.length === 1 ? matches[0] : undefined;
-    const valid = annotation && annotation.fingerprint === earningFingerprint(earning)
-      && RECEIPT_CLASSES.includes(annotation.category)
-      && /^eip155:8453:0x[a-f0-9]{64}:\d+$/.test(annotation.settlementRef)
-      && annotations.filter(row => row.settlementRef === annotation.settlementRef).length === 1
-      && (annotation.category !== "external_customer" || annotation.independentPayerConfirmed === true);
-    const category = valid ? annotation.category : "unclassified";
+  for (const {earning, category} of receiptReviewCandidates(db)) {
     const key = JSON.stringify([category, earning.currency]);
     const group = groups.get(key) ?? {category, currency: earning.currency, count: 0, micros: 0n};
     group.count++; group.micros += earning.amount_micros; groups.set(key, group);

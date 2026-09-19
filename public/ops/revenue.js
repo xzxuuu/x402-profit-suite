@@ -77,7 +77,8 @@
         if (evidence) {
           evidence.replaceChildren();
           const receipt = revenue?.reviewedEvidence;
-          if (!receipt) { evidence.append(element("p", "empty", "No reviewed receipt available.")); return; }
+          if (!receipt) evidence.append(element("p", "empty", "No reviewed receipt available."));
+          else {
           evidence.append(element("p", "", `Owner-reviewed handoff · ${receipt.approvedAt} · ${receipt.appliedCount} of ${receipt.expectedCount} exact-record exclusions applied`));
           evidence.append(element("p", "", receipt.finding), element("p", "muted", "These annotations preserve the original accounting records. Missing or ambiguous matches are not guessed."));
           for (const record of receipt.records || []) {
@@ -89,6 +90,22 @@
           }
           if (receipt.localRun) evidence.append(element("p", "muted", `Local assessment completed ${receipt.localRun.completedAt}. ${receipt.localRun.outcome}`));
           evidence.append(element("p", "", receipt.solana));
+          }
+        }
+        const queue = byId("receipt-review-queue");
+        if (queue) {
+          queue.replaceChildren();
+          const pending = revenue?.receiptReviewQueue;
+          if (!pending) { queue.append(element("p", "empty", "Receipt review queue unavailable.")); return; }
+          queue.append(element("p", "muted", `${pending.items.length} of ${pending.total} receipts needing review · latest ${pending.limit} only`));
+          if (!pending.total) queue.append(element("p", "empty", "No unclassified receipts need review. This is not evidence of independent customer demand."));
+          for (const receipt of pending.items) {
+            const row = element("details", "inspection-record");
+            row.append(element("summary", "", `${human(receipt.unitId)} · ${amount(receipt.amount)} ${receipt.currency} · ${human(receipt.reason)}`));
+            row.append(element("p", "", `Recorded: ${receipt.recordedAt}`), element("p", "", receipt.nextStep), element("p", "muted", `Content SHA-256: ${receipt.fingerprint}`));
+            queue.append(row);
+          }
+          queue.append(element("p", "muted", "Inspect the local queue with npm run receipts -- list. Classification is local, explicitly confirmed, and does not create a payment or accounting entry. This page has no approval action."));
         }
       }
       return {
@@ -101,7 +118,7 @@
         },
         clear(message) {
           snapshot = null;
-          for (const id of ["revenue", "workflow-values", "product-performance", "receipt-classifications", "reviewed-evidence"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          for (const id of ["revenue", "workflow-values", "product-performance", "receipt-classifications", "reviewed-evidence", "receipt-review-queue"]) byId(id)?.replaceChildren(element("p", "empty", message));
         },
       };
     },

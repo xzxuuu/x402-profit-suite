@@ -4,6 +4,10 @@ import { earningFingerprint, earningIdentities, recordReceiptClassification } fr
 // Owner-approved, versioned exclusion receipt. No wallets, secrets, arbitrary artifacts,
 // positive revenue approvals, accounting entries or executable runs are imported.
 export const REVIEWED_RECEIPT_ID = "owner-tests-2026-09-19-v1";
+// Owner-confirmed testing payer, represented without publishing its raw address.
+export function isKnownOwnerTestPayerHash(digest: string): boolean {
+  return digest === "3711e2388cfbd486c76144b5c2481f502b8f0da827fc63df9989a30a0f9fd69f";
+}
 export const REVIEWED_TEST_RECEIPTS = [
   {fingerprint: "59faf0134a6741b1541540591d3a284e1ca198ef418c1784b61bb9e5cb38d696", tx: "0xbd71e2a731f22461d387550532c1557a426fdec8b23d0aea12a074aba2088206", logIndex: 53},
   {fingerprint: "956d7c79e4b7c489099406090f449fb1e74e48f5c2485141835d26835b2c29ac", tx: "0x65014f342b459dcae01820f9a43b40f22b34fc3fe2674028115a72544567cc7c", logIndex: 434},
