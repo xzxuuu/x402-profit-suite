@@ -198,7 +198,7 @@ Stored hashes are labeled as stored identity, not freshly verified bytes.
 
 ## Increment 7 — integrated release and handoff
 
-Status: in progress. Cross-view handoffs deployed (`97b317f`); System locally verified; cleanup and final audit remain. Depends on: 1–6.
+Status: in progress. Cross-view handoffs (`97b317f`) and System (`c25011b`) deployed; cleanup and final audit remain. Depends on: 1–6.
 
 Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
 update build notes and workspace documentation, and verify the whole workflow.
@@ -250,7 +250,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
-| 7 Integrated release | In progress | `97b317f` cross-view links deployed; System locally verified; cleanup and final audit remain |
+| 7 Integrated release | In progress | `97b317f` cross-view links and `c25011b` System deployed; cleanup and final audit remain |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
@@ -272,6 +272,9 @@ matching monospace headings, distinct receipts and collapsible release rows.
 Scoped revert baseline: `97b317f`. Cleanup and the full final audit remain open.
 Release checks pass: `npm run verify` (112 tests plus frontend/wallet/database
 checks), `npm run build`, and `git diff --check`.
+System Railway deployment `fbfca0ec-1f4f-4855-af48-6a8c8e0e300e` reports SUCCESS
+for `c25011b5ce62378d336c21122414bfa80be5a289`. Authenticated production UI and
+private asset verification remain pending; no owner session was used for local QA.
 
 ### Increment 7 integration findings — unit handoffs
 
