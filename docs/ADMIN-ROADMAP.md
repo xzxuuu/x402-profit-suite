@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–5 deployed; increment 6a Evidence in verification; 6b Activity next. Authenticated production visual
+Status: increments 1–5 and 6a Evidence deployed; 6b Activity next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -174,7 +174,7 @@ cleanly; sorting is numeric and stable; no chart implies unavailable time histor
 
 ## Increment 6 — Activity and Evidence inspection
 
-Status: 6a Evidence in verification; 6b Activity next. Depends on: 5.
+Status: 6a Evidence deployed (`d7748bd`); 6b Activity next. Depends on: 5.
 
 Deliver Evidence and Activity as separate checkpoints so filtering, clipboard
 behavior, and the autonomy lane presentation can each be reviewed independently.
@@ -248,7 +248,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 4 Portfolio | Deployed | `de2052e`; 94 tests pass; selected records, filters, deep links, empty states, auth clearing; real local app checked at 360/768/1440px without overflow |
 | 5a Work | Deployed | `266b9b5`; 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
-| 6a Evidence | In verification | Unit/kind/retention filters, expandable identity, clipboard feedback |
+| 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Next | Audit and autonomy separation; bounded filters and shadow detail |
 | 7 Integrated release | Queued | — |
 
@@ -272,6 +272,9 @@ copy success, retained filter focus, and 360px layout without page overflow.
 No database reads or endpoints were expanded. Scoped revert baseline: `21ce368`.
 Release checks pass: `npm run verify` (105 tests plus frontend, wallet and database
 checks), `npm run build`, and `git diff --check`.
+Railway deployment `e915f9dd-8b00-4dd9-9748-0c4f35c44531` reports SUCCESS for
+`d7748bd511edf27a746f1336de4fa8f25c4d8127`. Authenticated production UI and private
+asset verification remain pending for the integrated release.
 
 ### Increment 5b implementation notes
 
