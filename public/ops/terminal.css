@@ -52,6 +52,7 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 .performance-table th:first-child{text-align:left}.performance-table tbody th{font-weight:400;min-width:190px}.performance-table td{white-space:nowrap}
 .performance-table .product-cell strong{font:13px/1.5 var(--mono);color:var(--accent)}.performance-table .service-route{font-size:10px;display:block}
 @media(max-width:800px){.revenue-books{grid-template-columns:1fr}.revenue-sort{width:100%}}
+@media(max-width:640px){.section-head{flex-wrap:wrap}.section-head>.revenue-sort{flex:1 1 100%;min-width:0;max-width:100%}.revenue-sort select{min-width:0;width:100%}.section-head>.tag{max-width:100%;white-space:normal}}
 .evidence-grid{display:block}
 #system-connection{border:1px solid var(--line);padding:20px;background:var(--panel)}
 #system-connection h3{font:14px/1.6 var(--mono);margin:0 0 16px;color:var(--accent)}
