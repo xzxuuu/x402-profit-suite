@@ -40,6 +40,8 @@ function setup(hash = "#portfolio/unit/a") {
 
 test("selected unit combines its records without mixing another unit's evidence", () => {
   const { ids, location, controller } = setup();
+  const links = ids["portfolio-scorecards"].children[0].children.find(node => node.className === "unit-record-links");
+  assert.deepEqual(links?.children.map(node => node.href), ["#activity/audit/unit/a", "#activity/runs/unit/a", "#evidence/unit/a"]);
   assert.match(content(ids["portfolio-scorecards"]), /Alpha.*2 earnings.*120 successful requests.*Alpha thesis.*Alpha milestone/);
   assert.doesNotMatch(content(ids["portfolio-scorecards"]), /Beta/);
   assert.match(content(ids["capital-envelopes"]), /1.000001 \/ 35.000000 USDC/);

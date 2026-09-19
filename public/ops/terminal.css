@@ -53,6 +53,9 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 .performance-table .product-cell strong{font:13px/1.5 var(--mono);color:var(--accent)}.performance-table .service-route{font-size:10px;display:block}
 @media(max-width:800px){.revenue-books{grid-template-columns:1fr}.revenue-sort{width:100%}}
 .evidence-grid{display:block}
+.unit-record-links{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 8px}
+.unit-record-links a{display:block;min-height:44px;padding:10px 12px;border:1px solid var(--line);color:var(--accent);font:12px/1.8 var(--mono);text-decoration:none}
+.unit-record-links a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .inspection-filters{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}
 .inspection-filters label{display:grid;gap:6px;min-width:0;font:12px/1.5 var(--mono);flex:1 1 160px}
 .inspection-filters select{max-width:100%;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:8px;font:inherit}

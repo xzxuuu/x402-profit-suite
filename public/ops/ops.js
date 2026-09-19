@@ -34,6 +34,7 @@
     portfolioView?.syncHash();
     workView?.syncHash();
     activityView?.syncHash();
+    evidenceView?.syncHash();
     focusRecord();
   }
 

@@ -134,6 +134,12 @@
         if (review?.thesis) card.append(element("p", "review-thesis", `Thesis: ${review.thesis}`));
         if (review?.milestone) card.append(element("p", "review-milestone", `Milestone: ${review.milestone}`));
         if (review?.outcome) card.append(element("p", "review-outcome", `Outcome note: ${review.outcome.note} · ${review.outcome.evidenceCount} evidence ${review.outcome.evidenceCount === 1 ? "reference" : "references"}`));
+        const links = element("nav", "unit-record-links");
+        links.setAttribute?.("aria-label", `${unit.name} supporting records`);
+        for (const [label, route] of [["Audit events", "activity/audit/unit/"], ["Autonomy runs", "activity/runs/unit/"], ["Evidence", "evidence/unit/"]]) {
+          const link = element("a", "", label); link.href = "#" + route + encodeURIComponent(unit.unitId); links.append(link);
+        }
+        card.append(links, element("small", "muted", "Links filter the loaded history, not all historical records."));
         scorecards.append(card);
       }
     }

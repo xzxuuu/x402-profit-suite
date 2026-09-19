@@ -15,10 +15,10 @@ class Node {
 const text = (node: Node): string => node.textContent + node.children.map(text).join(" ");
 const nodes = (node: Node, tag: string): Node[] => [...(node.tag === tag ? [node] : []), ...node.children.flatMap(child => nodes(child, tag))];
 function setup(copy: (value: string) => Promise<void> = async () => {}) {
-  const target = new Node(), context = vm.createContext({});
+  const target = new Node(), location = {hash: "#evidence"}, context = vm.createContext({location, history: {replaceState: (_a: unknown, _b: unknown, hash: string) => {location.hash = hash;}}});
   vm.runInContext(readFileSync("public/ops/evidence.js", "utf8"), context);
   const controller = (context as any).BHEvidence.create({ byId: () => target, element: (tag: string, _cls: string, value = "") => Object.assign(new Node(tag), {textContent: String(value)}), human: String, date: String, copy });
-  return { target, controller };
+  return { target, controller, location };
 }
 const record = (unitId: string, kind: string, retention = "active") => ({unitId, kind, retention, sha256: "a".repeat(64), schemaVersion: "1", createdAt: "2026-09-19T01:00:00Z"});
 
@@ -51,5 +51,20 @@ test("authentication clearing prevents retained filters and late copy results re
   controller.update([record("one", "report")]);
   const select = nodes(target, "select")[0], pending = nodes(target, "button")[0].handlers.click();
   controller.clear("Sign in required"); select.handlers.change(); finish(); await pending;
+  assert.equal(text(target), "Sign in required");
+});
+
+test("unit bookmarks preserve absent units and reset conflicting filters without inventing matches", () => {
+  const {target, controller, location} = setup();
+  location.hash = "#evidence/unit/treasury";
+  controller.update([record("data", "report")]);
+  assert.equal(nodes(target, "details").length, 0);
+  assert.equal(nodes(target, "select")[0].value, "treasury");
+  assert.match(text(target), /No evidence matches/);
+  location.hash = "#evidence/unit/data"; controller.syncHash();
+  assert.equal(nodes(target, "details").length, 1);
+  const unit = nodes(target, "select")[0]; unit.value = ""; unit.handlers.change();
+  assert.equal(location.hash, "#evidence");
+  controller.clear("Sign in required"); controller.syncHash();
   assert.equal(text(target), "Sign in required");
 });

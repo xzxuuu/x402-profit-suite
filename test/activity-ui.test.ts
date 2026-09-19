@@ -60,3 +60,16 @@ test("failed runs omit raw failure reasons and unavailable Activity stays cleare
   assert.equal(text(ids["autonomy-runs"]), "Sign in required");
   assert.equal(text(ids["audit-events"]), "Sign in required");
 });
+
+test("unit deep links never substitute another unit when the bounded history has no match", () => {
+  const {ids, location, controller} = setup();
+  location.hash = "#activity/audit/unit/treasury";
+  controller.update({recentEvents: [event("data")]});
+  assert.equal(nodes(ids["audit-events"], "details").length, 0);
+  assert.equal(nodes(ids["audit-events"], "select")[0].value, "treasury");
+  assert.match(text(ids["audit-events"]), /No records match this unit/);
+  location.hash = "#activity/audit/unit/data"; controller.syncHash();
+  assert.equal(nodes(ids["audit-events"], "details").length, 1);
+  controller.clear("Sign in required"); controller.syncHash();
+  assert.equal(text(ids["audit-events"]), "Sign in required");
+});

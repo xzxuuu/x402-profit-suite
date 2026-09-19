@@ -78,6 +78,30 @@ email identity boundary without adding a distinct authorization requirement.
 Reconsider SIWE if a future client portal needs wallet-native identities or if
 an owner-controlled address is deliberately required as a second factor.
 
+## Workspace navigation
+
+The admin has seven views: Overview, Portfolio, Revenue, Work, Activity, Evidence,
+and System. Overview attention links select the relevant unit or work record.
+Within a selected Portfolio unit, supporting-record links open unit-filtered Audit,
+Autonomy, or Evidence views. These bookmarks survive a page reload:
+
+- `#portfolio/unit/data`
+- `#activity/audit/unit/data`
+- `#activity/runs/unit/data`
+- `#evidence/unit/data`
+
+Browser Back returns to the selected unit. Activity filters only the latest 20
+audit events or ten runs; Evidence filters only the latest 20 artifact summaries.
+A unit absent from that loaded history remains selected and shows no matches.
+This does not establish that the unit has no older history. Changing a destination
+filter leaves linked-unit mode; it does not change any business record.
+
+Revenue keeps accounting earnings, job workflow values, and API meters separate.
+Evidence hashes are stored identity, not independent byte verification. Autonomy
+quote ages describe the recorded decision time, not current market freshness.
+Refresh is explicit; failed datasets clear rather than silently showing stale
+records. Authentication failure clears private content and offers sign-in again.
+
 ## Review coverage
 
 Synthetic local tests cover signed owner acceptance, wrong identity, wrong

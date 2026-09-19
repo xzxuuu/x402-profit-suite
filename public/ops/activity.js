@@ -9,9 +9,17 @@
     create({ byId, element, human }) {
       let snapshot = null, selected = "audit";
       const units = { audit: "", runs: "" };
+      const linked = { audit: null, runs: null };
       const targets = { audit: "audit-events", runs: "autonomy-runs" };
       function syncHash() {
-        if (typeof location !== "undefined" && /^#(?:activity|governance)(?:\/|$)/.test(location.hash)) selected = location.hash.split("/")[1] === "runs" ? "runs" : "audit";
+        if (typeof location !== "undefined" && /^#(?:activity|governance)(?:\/|$)/.test(location.hash)) {
+          const parts = location.hash.split("/");
+          selected = parts[1] === "runs" ? "runs" : "audit";
+          if (parts[2] === "unit" && parts[3]) {
+            try { linked[selected] = decodeURIComponent(parts[3]); units[selected] = linked[selected]; } catch { /* Invalid link leaves the current filter unchanged. */ }
+            render(selected);
+          }
+        }
         for (const name of ["audit", "runs"]) {
           const panel = byId("activity-" + name + "-panel"); if (panel) panel.hidden = selected !== name;
           byId("activity-" + name + "-tab")?.setAttribute("aria-current", selected === name ? "page" : "false");
@@ -54,6 +62,7 @@
         const target = byId(targets[name]); if (!target || snapshot === null) return;
         const records = snapshot[name], limit = name === "audit" ? 20 : 10;
         const available = [...new Set(records.map(record => record.unitId || "portfolio"))].sort();
+        if (linked[name] && !available.includes(linked[name])) available.push(linked[name]);
         if (!available.includes(units[name])) units[name] = "";
         target.replaceChildren();
         const label = element("label", "activity-unit-filter", "Filter by unit"), select = element("select");
@@ -61,7 +70,12 @@
         const all = element("option", "", "All units"); all.value = ""; select.append(all);
         for (const unit of available) { const option = element("option", "", human(unit)); option.value = unit; select.append(option); }
         select.value = units[name];
-        select.addEventListener("change", () => { if (snapshot === null) return; units[name] = select.value; render(name, true); });
+        select.addEventListener("change", () => {
+          if (snapshot === null) return;
+          units[name] = select.value; linked[name] = null;
+          if (typeof location !== "undefined" && location.hash.includes("/unit/")) history.replaceState(null, "", "#activity/" + name);
+          render(name, true);
+        });
         label.append(select); target.append(label);
         if (focus) select.focus?.();
         const visible = records.filter(record => !units[name] || (record.unitId || "portfolio") === units[name]);
@@ -73,7 +87,7 @@
         syncHash,
         update(value) { snapshot = { audit: value.recentEvents || [], runs: value.autonomyRuns || [] }; render("audit"); render("runs"); syncHash(); },
         clear(message) {
-          snapshot = null; units.audit = ""; units.runs = "";
+          snapshot = null; units.audit = ""; units.runs = ""; linked.audit = null; linked.runs = null;
           for (const id of Object.values(targets)) byId(id)?.replaceChildren(element("p", "empty", message));
         },
       };

@@ -4,6 +4,13 @@
     create({ byId, element, human, date, copy = value => navigator.clipboard.writeText(value) }) {
       let records = null, generation = 0;
       const filters = { unitId: "", kind: "", retention: "" };
+      let linkedUnit = null;
+      function syncHash() {
+        if (typeof location === "undefined" || !location.hash.startsWith("#evidence/unit/")) return;
+        try { linkedUnit = decodeURIComponent(location.hash.slice("#evidence/unit/".length)); } catch { return; }
+        filters.unitId = linkedUnit; filters.kind = ""; filters.retention = "";
+        render();
+      }
       function render(focusField) {
         const target = byId("artifact-summaries");
         if (!target || records === null) return;
@@ -15,12 +22,20 @@
           const label = element("label", "", title), select = element("select");
           select.setAttribute("aria-label", title);
           const all = element("option", "", `All ${title.toLowerCase()} values`); all.value = ""; select.append(all);
-          for (const value of [...new Set(records.map(record => record[field]))].sort()) {
+          const choices = [...new Set(records.map(record => record[field]))].sort();
+          if (field === "unitId" && linkedUnit && !choices.includes(linkedUnit)) choices.push(linkedUnit);
+          for (const value of choices) {
             const option = element("option", "", human(value)); option.value = value; select.append(option);
           }
-          if (!records.some(record => record[field] === filters[field])) filters[field] = "";
+          if (!choices.includes(filters[field])) filters[field] = "";
           select.value = filters[field];
-          select.addEventListener("change", () => { if (records === null) return; filters[field] = select.value; render(field); });
+          select.addEventListener("change", () => {
+            if (records === null) return;
+            filters[field] = select.value;
+            if (field === "unitId") linkedUnit = null;
+            if (typeof location !== "undefined" && location.hash.startsWith("#evidence/unit/")) history.replaceState(null, "", "#evidence");
+            render(field);
+          });
           if (field === focusField) focusTarget = select;
           label.append(select); controls.append(label);
         }
@@ -53,9 +68,10 @@
         }
       }
       return {
-        update(rows) { records = rows || []; render(); },
+        update(rows) { records = rows || []; syncHash(); render(); },
+        syncHash,
         clear(message) {
-          records = null; generation++;
+          records = null; linkedUnit = null; generation++;
           for (const key of Object.keys(filters)) filters[key] = "";
           byId("artifact-summaries")?.replaceChildren(element("p", "empty", message));
         },
