@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increment 1 deployed; increment 2 next. Authenticated production visual
+Status: increment 1 deployed; increment 2 verified locally, rollout pending. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -95,7 +95,7 @@ Do not add metrics, endpoints, or business behavior in this increment.
 
 ## Increment 2 — reliable loading and freshness
 
-Status: **next**. Depends on: 1.
+Status: implemented and verified locally; rollout pending. Depends on: 1.
 
 Scope: separate overview and proposal loading state, add bounded request timeout
 and retry, distinguish sign-in expiration from network/server failures, validate
@@ -240,7 +240,7 @@ unused charts, or a global search that cannot search the underlying records.
 | --- | --- | --- |
 | Planning | Complete | Source review and unauthenticated live access check; this document |
 | 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
-| 2 Loading | Next | — |
+| 2 Loading | Verified locally; rollout pending | 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
 | 3 Attention | Queued | — |
 | 4 Portfolio | Queued | — |
 | 5a Work | Queued | — |
@@ -261,3 +261,18 @@ Cloudflare owner sign-in page in the verification browser. No owner session was
 available there, so production visual verification after authentication is still
 pending; this is not evidence that the historical login-loop issue is resolved.
 Previous deployment baseline for a scoped shell revert: `76027f0`.
+
+### Increment 2 implementation notes
+
+Requests have a ten-second deadline, including JSON body parsing. Refresh is the
+explicit retry; concurrent refresh clicks do not launch duplicate work. Company
+data and proposals have separate last-received timestamps. Failed datasets clear
+their values instead of retaining stale records; a last-received label gives
+context without presenting old numbers as current. This chooses the conservative
+option allowed by the plan's optional stale-data retention.
+
+401/403 and followed authentication redirects clear both datasets immediately.
+Late successful results cannot repopulate an expired session. Local mutation
+controls disable when refresh begins and are rendered only when both datasets
+are fresh and the server explicitly reports write mode. Synthetic local browser
+verification confirmed that a proposal outage leaves company/work data visible.

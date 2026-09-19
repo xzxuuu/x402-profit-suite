@@ -28,10 +28,57 @@
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
   }
 
+  const datasetState = { overview: { at: null }, proposals: { at: null } };
+  const datasetPaths = { overview: "/workspace-api/overview", proposals: "/workspace-api/proposals" };
+  let sessionLost = false;
+  let actionsFresh = false;
+  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
+  function unavailable(dataset, message) {
+    const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
+    for (const id of ids) byId(id)?.replaceChildren(element("p", "empty", message));
+    if (dataset === "overview") {
+      text(byId("governance-debt-total"), "Unavailable");
+      text(byId("envelope-total"), "Unavailable");
+    }
+  }
+  function requireSignIn() {
+    sessionLost = true;
+    actionsFresh = false;
+    unavailable("overview", "Sign in to load company data.");
+    unavailable("proposals", "Sign in to load proposals.");
+    text(byId("mode"), "Sign-in required");
+    const link = element("a", "sign-in-link", "Sign in again");
+    link.href = "/login";
+    byId("sync")?.replaceChildren(element("span", "", "Your session could not be verified. "), link);
+  }
   async function getJson(path) {
-    const response = await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
+    const controller = new AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        (async () => {
+          const response = await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin", signal: controller.signal });
+          if (response.status === 401 || response.status === 403 || response.redirected) {
+            const error = new Error("Sign-in required"); error.auth = true; throw error;
+          }
+          if (!response.ok) throw new Error("Server unavailable");
+          if (!(response.headers.get("content-type") || "").includes("application/json")) throw new Error("Unexpected response; refresh to retry");
+          try { return await response.json(); } catch { throw new Error("Invalid data response"); }
+        })(),
+        new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error("Request timed out")); }, 10000); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  function validateDataset(name, value) {
+    if (name === "proposals") {
+      if (!Array.isArray(value) || value.some(row => !row || typeof row !== "object" || typeof row.status !== "string")) throw new Error("Invalid proposal data");
+    } else {
+      if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.writeMode !== "boolean" || !value.revenue || typeof value.revenue !== "object") throw new Error("Invalid company data");
+      for (const key of ["units", "paymentMetrics", "freelanceNext", "recentEvents", "artifactSummaries", "buildNotes", "autonomyRuns", "workspaceBoundaries"]) {
+        if (value[key] !== undefined && (!Array.isArray(value[key]) || value[key].some(row => !row || typeof row !== "object"))) throw new Error("Invalid company data");
+      }
+    }
+    return value;
   }
 
   async function postJson(path, body) {
@@ -300,34 +347,61 @@
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
+    sessionLost = false;
+    actionsFresh = false;
     if (byId("refresh")) byId("refresh").disabled = true;
-    text(byId("sync"), "Refreshing your workspace…");
-    const proposals = byId("proposals");
-    const approved = byId("approved");
+    // Remove controls immediately, including while a refresh is pending.
+    if (typeof document.querySelectorAll === "function") {
+      for (const button of document.querySelectorAll(".actions button")) button.disabled = true;
+    }
+    text(byId("sync"), "Refreshing company data and proposals…");
+    const results = {};
     try {
-      const [overview, allProposals] = await Promise.all([getJson("/workspace-api/overview"), getJson("/workspace-api/proposals")]);
-      const pending = allProposals.filter((proposal) => proposal.status === "pending_approval");
-      const approvedRows = allProposals.filter((proposal) => proposal.status === "approved");
-      renderOverview(overview);
-      text(byId("sync"), `Updated ${date(new Date().toISOString())} · Request counts include probes; they are not sales.`);
-      if (proposals) {
-        proposals.replaceChildren();
-        if (!pending.length) proposals.append(element("p", "empty", "All caught up. No proposals need your decision."));
-        for (const proposal of pending) renderProposal(proposals, proposal, Boolean(overview.writeMode));
+      await Promise.all(["overview", "proposals"].map(async name => {
+        try {
+          const value = validateDataset(name, await getJson(datasetPaths[name]));
+          results[name] = { value, at: new Date().toISOString() };
+        } catch (error) {
+          results[name] = { error: error.message || "Connection unavailable" };
+          if (error.auth) requireSignIn();
+        }
+      }));
+      if (sessionLost) return;
+      const overview = results.overview;
+      const proposals = results.proposals;
+      if (!overview.error) {
+        try { renderOverview(overview.value); datasetState.overview.at = overview.at; }
+        catch { overview.error = "Invalid company data"; }
       }
-      if (approved) {
-        approved.replaceChildren();
-        if (!approvedRows.length) approved.append(element("p", "empty", "Nothing queued. Approved local actions will appear here."));
-        for (const proposal of approvedRows) renderProposal(approved, proposal, Boolean(overview.writeMode));
+      if (overview.error) unavailable("overview", "Unavailable — " + overview.error + ". Refresh to retry.");
+      actionsFresh = !overview.error && !proposals.error;
+      if (!proposals.error) {
+        try {
+          for (const [id, status, empty] of [["proposals", "pending_approval", "No proposals need your decision."], ["approved", "approved", "No approved local actions queued."]]) {
+            const target = byId(id);
+            if (!target) continue;
+            target.replaceChildren();
+            const rows = proposals.value.filter(row => row.status === status);
+            if (!rows.length) target.append(element("p", "empty", empty));
+            for (const proposal of rows) renderProposal(target, proposal, actionsFresh && overview.value.writeMode);
+          }
+          datasetState.proposals.at = proposals.at;
+        } catch { proposals.error = "Invalid proposal data"; actionsFresh = false; }
       }
-    } catch (error) {
-      text(byId("mode"), "Disconnected");
-      text(byId("sync"), "Could not load the workspace. Check your sign-in and connection, then refresh.");
-      for (const id of ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"]) byId(id)?.replaceChildren(element("p", "empty", "Unavailable — refresh to retry."));
-      text(byId("governance-debt-total"), "Unavailable");
-      if (proposals) { proposals.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
-      if (approved) { approved.replaceChildren(element("p", "muted", `Console unavailable: ${error.message}`)); }
-    } finally { refreshing = false; if (byId("refresh")) byId("refresh").disabled = false; }
+      if (proposals.error) unavailable("proposals", "Unavailable — " + proposals.error + ". Refresh to retry.");
+      if (overview.error || proposals.error) text(byId("mode"), overview.error && proposals.error ? "Disconnected" : "Partial data · actions disabled");
+      const summary = ["overview", "proposals"].map(name => {
+        const label = name === "overview" ? "Company data" : "Proposals";
+        const last = datasetState[name].at;
+        return results[name].error
+          ? label + ": unavailable" + (last ? " (last received " + date(last) + ")" : " (not loaded)")
+          : label + ": received " + date(last);
+      });
+      text(byId("sync"), summary.join(" · ") + ". Refresh data to retry or update.");
+    } finally {
+      refreshing = false;
+      if (byId("refresh")) byId("refresh").disabled = false;
+    }
   }
 
   function renderProposal(parent, proposal, writeMode) {
@@ -345,6 +419,7 @@
       const actions = element("div", "actions");
       const key = (prefix) => `${prefix}-${proposal.id}-${crypto.randomUUID()}`;
       const run = async (button, action) => {
+        if (!actionsFresh || sessionLost || refreshing) return;
         button.disabled = true;
         try { await action(); await refresh(); } catch (error) { window.alert(`Action failed: ${error.message}`); button.disabled = false; }
       };

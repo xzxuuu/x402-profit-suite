@@ -24,7 +24,8 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
   vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
-    fetch: async (path: string) => { if (fail) throw new Error("fixture failure"); return { ok: true, json: async () => path.endsWith("overview") ? overview : proposals }; },
+    AbortController, setTimeout, clearTimeout,
+    fetch: async (path: string) => { if (fail) throw new Error("fixture failure"); return { ok: true, headers: { get: () => "application/json" }, json: async () => path.endsWith("overview") ? overview : proposals }; },
   });
   await new Promise(resolve => setImmediate(resolve));
   assert.match(content(ids.revenue), /0.030001 USDC/);
@@ -89,7 +90,7 @@ test("workspace resolves old bookmarks and follows browser hash navigation", () 
   vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => id === "view-title" ? title : null, querySelectorAll: (selector: string) => selector === "[data-view]" ? panels : links },
     window: { addEventListener: (event: string, handler: () => void) => { handlers[event] = handler; }, scrollTo() {} },
-    location, fetch: () => new Promise(() => {}),
+    location, AbortController, setTimeout: () => 0, clearTimeout() {}, fetch: () => new Promise(() => {}),
   });
   const selected = () => panels.filter(panel => !panel.hidden).map(panel => panel.dataset.view);
   assert.deepEqual(selected(), ["activity"]);
