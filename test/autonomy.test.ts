@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { Artifact } from "../src/kernel/types.js";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
-import { listAutonomyRuns, runAutonomy, spotShadow, yieldShadow } from "../src/kernel/autonomy.js";
+import { chooseLocalAction, listAutonomyRuns, runAutonomy, spotShadow, yieldShadow } from "../src/kernel/autonomy.js";
+import { latestUnitReviews, recordUnitReview, recordReviewOutcome } from "../src/kernel/portfolio-reviews.js";
 import { portfolioOverview } from "../src/kernel/portfolio.js";
 import { assertProposalPolicy, canExecuteProposal } from "../src/kernel/policy.js";
 
@@ -10,6 +11,9 @@ const now = new Date("2026-09-19T12:00:00.000Z");
 const fresh = "2026-09-19T11:59:00.000Z";
 const spotQuote = { generatedAt: fresh, rows: [{ verdict: "WATCH-paper-only", liquidityUsd: 100_000, volume24h: 200, netBps: 12 }] };
 const yieldQuote = { apyPct: 4, gate: { canFund: false, externalRevenue: 1, tranche1Target: 500 } };
+function review() {
+  return recordUnitReview({ unitId: "payments", period: "2026-Q3", decision: "continue", thesis: "Recorded service evidence warrants a bounded review", milestone: "Owner verifies the service evidence and records an outcome", rationale: "Synthetic test review", nextReviewAt: new Date(Date.now() + 86400_000).toISOString() });
+}
 
 test("shadow lanes distinguish fresh, stale, missing, and gated inputs", () => {
   assert.equal(spotShadow(spotQuote, now).verdict, "eligible");
@@ -35,6 +39,7 @@ test("one-shot run selects evidence-backed local work, renders a preview, and is
   const deps = { artifact, spot: async () => spotQuote as Awaited<ReturnType<typeof import("../src/services/arb-scan.js").arbScan>>, yield: async () => yieldQuote as Awaited<ReturnType<typeof import("../src/treasury.js").treasuryQuote>> };
   const before = db.prepare("SELECT COUNT(*) AS n FROM trades").get() as { n: number };
   const journalBefore = db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get() as { n: number };
+  const ownerReview = review();
   const first = await runAutonomy("autonomy-test-1", deps);
   assert.equal(first.status, "completed");
   assert.equal(first.action, "autonomy_assessment");
@@ -52,6 +57,14 @@ test("one-shot run selects evidence-backed local work, renders a preview, and is
   assert.equal((await runAutonomy("autonomy-test-1", deps)).id, first.id);
   assert.equal(written.length, 2);
   assert.equal(listAutonomyRuns(db)[0].id, first.id);
+  assert.equal(first.experiment?.reviewId, ownerReview.id);
+  assert.equal(first.candidates?.filter(item => item.selected).length, 1);
+  const repeated = await runAutonomy("different-key-same-review", deps);
+  assert.equal(repeated.status, "skipped");
+  assert.equal(written.length, 2);
+  recordReviewOutcome(ownerReview.id, "missed", "Criterion not met", []);
+  assert.equal((await runAutonomy("after-missed-outcome", deps)).status, "skipped");
+  assert.equal(written.length, 2);
   assert.deepEqual(db.prepare("SELECT COUNT(*) AS n FROM trades").get(), before);
   assert.deepEqual(db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get(), journalBefore);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM proposals WHERE risk_class IN ('external_write','financial')").get() as { n: number }).n, 0);
@@ -72,10 +85,32 @@ test("missing evidence skips selection; paused units are not selected; artifact 
   const paused = await runAutonomy("autonomy-test-paused", deps);
   assert.equal(paused.status, "skipped");
   db.prepare("UPDATE units SET status='active' WHERE id='payments'").run();
+  review();
   const failed = await runAutonomy("autonomy-test-fail", { ...deps, artifact: (() => { throw new Error("synthetic artifact failure"); }) as typeof fakeArtifact });
   assert.equal(failed.status, "failed");
   assert.match(failed.reason, /synthetic artifact failure/);
   assert.equal((db.prepare("SELECT outcome FROM events WHERE id=?").get(`event-${failed.id}`) as { outcome: string }).outcome, "failed");
+  assert.equal((await runAutonomy("no-retry-after-failure", deps)).status, "skipped");
+});
+
+test("experiment selection is deterministic and rejects missing, stale, future, resolved, and blocked evidence", () => {
+  resetDatabaseForTests();
+  const db = getDatabase();
+  db.prepare("INSERT INTO earns(id,ts,source,amount_micros,note,unit,currency) VALUES ('candidate-earn','2026-09-19T00:00:00Z','seller',1000000,'synthetic','payments','USDC')").run();
+  const briefs = portfolioOverview(db).decisionBriefs;
+  assert.equal(chooseLocalAction(briefs).action, "skip");
+  const ownerReview = review();
+  const reviews = latestUnitReviews(db);
+  assert.equal(chooseLocalAction(briefs, reviews).unitId, "payments");
+  assert.deepEqual(chooseLocalAction(briefs, reviews), chooseLocalAction([...briefs].reverse(), reviews));
+  assert.equal(chooseLocalAction(briefs, reviews, [], true).action, "skip");
+  assert.equal(chooseLocalAction(briefs, reviews, [ownerReview.id]).action, "skip");
+  for (const delta of [-31 * 86400_000, 86400_000]) {
+    reviews.set("payments", { ...ownerReview, createdAt: new Date(Date.now() + delta).toISOString() });
+    assert.equal(chooseLocalAction(briefs, reviews).action, "skip");
+  }
+  reviews.set("payments", { ...ownerReview, nextReviewAt: new Date(Date.now() - 1).toISOString() });
+  assert.equal(chooseLocalAction(briefs, reviews).action, "skip");
 });
 
 test("autonomy cannot turn shadow financial or external actions into executable proposals", () => {
@@ -84,6 +119,40 @@ test("autonomy cannot turn shadow financial or external actions into executable 
   }
   assert.equal(canExecuteProposal("approved", "financial", new Date(Date.now() + 60_000).toISOString(), true).ok, false);
   assert.equal(canExecuteProposal("pending_approval", "external_write", new Date(Date.now() + 60_000).toISOString(), false).ok, false);
+});
+
+test("an unresolved experiment survives bounded history and outcome closes the global reservation", async () => {
+  resetDatabaseForTests();
+  const db = getDatabase();
+  db.prepare("INSERT INTO earns(id,ts,source,amount_micros,note,unit,currency) VALUES ('history-earn','2026-09-19T00:00:00Z','seller',1000000,'synthetic','payments','USDC')").run();
+  const ownerReview = review();
+  const deps = { spot: async () => { throw new Error("offline"); }, yield: async () => { throw new Error("offline"); }, artifact: (() => { throw new Error("partial artifact failure"); }) as typeof import("../src/kernel/artifacts.js").createArtifact };
+  await runAutonomy("reserved", deps);
+  for (let index = 0; index < 22; index++) assert.equal((await runAutonomy(`skipped-${index}`, deps)).status, "skipped");
+  assert.equal(listAutonomyRuns(db).length, 20);
+  db.prepare("INSERT INTO earns(id,ts,source,amount_micros,note,unit,currency) VALUES ('data-earn','2026-09-19T00:00:00Z','seller',1000000,'synthetic','data','USDC')").run();
+  recordUnitReview({ unitId: "data", period: "2026-Q3", decision: "continue", thesis: "Test another unit", milestone: "Inspect evidence", rationale: "Fixture", nextReviewAt: new Date(Date.now() + 86400_000).toISOString() });
+  assert.equal((await runAutonomy("still-blocked", deps)).status, "skipped");
+  recordReviewOutcome(ownerReview.id, "superseded", "Close failed local attempt", []);
+  const next = await runAutonomy("unblocked-data", deps);
+  assert.equal(next.unitId, "data");
+  assert.equal(next.status, "failed"); // The injected artifact failure proves selection, not completion.
+});
+
+test("a review resolved during quote observation cannot produce artifacts", async () => {
+  resetDatabaseForTests();
+  const db = getDatabase();
+  db.prepare("INSERT INTO earns(id,ts,source,amount_micros,note,unit,currency) VALUES ('race-earn','2026-09-19T00:00:00Z','seller',1000000,'synthetic','payments','USDC')").run();
+  const ownerReview = review();
+  let writes = 0;
+  const run = await runAutonomy("review-race", {
+    spot: async () => { recordReviewOutcome(ownerReview.id, "superseded", "Owner stopped work", []); throw new Error("offline"); },
+    yield: async () => { throw new Error("offline"); },
+    artifact: (() => { writes++; throw new Error("should not execute"); }) as typeof import("../src/kernel/artifacts.js").createArtifact,
+  });
+  assert.equal(run.status, "failed");
+  assert.equal(writes, 0);
+  assert.match(run.reason, /owner review changed/);
 });
 
 test.after(() => closeDatabaseForTests());

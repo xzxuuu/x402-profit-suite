@@ -35,6 +35,16 @@
         row.append(element("summary", "", `${human(record.unitId || "portfolio")} · ${human(record.action)} · ${human(record.status)}`));
         row.append(element("p", "muted", `Started ${stamp(record.startedAt)} · Completed ${stamp(record.completedAt)}`));
         row.append(element("p", "", `Policy: ${human(record.verdict)} · ${record.status === "failed" ? "Local run failed; inspect its audit record on the owner machine." : record.reason || "No reason recorded."}`));
+        if (record.experiment) {
+          const experiment = record.experiment;
+          row.append(element("h3", "", "Local experiment brief"));
+          for (const [label, value] of [["Assumption", experiment.assumption], ["Success criterion", experiment.successCriterion], ["Deliverable", experiment.deliverable], ["Review by", stamp(experiment.reviewAt)], ["Stop condition", experiment.stopCondition], ["Owner-attested outcome", experiment.outcome ? human(experiment.outcome) : "Unresolved — another experiment cannot open"]]) row.append(element("p", "", `${label}: ${value}`));
+          row.append(element("p", "muted", "Artifact completion is not milestone success. Outcomes are recorded locally by the owner."));
+        }
+        if (record.candidates?.length) {
+          row.append(element("h3", "", "Candidate decisions"));
+          for (const candidate of record.candidates) row.append(element("p", "", `${human(candidate.unitId)} · ${human(candidate.verdict)}${candidate.selected ? " · Selected" : ""}: ${candidate.reason}`));
+        }
         for (const lane of ["website", "spot", "yield"]) {
           const shadow = (record.shadow || []).find(item => item.lane === lane);
           const section = element("section", "shadow-lane");

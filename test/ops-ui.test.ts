@@ -24,6 +24,10 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   (overview.portfolio as any).decisionBriefs = [{ unitName: "Payments", status: "active", prompt: "investigate", reason: "Check paid proof.", budget: { spentUsdc: "1.000000", envelopeUsdc: "35.000000", overEnvelope: false }, sinceReview: { period: "2026-Q3", delta: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 } }, currentMilestone: { description: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", outcome: null }, proofFor: ["One recorded earning."], proofAgainst: [], missingEvidence: ["Repeatability unproven."], ownerDecision: "continue" }];
   (overview as any).autonomyRuns = [{ unitId: "payments", action: "autonomy_assessment", verdict: "eligible", status: "completed", reason: "Synthetic decision", startedAt: "2026-09-19T12:00:00Z", shadow: [{ lane: "spot", verdict: "insufficient_data", reason: "Quote unavailable", proposedSizeUsdc: "5.000000", source: "paper scanner", ageSeconds: null, costs: "Unverified", gates: ["No live trading"] }] }];
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
+  Object.assign((overview as any).autonomyRuns[0], {
+    candidates: [{ unitId: "payments", verdict: "eligible", selected: true, reason: "Current review" }],
+    experiment: { assumption: "<script>owner thesis</script>", successCriterion: "Verify evidence", reviewAt: "2026-10-01T00:00:00Z", deliverable: "Local assessment", stopCondition: "No scope expansion", outcome: null },
+  });
   for (const unit of overview.portfolio.scorecards) (unit as any).unitId = unit.name.toLowerCase();
   for (const envelope of overview.portfolio.capital.envelopes) (envelope as any).unitId = envelope.name.toLowerCase();
   for (const brief of (overview.portfolio as any).decisionBriefs) brief.unitId = brief.unitName.toLowerCase();
@@ -56,6 +60,7 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["governance-debt-items"]), /Payments.*Close overdue milestone.*49 days overdue.*Data.*Record a fresh review/);
   assert.match(content(ids["decision-briefs"]), /Decision brief.*Investigate.*Check paid proof.*Since 2026 Q3 review.*One recorded earning.*Repeatability unproven.*Continue/);
   assert.match(content(ids["autonomy-runs"]), /Payments.*Autonomy assessment.*Completed.*Synthetic decision.*Spot shadow.*Insufficient data.*Quote unavailable/);
+  assert.match(content(ids["autonomy-runs"]), /Local experiment brief.*<script>owner thesis<\/script>.*Verify evidence.*Unresolved.*Candidate decisions.*Selected/);
   assert.ok(!content(ids.proposals).includes("ApproveReject"));
   fail = true;
   await ids.refresh.handlers.click();

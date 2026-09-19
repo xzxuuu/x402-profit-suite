@@ -13,6 +13,7 @@ import { portfolioOverview } from "../kernel/portfolio.js";
 import { listAutonomyRuns } from "../kernel/autonomy.js";
 import { governanceDebtSnapshot } from "../kernel/governance-debt.js";
 import { attentionQueue } from "./attention.js";
+import { listUnitReviews } from "../kernel/portfolio-reviews.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -84,6 +85,12 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
       unitId: run.unitId, action: run.action, verdict: run.verdict, status: run.status,
       reason: run.status === "failed" ? "Local run failed; inspect its audit record on the owner machine." : run.reason,
       startedAt: run.startedAt, completedAt: run.completedAt,
+      candidates: run.candidates?.map(({ unitId, verdict, reason, selected }) => ({ unitId, verdict, reason, selected })),
+      experiment: run.experiment ? {
+        assumption: run.experiment.assumption, successCriterion: run.experiment.successCriterion,
+        reviewAt: run.experiment.reviewAt, deliverable: run.experiment.deliverable, stopCondition: run.experiment.stopCondition,
+        outcome: listUnitReviews(run.unitId ?? undefined).find(review => review.id === run.experiment?.reviewId)?.outcome?.outcome ?? null,
+      } : null,
       shadow: run.shadow.map(({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates }) => ({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates })),
     })),
     workspaceBoundaries: boundaries,
