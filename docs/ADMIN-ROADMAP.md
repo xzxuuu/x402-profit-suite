@@ -1,7 +1,7 @@
 # Being Human admin roadmap
 
-Status: increments 1–7 implementation deployed; local audit complete.
-Authenticated production visual verification needs owner sign-in.
+Status: complete. Increments 1–7 deployed; local and authenticated production
+verification passed, including the final narrow-screen correction (`41fbd43`).
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
 
@@ -198,7 +198,7 @@ Stored hashes are labeled as stored identity, not freshly verified bytes.
 
 ## Increment 7 — integrated release and handoff
 
-Status: implementation deployed and local audit complete. Cross-view handoffs (`97b317f`), System (`c25011b`), cleanup (`61fbe5c`). Authenticated production check needs owner sign-in. Depends on: 1–6.
+Status: complete. Cross-view handoffs (`97b317f`), System (`c25011b`), cleanup (`61fbe5c`), and narrow-screen fix (`41fbd43`) deployed. Local and authenticated production verification passed. Depends on: 1–6.
 
 Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
 update build notes and workspace documentation, and verify the whole workflow.
@@ -250,10 +250,23 @@ unused charts, or a global search that cannot search the underlying records.
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
-| 7 Integrated release | Deployed; owner verification pending | `97b317f` links, `c25011b` System, `61fbe5c` cleanup; local audit complete |
+| 7 Integrated release | Complete | `97b317f` links, `c25011b` System, `61fbe5c` cleanup, `41fbd43` narrow-screen fix; local and authenticated production checks pass |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
+
+### Completion receipt
+
+The owner completed sign-in and authenticated production verification passed on
+2026-09-19. All seven views render in read-only mode; three stylesheets, seven
+scripts and both private JSON requests returned 200 with expected content types.
+Unit-history navigation, Back and reload-preserved filters passed. No browser
+errors or remote mutation buttons appeared. The production narrow-screen check
+found and then verified a correction to Revenue/System header wrapping.
+Final deploy: `41fbd43f71f4a1f0c69988751d9bbd3a7cab979f`, Railway
+`274b61c2-43fb-49e3-b8fb-cd885e113bba` SUCCESS. All 112 tests and build pass.
+See `docs/ADMIN-VERIFICATION.md` for the complete evidence matrix. Earlier pending
+sign-in notes below are historical checkpoints, superseded by this receipt.
 
 ### Final local audit and cleanup
 

@@ -21,7 +21,7 @@ No production records, credentials, financial connectors, or access rules change
 | Empty and representative populated UI records | UI module tests plus `test/ops-ui.test.ts`; isolated empty app and populated evidence/autonomy fixtures | Pass |
 | No new remote writes, publishing, wallet, trade or run controls | Existing private workspace security tests and source review of view-only changes | Pass |
 | Final repository/build verification | `npm run verify`: 112 tests plus frontend, wallet and database checks; `npm run build`; `git diff --check` | Pass |
-| Authenticated production rendering and loaded private assets | Fresh request to `https://bh.dev/admin/` reaches Cloudflare Access sign-in; no owner session available | Pending owner sign-in |
+| Authenticated production rendering and loaded private assets | Owner completed sign-in; all three CSS assets, seven scripts and both private JSON requests returned 200 with expected MIME types; seven views inspected | Pass |
 
 ## Final responsive and accessibility checks
 
@@ -49,9 +49,36 @@ asset URLs are versioned. Portfolio, Work, Revenue, Evidence, Activity and Syste
 have focused render modules; common formatting helpers are injected from the
 shell rather than recreated per view. No framework migration was introduced.
 
-## Remaining production check
+## Authenticated production check — completed
 
-The owner must complete Cloudflare sign-in in the verification browser. Do not
+The owner completed Cloudflare sign-in on 2026-09-19. The live admin displayed
+Read-only workspace. All seven views loaded without unavailable-data errors,
+desktop page overflow, or mutation buttons; browser error logs were empty.
+System reported Owner authenticated, Workspace writes Disabled, and Financial
+execution Disabled. No credentials, cookies or tokens were collected.
+
+Verified Overview → Data unit → Audit (Data filter), browser Back → Data →
+Evidence, followed by a reload that preserved the Data filter. Authenticated
+reload returned 200 for the three stylesheets, seven scripts, and both private
+JSON datasets, with CSS/JavaScript/JSON content types as appropriate. Computed
+background and visible layout matched the deployed dark-green theme.
+
+A narrow production check revealed small Revenue-sort and System-tag overflow
+at an effective 300px viewport. Commit `41fbd43` fixes this by wrapping section
+headers and constraining controls. Local 300px checks passed; post-deployment
+production checks also passed at the browser's effective narrow widths (250px
+Revenue, 200px System). The browser viewport override was reset and Overview
+restored. All 112 tests, repository checks and the build passed after the fix.
+Railway deployment `274b61c2-43fb-49e3-b8fb-cd885e113bba` reports SUCCESS for
+`41fbd43f71f4a1f0c69988751d9bbd3a7cab979f`. The current stylesheet is
+`terminal.css?v=mobile7`. No required redesign verification remains outstanding.
+
+This successful session demonstrates that owner sign-in worked for this check;
+it is not a claim that every historical authentication failure has been diagnosed.
+
+### Production verification procedure (retained for future releases)
+
+The owner completes Cloudflare sign-in in the verification browser. Do not
 send credentials, codes, cookies or tokens in chat. Once authenticated:
 
 1. Confirm `/admin/` renders the current assets and read-only mode.
