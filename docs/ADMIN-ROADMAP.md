@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–6 deployed; increment 7 in progress (cross-view handoffs verified locally). Authenticated production visual
+Status: increments 1–6 deployed; increment 7 in progress (cross-view handoffs deployed). Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -198,7 +198,7 @@ Stored hashes are labeled as stored identity, not freshly verified bytes.
 
 ## Increment 7 — integrated release and handoff
 
-Status: in progress. Cross-view handoffs verified locally; System, cleanup and final audit remain. Depends on: 1–6.
+Status: in progress. Cross-view handoffs deployed (`97b317f`); System, cleanup and final audit remain. Depends on: 1–6.
 
 Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
 update build notes and workspace documentation, and verify the whole workflow.
@@ -250,7 +250,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
-| 7 Integrated release | In progress | Cross-view unit links verified locally; System, cleanup and final audit remain |
+| 7 Integrated release | In progress | `97b317f` cross-view unit links deployed; System, cleanup and final audit remain |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
@@ -271,6 +271,9 @@ absent-unit links, hash clearing on manual filter edits, and auth clearing.
 Workspace navigation documentation now explains the bookmarks and bounded scope.
 System layout, obsolete CSS/helper cleanup, release notes, and the final integrated
 accessibility/production audit are still open. Scoped revert baseline: `881332b`.
+Railway deployment `9ec5cd5f-b294-4594-bcdf-52469110e14e` reports SUCCESS for
+`97b317fc5587dfdb966fb7b2cfd2f850f4dfb659`. Authenticated production inspection is
+still pending; deployment success is not evidence of an authenticated UI check.
 
 ### Increment 6b implementation notes
 
