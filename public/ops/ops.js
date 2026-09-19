@@ -12,6 +12,7 @@
   const workView = globalThis.BHWork?.create({ byId, element, human });
   const revenueView = globalThis.BHRevenue?.create({ byId, element, human, amount, percent });
   const evidenceView = globalThis.BHEvidence?.create({ byId, element, human, date });
+  const activityView = globalThis.BHActivity?.create({ byId, element, human });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -32,6 +33,7 @@
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
     portfolioView?.syncHash();
     workView?.syncHash();
+    activityView?.syncHash();
     focusRecord();
   }
 
@@ -57,6 +59,7 @@
       portfolioView?.clear(message);
       revenueView?.clear(message);
       evidenceView?.clear(message);
+      activityView?.clear(message);
       byId("attention-list")?.replaceChildren(element("p", "empty", message));
       text(byId("attention-count"), "Unavailable");
       text(byId("governance-debt-total"), "Unavailable");
@@ -169,18 +172,7 @@
         units.append(card);
       }
     }
-    const audit = byId("audit-events");
-    if (audit) {
-      audit.replaceChildren();
-      if (!value.recentEvents?.length) audit.append(element("p", "empty", "No lifecycle events have been recorded yet."));
-      for (const event of value.recentEvents || []) {
-        const row = element("article", "audit-event");
-        const body = element("div", "audit-body");
-        body.append(element("h3", "", human(event.action)), element("p", "muted", human(event.actor) + " · " + human(event.outcome) + " · " + date(event.createdAt)));
-        row.append(element("span", ["failed", "rejected"].includes(event.outcome) ? "audit-mark stopped" : "audit-mark"), body, element("span", "tag", human(event.unitId)));
-        audit.append(row);
-      }
-    }
+    activityView?.update(value);
     evidenceView?.update(value.artifactSummaries);
     const portfolio = value.portfolio || {};
     const capital = portfolio.capital || {};
@@ -230,24 +222,6 @@
       }
     }
     portfolioView?.update(portfolio);
-    const runs = byId("autonomy-runs");
-    if (runs) {
-      runs.replaceChildren();
-      if (!value.autonomyRuns?.length) runs.append(element("p", "empty", "No one-shot autonomy runs recorded yet."));
-      for (const run of value.autonomyRuns || []) {
-        const card = element("article", "decision-brief");
-        const head = element("div", "brief-head");
-        head.append(element("h3", "", `${human(run.unitId || "portfolio")} · ${human(run.action)}`), element("span", run.status === "failed" ? "status stopped" : "status", human(run.status)));
-        card.append(head, element("p", "muted", `${day(run.startedAt)} · ${human(run.verdict)} · ${run.reason}`));
-        for (const shadow of run.shadow || []) {
-          const line = element("p", "brief-change", `${human(shadow.lane)} shadow: ${human(shadow.verdict)} · ${shadow.reason} ${shadow.proposedSizeUsdc ? `· hypothetical ${shadow.proposedSizeUsdc} USDC` : ""}`);
-          card.append(line);
-          card.append(element("small", "brief-owner", `${shadow.source} · ${shadow.ageSeconds === null ? "quote age unavailable" : `${shadow.ageSeconds}s old`} · ${shadow.costs}`));
-          card.append(element("small", "brief-owner", `Gates: ${(shadow.gates || []).join(" · ")}`));
-        }
-        runs.append(card);
-      }
-    }
     const notes = byId("build-notes");
     if (notes) {
       notes.replaceChildren();
