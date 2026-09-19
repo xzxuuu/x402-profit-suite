@@ -1,0 +1,251 @@
+# Being Human admin roadmap
+
+Status: planning complete; implementation not started.
+Baseline: `76027f0`, inspected 2026-09-19.
+Target: https://bh.dev/admin/
+
+## Intent
+
+Make the admin a useful daily workspace: see what needs attention, inspect the
+supporting records, and understand what happened. Carry the public site's dark
+green identity into a compact, readable interface. Build and verify one increment
+at a time; this document is the implementation checklist, not a claim of delivery.
+
+This planning increment changes no deployed UI, permissions, or business records.
+
+## Observed baseline
+
+- Seven views: Overview, Portfolio, Revenue, Work, Governance, Evidence, System.
+- Portfolio holds cash, concentration, governance debt, decision briefs, autonomy
+  runs, planning envelopes, doctrine, and scorecards in one long page.
+- Overview spends its first screen on promotional copy and policy cards. Its
+  summary mixes request counts with actionable work counts.
+- `public/ops/ops.js` renders the entire overview in one function. Refresh uses
+  `Promise.all` for overview and proposals; either failure clears both datasets.
+- Navigation uses hashes but `replaceState` prevents normal back/forward traversal
+  through views. The small-screen CSS hides the current view title.
+- Audit and evidence summaries return the latest 20 records. A filter on these
+  records cannot honestly be presented as a search of the entire history.
+- The server already supplies earnings, product meters, review obligations,
+  next work steps, proposals, unit state, and ten recent autonomy runs.
+- Remote access is read-only. The same client also supports a separate localhost
+  write-mode console. Both must remain usable through the redesign.
+- An unauthenticated live request to `/admin/` returns a Cloudflare Access redirect.
+  This verifies the entry gate only; it does not verify the authenticated session
+  or prove that the previously reported login loop is resolved.
+
+Primary sources: `public/ops/index.html`, `public/ops/ops.css`,
+`public/ops/portfolio.css`, `public/ops/ops.js`, `src/control/app.ts`,
+`src/control/overview.ts`, `docs/PRIVATE-WORKSPACE.md`, and `test/ops-ui.test.ts`.
+
+## Destination layout
+
+Keep seven top-level views, with clearer responsibilities:
+
+| View | Main question | Content |
+| --- | --- | --- |
+| Overview | What needs my attention? | Ranked attention queue, compact totals, recent changes |
+| Portfolio | How is each unit doing? | Unit list, selected unit review, envelopes, cash and concentration |
+| Work | What is the next delivery or decision? | Open jobs, pending proposals, approved local work |
+| Revenue | What has been recorded? | Earnings by currency, job values, API performance |
+| Activity | What happened? | Separate audit and autonomy tabs; unit lifecycle summary |
+| Evidence | What supports the work? | Bounded artifact summaries with filters and hash inspection |
+| System | What is running and what can it do? | Access/mode, data freshness, operating boundaries, build notes |
+
+`#governance` becomes an alias for Activity. Existing hashes continue to resolve.
+Governance obligations remain accessible through the attention queue and unit
+review rather than as a second competing dashboard. Move doctrine to a collapsed
+Portfolio reference section. Move full boundary explanations to System; keep a
+compact, always-visible mode label in the shell.
+
+## Visual rules
+
+- Near-black background and green accent from `public/home.css`; use the same
+  vector circle-and-dot mark and the name Being Human.
+- Use monospace for navigation, headings, values, and identifiers; use a readable
+  system font for longer explanations. Use tabular figures for numeric columns.
+- Thin borders, restrained corners, compact headings, generous space between
+  tasks. No decorative hero, slogans, terminal boot text, or simulated activity.
+- No blinking cursor, scanlines, or glow over dense admin data. Reserve motion
+  for necessary loading feedback and respect reduced-motion preferences.
+- Status requires text as well as color. Target WCAG AA contrast, visible focus,
+  usable touch controls, and layouts at 360, 768, and 1440 CSS pixels.
+- Version changed asset URLs on every release; test actual loaded styles after
+  deployment. The public stylesheet cache mismatch must not recur here.
+
+## Increment 1 — shared shell and navigation
+
+Status: **next**. Depends on: nothing.
+
+Scope: apply shared colors/type/mark; remove promotional intros; retain current
+content while assigning the destination view names. Move boundaries to System
+and autonomy into Activity. Keep the view title visible on mobile. Implement
+bookmarkable views, hash aliases, and back/forward navigation. Use normal links
+where navigation semantics fit, with an accessible current-view indicator.
+
+Files: `public/ops/index.html`, `ops.css`, `portfolio.css`, `ops.js`;
+`test/ops-ui.test.ts` for navigation behavior.
+
+Acceptance: all existing data sections remain reachable exactly once; old hashes
+work; refreshing a bookmarked view preserves it; back/forward works; keyboard
+navigation and focus are visible; no horizontal page overflow at target sizes.
+Verify the local write-mode controls remain gated by the actual server mode.
+Do not add metrics, endpoints, or business behavior in this increment.
+
+## Increment 2 — reliable loading and freshness
+
+Status: queued. Depends on: 1.
+
+Scope: separate overview and proposal loading state, add bounded request timeout
+and retry, distinguish sign-in expiration from network/server failures, validate
+JSON responses before rendering, and record the last successful refresh time per
+dataset. A failed proposals request must not erase freshly loaded overview data.
+Authentication loss must clear private content and provide a `/login` link.
+Transient errors may retain prior data only with a prominent stale timestamp;
+disable any local mutation controls until relevant data is fresh again.
+
+Files: `public/ops/ops.js`, `src/control/overview.ts` if server snapshot time is
+needed, and `test/ops-ui.test.ts`.
+
+Acceptance: exercise first load, empty results, timeout, malformed/HTML response,
+401/403, partial failure, repeated refresh, recovery, and an older response arriving
+late. No unhandled rejection or misleading zero. Freshness describes receipt or
+snapshot time, never independent evidence verification. No background polling yet.
+
+## Increment 3 — Overview attention queue
+
+Status: queued. Depends on: 2.
+
+Scope: replace the current hero and request counters with a short, deterministic
+queue. Rank overdue deliveries/milestones first, then due reviews, pending owner
+decisions, then ordinary next steps. Break ties by due date and stable source key.
+Use existing work, governance-debt, and proposal data. Label the source and reason
+for each item and link to its destination view and selected record or unit.
+Show at most eight items plus accurate category totals and links to the full view.
+
+Files: a small pure attention selector under `src/control/` or in the client
+according to DTO needs; overview DTO, client, HTML, and selector tests.
+
+Acceptance: deterministic ordering; no duplicate source item; overdue dates in
+UTC; paused-unit state visible; missing dates not invented; empty queue explained.
+Do not infer global totals from a truncated list. If full counts are needed, add a
+bounded summary query and test it against more records than the displayed limit.
+No generated priority scores, model calls, or automatic actions.
+
+## Increment 4 — Portfolio unit review
+
+Status: queued. Depends on: 3.
+
+Scope: replace repeated large cards with a compact unit list and one selected
+unit panel. Combine its scorecard, decision brief, review milestone, planning
+envelope, and evidence counts. Keep cash and concentration in a compact portfolio
+summary; make doctrine optional. Add unit-state and attention filters with clear
+counts. Preserve unit selection in the URL and accept queue deep links.
+
+Files: portfolio renderer extracted from `ops.js`, `portfolio.css`, HTML;
+existing portfolio/decision DTOs and tests only where genuinely needed.
+
+Acceptance: each unit can be selected with keyboard; filters preserve or explicitly
+reset selection; empty/missing review states are clear; currencies stay separate;
+planning ceilings are not labeled available cash. Evidence counts and request
+counts retain their distinct meanings. No unit lifecycle or budget writes.
+
+## Increment 5 — Work and Revenue clarity
+
+Status: queued. Depends on: 4. Deliver as two separate commits/checkpoints.
+
+5a Work: compact tabs for jobs, pending proposals, and approved local work. Show
+status, deadline/expiry, next step, and expandable existing technical details.
+Add filters for status and unit where the source supports them. Remote mode shows
+review information; local mode retains its existing explicit approval workflow.
+
+5b Revenue: separate recorded earnings, freelance workflow amounts, and API
+request meters into clearly labeled sections. Use compact product rows, sortable
+by existing numeric values, with definitions near relevant columns. Keep currency
+totals exact; do not aggregate different currencies or turn meters into earnings.
+
+Files: client view renderers, HTML/CSS, existing revenue/payment tests and targeted
+UI tests. No new market feeds, revenue recognition logic, or financial connectors.
+
+Acceptance: remote has no mutation controls; local proposal hashes, expiry,
+idempotency and approval checks still apply; long text and empty queues render
+cleanly; sorting is numeric and stable; no chart implies unavailable time history.
+
+## Increment 6 — Activity and Evidence inspection
+
+Status: queued. Depends on: 5.
+
+Scope: Activity separates audit events from autonomy runs. Render concise rows
+with expandable detail, outcomes, timestamps, and unit filters. Each autonomy
+run exposes website, spot, and yield shadow verdicts separately, including source,
+quote age, hypothetical size, costs, and gates. Evidence supports unit/kind/retention
+filters and explicit hash inspection/copy with success/failure feedback.
+
+Start with the existing bounded datasets and label filters “within latest 20”
+(ten for runs). Historical pagination is deferred until a concrete need is shown;
+do not silently expand database reads or imply a complete search.
+
+Files: client renderers, HTML/CSS, existing audit/artifact/autonomy DTO tests.
+
+Acceptance: filters never invent matches; an empty filtered result differs from
+no recorded data; failed runs show sanitized errors; raw artifact contents, paths,
+and arbitrary metadata remain absent. No “run”, publish, wallet, or trade buttons.
+Stored hashes are labeled as stored identity, not freshly verified bytes.
+
+## Increment 7 — integrated release and handoff
+
+Status: queued. Depends on: 1–6.
+
+Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
+update build notes and workspace documentation, and verify the whole workflow.
+Extract view render functions as each view changes; do not add a framework rewrite.
+
+Acceptance: navigate Overview → selected unit → supporting Activity/Evidence;
+back/forward restores a useful view; refresh and errors preserve truthful state;
+every view works with empty and representative populated fixtures; mobile layout,
+keyboard focus, contrast and reduced motion checked. Run `npm run verify` and
+the required build checks before release. Inspect the actual deployed assets and
+an authenticated read-only session where available. If owner sign-in is needed,
+record that specific verification as pending rather than weakening the gate.
+
+## Delivery discipline
+
+1. Start from a clean status inspection and read the current increment. Record
+   its start and any discovered dependency here.
+2. Implement only that increment. Preserve unrelated work. Make routine UI
+   decisions without adding approval steps; document material scope changes.
+3. Verify behavior with representative local fixtures and targeted tests. Avoid
+   tests that merely assert exact cosmetic strings or CSS implementation details.
+4. Run repository release checks before deployment. Inspect actual rendered
+   output locally and the live version after rollout. Update the status and add
+   commit, checks, visual evidence, and any remaining limitation below.
+5. Deploy a coherent increment through the existing Git/Railway workflow. Record
+   the preceding known-good revision for a scoped revert. No database migration
+   is anticipated; assess one separately if later evidence requires it.
+6. Begin the next increment only after the current acceptance criteria pass.
+
+## Scope boundaries
+
+Keep Cloudflare and origin identity verification, the remote GET/HEAD boundary,
+private no-store responses, text-only rendering of untrusted records, and local
+write protections. This roadmap does not enable remote mutations, recurring
+autonomy, public publishing, or live financial execution. Those require their own
+feature scope and tests. Do not add generic “AI insights,” fabricated telemetry,
+unused charts, or a global search that cannot search the underlying records.
+
+## Progress ledger
+
+| Increment | Status | Commit / evidence |
+| --- | --- | --- |
+| Planning | Complete | Source review and unauthenticated live access check; this document |
+| 1 Shell | Next | — |
+| 2 Loading | Queued | — |
+| 3 Attention | Queued | — |
+| 4 Portfolio | Queued | — |
+| 5a Work | Queued | — |
+| 5b Revenue | Queued | — |
+| 6 Activity / Evidence | Queued | — |
+| 7 Integrated release | Queued | — |
+
+Completion means all implementation acceptance criteria have recorded evidence.
+The planning pass alone does not complete the broader admin improvement goal.
