@@ -12,3 +12,12 @@ test("public splash page works without JavaScript and keeps owner access", () =>
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion/);
 });
+
+test("splash mark is prominent and heading tracking is balanced independently of cursor", () => {
+  const css = readFileSync("public/home.css", "utf8");
+  assert.match(css, /\.mark\{[^}]*width:128px;height:128px/);
+  assert.match(css, /\.mark\{[^}]*width:96px;height:96px/);
+  assert.match(css, /h1\{[^}]*padding-right:\.065em/);
+  assert.doesNotMatch(css, /padding-left:/);
+  assert.match(css, /\.cursor\{position:absolute/);
+});
