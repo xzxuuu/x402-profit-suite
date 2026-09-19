@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–4 deployed; increment 5a locally verified, rollout pending. Authenticated production visual
+Status: increments 1–4 and 5a deployed; increment 5b next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -153,7 +153,7 @@ counts retain their distinct meanings. No unit lifecycle or budget writes.
 
 ## Increment 5 — Work and Revenue clarity
 
-Status: 5a implemented and locally verified; rollout pending. Depends on: 4. Deliver as two separate commits/checkpoints.
+Status: 5a deployed (`266b9b5`); **5b next**. Depends on: 4. Deliver as two separate commits/checkpoints.
 
 5a Work: compact tabs for jobs, pending proposals, and approved local work. Show
 status, deadline/expiry, next step, and expandable existing technical details.
@@ -243,8 +243,8 @@ unused charts, or a global search that cannot search the underlying records.
 | 2 Loading | Deployed | `dcb1cdc`; 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
 | 3 Attention | Deployed | `05ff5b3`; 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
 | 4 Portfolio | Deployed | `de2052e`; 94 tests pass; selected records, filters, deep links, empty states, auth clearing; real local app checked at 360/768/1440px without overflow |
-| 5a Work | Locally verified; rollout pending | 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
-| 5b Revenue | Queued | — |
+| 5a Work | Deployed | `266b9b5`; 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
+| 5b Revenue | Next | — |
 | 6 Activity / Evidence | Queued | — |
 | 7 Integrated release | Queued | — |
 
@@ -310,6 +310,9 @@ do not expose approve/execute controls, while rejection remains available in loc
 write mode. The existing server approval/hash/idempotency/expiry checks remain
 authoritative. Remote mode still renders no mutation controls. No endpoints or
 write permissions were added. Browser checks used an isolated synthetic job.
+Railway deployment `a7c179cb-bf36-45ee-8f97-59b05078dab4` reports SUCCESS for
+`266b9b5b9c1966088666317a8dd968872ecd2f33`. Authenticated production inspection
+remains pending for the integrated release.
 
 ### Increment 4 implementation notes
 
