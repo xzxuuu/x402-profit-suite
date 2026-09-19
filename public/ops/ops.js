@@ -10,6 +10,7 @@
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   const portfolioView = globalThis.BHPortfolio?.create({ byId, element, text, human, amount, day, percent });
   const workView = globalThis.BHWork?.create({ byId, element, human });
+  const revenueView = globalThis.BHRevenue?.create({ byId, element, human, amount, percent });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -53,6 +54,7 @@
     for (const id of ids) byId(id)?.replaceChildren(element("p", "empty", message));
     if (dataset === "overview") {
       portfolioView?.clear(message);
+      revenueView?.clear(message);
       byId("attention-list")?.replaceChildren(element("p", "empty", message));
       text(byId("attention-count"), "Unavailable");
       text(byId("governance-debt-total"), "Unavailable");
@@ -108,7 +110,6 @@
 
   function renderOverview(value) {
     text(byId("mode"), value.writeMode ? "Decisions enabled" : "Read-only workspace");
-    const revenue = value.revenue || {};
     const attention = value.attention;
     const counts = attention?.counts || {};
     const target = byId("summary");
@@ -142,22 +143,7 @@
         boundaries.append(card);
       }
     }
-    const revenueTarget = byId("revenue");
-    if (revenueTarget) {
-      revenueTarget.replaceChildren();
-      if (!revenue.earnings?.length) revenueTarget.append(element("p", "empty", "A clean slate. No earnings have been recorded yet."));
-      for (const row of revenue.earnings || []) {
-        const item = element("div", "ledger-row"), label = element("div", "ledger-label");
-        label.append(element("span", "", human(row.source)), element("small", "", `${row.count} accounting ${row.count === 1 ? "record" : "records"}`));
-        item.append(label, element("strong", "", `${amount(row.amount)} ${row.currency}`)); revenueTarget.append(item);
-      }
-      if (revenue.freelance?.length) revenueTarget.append(element("h3", "subheading", "Freelance job values · not additional earnings"));
-      for (const row of revenue.freelance || []) {
-        const item = element("div", "ledger-row"), label = element("div", "ledger-label");
-        label.append(element("span", "", human(row.status)), element("small", "", `${row.count} ${row.count === 1 ? "job" : "jobs"}`));
-        item.append(label, element("strong", "", `${amount(row.amount)} ${row.currency}`)); revenueTarget.append(item);
-      }
-    }
+    revenueView?.update(value.revenue, value.paymentMetrics);
     const work = byId("work-list");
     if (work) {
       work.replaceChildren();
@@ -179,24 +165,6 @@
         const card = element("article", "unit");
         card.append(element("small", "", unit.id), element("strong", "", unit.name), element("p", "", unit.mandate), element("span", ["paused", "killed"].includes(unit.status) ? "status stopped" : "status", `${human(unit.status)} · ${human(unit.defaultRisk)}`));
         units.append(card);
-      }
-    }
-    const performance = byId("product-performance");
-    if (performance) {
-      performance.replaceChildren();
-      if (!value.paymentMetrics?.length) performance.append(element("p", "empty", "No catalog products are available."));
-      for (const metric of value.paymentMetrics || []) {
-        const card = element("article", "service");
-        const head = element("div", "service-head");
-        head.append(element("h3", "", metric.productName), element("span", "tag", metric.price));
-        const stats = element("div", "service-stats");
-        [["Requests", metric.calls], ["Completed", metric.successes], ["Completion", percent(metric.completionPct)]].forEach(([label, number]) => {
-          const item = element("div", "");
-          item.append(element("small", "", label), element("strong", "", number));
-          stats.append(item);
-        });
-        card.append(head, element("code", "service-route", metric.route), stats, element("p", "metered", amount(metric.meteredValueUsdc) + " USDC metered value"));
-        performance.append(card);
       }
     }
     const audit = byId("audit-events");

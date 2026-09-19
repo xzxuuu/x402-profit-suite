@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–4 and 5a deployed; increment 5b next. Authenticated production visual
+Status: increments 1–4 and 5a deployed; increment 5b verified locally, rollout pending. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -153,7 +153,7 @@ counts retain their distinct meanings. No unit lifecycle or budget writes.
 
 ## Increment 5 — Work and Revenue clarity
 
-Status: 5a deployed (`266b9b5`); **5b next**. Depends on: 4. Deliver as two separate commits/checkpoints.
+Status: 5a deployed (`266b9b5`); **5b locally verified, rollout pending**. Depends on: 4. Deliver as two separate commits/checkpoints.
 
 5a Work: compact tabs for jobs, pending proposals, and approved local work. Show
 status, deadline/expiry, next step, and expandable existing technical details.
@@ -244,12 +244,28 @@ unused charts, or a global search that cannot search the underlying records.
 | 3 Attention | Deployed | `05ff5b3`; 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
 | 4 Portfolio | Deployed | `de2052e`; 94 tests pass; selected records, filters, deep links, empty states, auth clearing; real local app checked at 360/768/1440px without overflow |
 | 5a Work | Deployed | `266b9b5`; 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
-| 5b Revenue | Next | — |
+| 5b Revenue | Locally verified | 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6 Activity / Evidence | Queued | — |
 | 7 Integrated release | Queued | — |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
+
+### Increment 5b implementation notes
+
+Revenue now separates recorded earnings, job workflow values, and API request
+meters. Totals stay within each currency and use exact decimal arithmetic;
+metered-value sorting also preserves precision beyond JavaScript Number limits.
+No-request products display an unavailable completion rate, not an implied 100%.
+The extracted renderer clears its snapshot on authentication loss, so sorting
+cannot restore private data. Tests cover these cases and non-mutating stable sort.
+
+`npm run verify` passes (102 tests plus frontend, wallet and database checks), and
+`npm run build` passes. The isolated read-only app was inspected in the browser:
+desktop layout, alphabetical sorting, empty accounting sections, and a 360px
+viewport with no page overflow; only the table scrolls horizontally. No endpoints,
+accounting rules, connectors, or permission changes were introduced.
+Preceding known-good revision for a scoped revert: `f4122a1`.
 
 ### Increment 1 rollout evidence
 

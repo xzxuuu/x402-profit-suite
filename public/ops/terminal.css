@@ -38,6 +38,20 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 #work-filter-message:empty{display:none}
 [data-work-panel] .job,[data-work-panel] .proposal{border-radius:3px}
 [hidden]{display:none!important}
+.revenue-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.revenue-books>section{min-width:0}
+.currency-total{font:20px/1.4 var(--mono);color:var(--accent);margin:12px 0}
+.currency-book+.currency-book{border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
+.revenue-sort{display:grid;gap:6px;font:12px/1.5 var(--mono);color:var(--muted)}
+.revenue-sort select{padding:8px;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--line);font:12px var(--mono)}
+.revenue-sort select:focus-visible,.performance-table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.performance-table-wrap{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:3px}
+.performance-table{border-collapse:collapse;width:100%;min-width:720px;font-size:12px;font-variant-numeric:tabular-nums}
+.performance-table caption{text-align:left;padding:14px;color:var(--muted);font-size:11px}
+.performance-table th,.performance-table td{text-align:right;border-top:1px solid var(--line);padding:14px 12px;vertical-align:top}
+.performance-table thead th{font:11px/1.5 var(--mono);color:var(--muted);background:var(--panel)}
+.performance-table th:first-child{text-align:left}.performance-table tbody th{font-weight:400;min-width:190px}.performance-table td{white-space:nowrap}
+.performance-table .product-cell strong{font:13px/1.5 var(--mono);color:var(--accent)}.performance-table .service-route{font-size:10px;display:block}
+@media(max-width:800px){.revenue-books{grid-template-columns:1fr}.revenue-sort{width:100%}}
 [tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:5px}
 .view,.panel,.section,.topbar>div{min-width:0}.view p,.view code{overflow-wrap:anywhere}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
