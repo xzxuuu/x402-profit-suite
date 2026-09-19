@@ -198,7 +198,7 @@ Stored hashes are labeled as stored identity, not freshly verified bytes.
 
 ## Increment 7 — integrated release and handoff
 
-Status: in progress. Cross-view handoffs deployed (`97b317f`); System, cleanup and final audit remain. Depends on: 1–6.
+Status: in progress. Cross-view handoffs deployed (`97b317f`); System locally verified; cleanup and final audit remain. Depends on: 1–6.
 
 Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
 update build notes and workspace documentation, and verify the whole workflow.
@@ -250,10 +250,28 @@ unused charts, or a global search that cannot search the underlying records.
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
-| 7 Integrated release | In progress | `97b317f` cross-view unit links deployed; System, cleanup and final audit remain |
+| 7 Integrated release | In progress | `97b317f` cross-view links deployed; System locally verified; cleanup and final audit remain |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
+
+### Increment 7 System checkpoint
+
+System now has per-dataset browser receipt status, an explicit current action mode,
+server-reported operating boundaries, and compact expandable release history.
+Receipt timestamps are not health checks, evidence verification, or live quote
+ages. Refresh and partial failures disable the displayed action mode; auth loss
+clears receipt timestamps. The existing refresh flow drives this view without
+polling or new endpoints. Boundary and release rendering moved out of `ops.js`
+into `system.js`. Release notes cover already deployed admin work and unit links.
+
+Tests cover read-only/local mode, partial failures, missing results, refresh,
+authentication loss and late responses, plus text-only notes/boundary rendering.
+The real isolated app was checked on desktop and at 360px: no page overflow,
+matching monospace headings, distinct receipts and collapsible release rows.
+Scoped revert baseline: `97b317f`. Cleanup and the full final audit remain open.
+Release checks pass: `npm run verify` (112 tests plus frontend/wallet/database
+checks), `npm run build`, and `git diff --check`.
 
 ### Increment 7 integration findings — unit handoffs
 

@@ -584,6 +584,7 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   const revenueSource = readFileSync(path.join(root, "public/ops/revenue.js"), "utf8");
   const evidenceSource = readFileSync(path.join(root, "public/ops/evidence.js"), "utf8");
   const activitySource = readFileSync(path.join(root, "public/ops/activity.js"), "utf8");
+  assert.doesNotMatch(readFileSync(path.join(root, "public/ops/system.js"), "utf8"), /innerHTML|document\.write|javascript:|https:\/\/cdn/);
   assert.doesNotMatch(activitySource, /innerHTML|document\.write|javascript:|https:\/\/cdn/);
   assert.doesNotMatch(evidenceSource, /innerHTML|document\.write|javascript:|https:\/\/cdn/);
   const indexSource = readFileSync(path.join(root, "src/client/index.ts"), "utf8");

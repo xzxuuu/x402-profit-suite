@@ -18,11 +18,11 @@ const json = (value: unknown, status = 200, type = "application/json") => ({ sta
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function harness(fetcher: (path: string) => Promise<unknown>) {
-  const ids = Object.fromEntries(["summary", "mode", "sync", "refresh", "proposals", "approved", "envelope-total", "governance-debt-total"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["summary", "mode", "sync", "system-connection", "refresh", "proposals", "approved", "envelope-total", "governance-debt-total"].map(id => [id, new Node()]));
   const timers = new Map<number, () => void>(); let sequence = 0;
   const descendants = (node: Node): Node[] => [node, ...node.children.flatMap(descendants)];
   const actions = () => Object.values(ids).flatMap(descendants).filter(node => node.className.startsWith("action "));
-  vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
+  vm.runInNewContext(readFileSync("public/ops/system.js", "utf8") + "\n" + readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node(), querySelectorAll: () => actions() },
     fetch: fetcher, AbortController,
     setTimeout: (fn: () => void) => { timers.set(++sequence, fn); return sequence; },
@@ -39,10 +39,12 @@ test("partial failure preserves fresh company data; retry recovers and records r
   assert.match(content(h.ids.proposals), /Unavailable/);
   assert.match(content(h.ids.sync), /Company data: received .*Proposals: unavailable \(not loaded\)/);
   assert.equal(h.ids.mode.textContent, "Partial data · actions disabled");
+  assert.match(content(h.ids["system-connection"]), /Partial or unavailable data · actions disabled/);
   fail = false; await h.refresh();
   assert.match(content(h.ids.proposals), /No proposals/);
   assert.match(content(h.ids.sync), /Proposals: received/);
   assert.equal(h.ids.mode.textContent, "Read-only workspace");
+  assert.match(content(h.ids["system-connection"]), /Read-only workspace/);
   assert.equal(h.timers.size, 0);
 });
 
@@ -59,9 +61,12 @@ test("authentication loss clears both datasets immediately and late success cann
   assert.equal(h.ids.mode.textContent, "Sign-in required");
   assert.doesNotMatch(content(h.ids.summary), /17/);
   assert.equal(h.ids.sync.children[1].href, "/login");
+  assert.match(content(h.ids["system-connection"]), /Sign-in required/);
+  assert.doesNotMatch(content(h.ids["system-connection"]), /Last received/);
   resolveOverview(json(overview)); await pending;
   assert.equal(h.ids.mode.textContent, "Sign-in required");
   assert.doesNotMatch(content(h.ids.summary), /17/);
+  assert.match(content(h.ids["system-connection"]), /Sign-in required/);
 });
 
 test("timeout is bounded, repeat refresh is ignored, and timed-out results cannot replace a retry", async () => {

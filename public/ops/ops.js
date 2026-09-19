@@ -13,6 +13,7 @@
   const revenueView = globalThis.BHRevenue?.create({ byId, element, human, amount, percent });
   const evidenceView = globalThis.BHEvidence?.create({ byId, element, human, date });
   const activityView = globalThis.BHActivity?.create({ byId, element, human });
+  const systemView = globalThis.BHSystem?.create({ byId, element, human, day });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -69,6 +70,7 @@
   }
   function requireSignIn() {
     sessionLost = true;
+    systemView?.connection("signed-out");
     actionsFresh = false;
     unavailable("overview", "Sign in to load company data.");
     unavailable("proposals", "Sign in to load proposals.");
@@ -137,18 +139,7 @@
         queue.append(row);
       }
     }
-    const boundaries = byId("workspace-boundaries");
-    if (boundaries) {
-      boundaries.replaceChildren();
-      if (!value.workspaceBoundaries?.length) boundaries.append(element("p", "empty", "Operating boundary data is unavailable."));
-      for (const boundary of value.workspaceBoundaries || []) {
-        const card = element("article", "boundary-card");
-        const head = element("div", "boundary-head");
-        head.append(element("small", "", boundary.label), element("span", boundary.tone === "guarded" ? "status stopped" : "status", boundary.state));
-        card.append(head, element("p", "muted", boundary.detail));
-        boundaries.append(card);
-      }
-    }
+    systemView?.update(value);
     revenueView?.update(value.revenue, value.paymentMetrics);
     const work = byId("work-list");
     if (work) {
@@ -223,20 +214,6 @@
       }
     }
     portfolioView?.update(portfolio);
-    const notes = byId("build-notes");
-    if (notes) {
-      notes.replaceChildren();
-      if (!value.buildNotes?.length) notes.append(element("p", "empty", "No shipped increments have been recorded yet."));
-      for (const note of value.buildNotes || []) {
-        const card = element("article", "build-note");
-        const meta = element("div", "note-meta");
-        meta.append(element("span", "", day(note.shippedAt + "T12:00:00Z")), element("span", "", note.commit));
-        const areas = element("div", "note-areas");
-        for (const area of note.areas || []) areas.append(element("span", "tag", human(area)));
-        card.append(meta, element("h3", "", note.title), element("p", "muted", note.summary), areas);
-        notes.append(card);
-      }
-    }
   }
 
   async function refresh() {
@@ -250,6 +227,7 @@
       for (const button of document.querySelectorAll(".actions button")) button.disabled = true;
     }
     text(byId("sync"), "Refreshing company data and proposals…");
+    systemView?.connection("refreshing", datasetState);
     const results = {};
     try {
       await Promise.all(["overview", "proposals"].map(async name => {
@@ -294,6 +272,7 @@
           : label + ": received " + date(last);
       });
       text(byId("sync"), summary.join(" · ") + ". Refresh data to retry or update.");
+      systemView?.connection("settled", datasetState, results, overview.value?.writeMode === true);
       workView?.syncHash();
       focusRecord();
     } finally {

@@ -101,6 +101,11 @@ Evidence hashes are stored identity, not independent byte verification. Autonomy
 quote ages describe the recorded decision time, not current market freshness.
 Refresh is explicit; failed datasets clear rather than silently showing stale
 records. Authentication failure clears private content and offers sign-in again.
+System separates session receipt status, server-reported operating policy, and
+recorded release notes. Receipt times use UTC and apply only to this browser
+session. They are not service-health checks. Build notes are versioned history,
+not a live deployment feed. Refreshing or partially loaded data cannot display
+local decisions as enabled; sign-in expiration clears the receipt details.
 
 ## Review coverage
 

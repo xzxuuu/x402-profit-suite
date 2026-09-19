@@ -9,6 +9,22 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-19-admin-unit-handoffs",
+    shippedAt: "2026-09-19",
+    title: "Unit review connected to supporting history",
+    summary: "Added unit-specific Audit, Autonomy and Evidence bookmarks. Absent units stay selected within bounded history; refresh preserves the bookmark and browser Back returns to unit review.",
+    commit: "97b317f",
+    areas: ["workspace", "portfolio", "evidence"],
+  },
+  {
+    id: "2026-09-19-admin-focused-views",
+    shippedAt: "2026-09-19",
+    title: "Focused dark-green operating room",
+    summary: "Introduced a ranked attention queue, selected-unit reviews, Work queues, separate revenue books and sortable API meters. Added bounded Evidence filters and hash inspection, plus separate Audit and Autonomy history with explicit shadow-lane details. Remote access remains read-only.",
+    commit: "881332b",
+    areas: ["workspace", "revenue", "audit", "evidence"],
+  },
+  {
     id: "2026-09-14-public-company-private-admin",
     shippedAt: "2026-09-14",
     title: "Public company, focused operating room",
