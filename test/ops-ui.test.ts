@@ -71,10 +71,34 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
 test("operator workspace defines seven focused navigation views", () => {
   const html = readFileSync("public/ops/index.html", "utf8");
   const source = readFileSync("public/ops/ops.js", "utf8");
-  for (const view of ["overview", "portfolio", "revenue", "work", "governance", "evidence", "system"]) {
+  for (const view of ["overview", "portfolio", "revenue", "work", "activity", "evidence", "system"]) {
     assert.match(html, new RegExp('data-view="' + view + '"'));
     assert.match(html, new RegExp('data-view-target="' + view + '"'));
   }
   assert.match(source, /selectView/);
-  assert.match(source, /history\.replaceState/);
+  assert.doesNotMatch(source, /history\.replaceState/);
+});
+
+test("workspace resolves old bookmarks and follows browser hash navigation", () => {
+  const views = ["overview", "portfolio", "revenue", "work", "activity", "evidence", "system"];
+  const panels = views.map(view => ({ dataset: { view }, hidden: false }));
+  const links = views.map(view => ({ dataset: { viewTarget: view }, active: false, current: "", classList: { toggle(_name: string, _active: boolean) {} }, setAttribute(_name: string, value: string) { this.current = value; } }));
+  const title = new Node();
+  const location = { hash: "#governance" };
+  const handlers: Record<string, () => void> = {};
+  vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
+    document: { getElementById: (id: string) => id === "view-title" ? title : null, querySelectorAll: (selector: string) => selector === "[data-view]" ? panels : links },
+    window: { addEventListener: (event: string, handler: () => void) => { handlers[event] = handler; }, scrollTo() {} },
+    location, fetch: () => new Promise(() => {}),
+  });
+  const selected = () => panels.filter(panel => !panel.hidden).map(panel => panel.dataset.view);
+  assert.deepEqual(selected(), ["activity"]);
+  assert.equal(title.textContent, "Activity");
+  for (const hash of ["#work", "#portfolio", "#work"]) {
+    location.hash = hash; handlers.hashchange();
+    assert.deepEqual(selected(), [hash.slice(1)]);
+    assert.equal(links.find(link => link.dataset.viewTarget === hash.slice(1))?.current, "page");
+  }
+  location.hash = "#unknown"; handlers.hashchange();
+  assert.deepEqual(selected(), ["overview"]);
 });

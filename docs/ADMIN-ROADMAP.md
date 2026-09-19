@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: planning complete; implementation not started.
+Status: increment 1 implemented and locally verified; deployment verification pending.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
 
@@ -75,7 +75,7 @@ compact, always-visible mode label in the shell.
 
 ## Increment 1 — shared shell and navigation
 
-Status: **next**. Depends on: nothing.
+Status: implemented and locally verified. Depends on: nothing.
 
 Scope: apply shared colors/type/mark; remove promotional intros; retain current
 content while assigning the destination view names. Move boundaries to System
@@ -238,7 +238,7 @@ unused charts, or a global search that cannot search the underlying records.
 | Increment | Status | Commit / evidence |
 | --- | --- | --- |
 | Planning | Complete | Source review and unauthenticated live access check; this document |
-| 1 Shell | Next | — |
+| 1 Shell | Implemented; rollout pending | Full verification: 81 tests pass; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
 | 2 Loading | Queued | — |
 | 3 Attention | Queued | — |
 | 4 Portfolio | Queued | — |

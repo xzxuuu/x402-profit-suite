@@ -9,9 +9,11 @@
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
   let refreshing = false;
-  const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", governance: "Governance", evidence: "Evidence", system: "System" };
+  const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
+  const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
 
   function selectView(view, updateHash = true) {
+    view = resolveView(view);
     if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
     for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
     for (const button of document.querySelectorAll("[data-view-target]")) {
@@ -20,7 +22,7 @@
       button.setAttribute("aria-current", active ? "page" : "false");
     }
     text(byId("view-title"), viewNames[view]);
-    if (updateHash && typeof history !== "undefined") history.replaceState(null, "", "#" + view);
+    if (updateHash && typeof location !== "undefined" && location.hash !== "#" + view) location.hash = view;
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -362,9 +364,8 @@
 
   byId("refresh")?.addEventListener("click", refresh);
   if (typeof document.querySelectorAll === "function" && typeof window !== "undefined") {
-    for (const button of document.querySelectorAll("[data-view-target]")) button.addEventListener("click", () => selectView(button.dataset.viewTarget));
     window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
-    selectView(Object.hasOwn(viewNames, location.hash.slice(1)) ? location.hash.slice(1) : "overview", false);
+    selectView(location.hash.slice(1), false);
   }
   refresh();
 })();

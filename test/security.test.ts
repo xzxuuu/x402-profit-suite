@@ -591,7 +591,7 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.doesNotMatch(indexHtml, /<script/i);
   assert.doesNotMatch(loginHtml, /<script/i);
   assert.match(loginHtml, /href="\/admin\/"/);
-  assert.match(opsHtml, /<script src="ops\.js" defer><\/script>/);
+  assert.match(opsHtml, /<script src="ops\.js\?v=[a-z0-9]+" defer><\/script>/);
   assert.doesNotMatch(opsHtml, /<script(?! src=)[^>]*>/i);
   assert.doesNotMatch(`${indexSource}\n${paywallSource}\n${indexBundle}\n${paywallBundle}`, /cdn\.jsdelivr|javascript:/i);
   assert.doesNotMatch(`${indexBundle}\n${paywallBundle}`, /CDP_API_KEY|EVM_PRIVATE_KEY|SOL_PAYER_KEY|process\.env/);
