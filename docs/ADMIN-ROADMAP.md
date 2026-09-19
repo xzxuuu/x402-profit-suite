@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–4 and 5a deployed; increment 5b verified locally, rollout pending. Authenticated production visual
+Status: increments 1–5 deployed; increment 6 next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -153,7 +153,7 @@ counts retain their distinct meanings. No unit lifecycle or budget writes.
 
 ## Increment 5 — Work and Revenue clarity
 
-Status: 5a deployed (`266b9b5`); **5b locally verified, rollout pending**. Depends on: 4. Deliver as two separate commits/checkpoints.
+Status: 5a deployed (`266b9b5`); 5b deployed (`21ce368`). Depends on: 4. Deliver as two separate commits/checkpoints.
 
 5a Work: compact tabs for jobs, pending proposals, and approved local work. Show
 status, deadline/expiry, next step, and expandable existing technical details.
@@ -244,7 +244,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 3 Attention | Deployed | `05ff5b3`; 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
 | 4 Portfolio | Deployed | `de2052e`; 94 tests pass; selected records, filters, deep links, empty states, auth clearing; real local app checked at 360/768/1440px without overflow |
 | 5a Work | Deployed | `266b9b5`; 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
-| 5b Revenue | Locally verified | 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
+| 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6 Activity / Evidence | Queued | — |
 | 7 Integrated release | Queued | — |
 
@@ -266,6 +266,10 @@ desktop layout, alphabetical sorting, empty accounting sections, and a 360px
 viewport with no page overflow; only the table scrolls horizontally. No endpoints,
 accounting rules, connectors, or permission changes were introduced.
 Preceding known-good revision for a scoped revert: `f4122a1`.
+Railway deployment `c0b96fa9-5ee9-4ece-8011-6539438bae0f` reports SUCCESS for
+`21ce368d842882392307535b1fd21457a30df9ef`. Authenticated production UI and loaded
+private assets remain an integrated-release verification item; no owner session
+was available in the verification browser.
 
 ### Increment 1 rollout evidence
 
