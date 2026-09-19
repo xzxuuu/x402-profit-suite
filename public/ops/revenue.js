@@ -62,16 +62,46 @@
         table.append(caption, head, body); target.append(table);
       }
       byId("product-sort")?.addEventListener("change", products);
+      function receipts(revenue) {
+        const target = byId("receipt-classifications"), evidence = byId("reviewed-evidence");
+        if (target) {
+          target.replaceChildren();
+          const classes = revenue?.receiptClasses;
+          if (!classes) target.append(element("p", "empty", "Receipt classification unavailable."));
+          else {
+            target.append(element("p", "", `Eligible external customer receipts: ${amount(classes.eligibleExternalUsdc)} USDC / ${amount(classes.thresholdUsdc)} USDC paper funding threshold · ${classes.canFund ? "Threshold met — execution still disabled" : "Not eligible"}`));
+            target.append(element("p", "muted", classes.basis));
+            for (const group of classes.groups || []) target.append(element("p", "", `${human(group.category)} · ${amount(group.amount)} ${group.currency} · ${group.count} records`));
+          }
+        }
+        if (evidence) {
+          evidence.replaceChildren();
+          const receipt = revenue?.reviewedEvidence;
+          if (!receipt) { evidence.append(element("p", "empty", "No reviewed receipt available.")); return; }
+          evidence.append(element("p", "", `Owner-reviewed handoff · ${receipt.approvedAt} · ${receipt.appliedCount} of ${receipt.expectedCount} exact-record exclusions applied`));
+          evidence.append(element("p", "", receipt.finding), element("p", "muted", "These annotations preserve the original accounting records. Missing or ambiguous matches are not guessed."));
+          for (const record of receipt.records || []) {
+            if (!/^0x[a-f0-9]{64}$/.test(record.transaction)) continue;
+            const row = element("p", "");
+            const link = element("a", "", `${record.transaction.slice(0, 10)}…${record.transaction.slice(-6)}`);
+            link.href = `https://base.blockscout.com/tx/${record.transaction}`;
+            row.append(link, element("span", "", ` · ${human(record.state)}`)); evidence.append(row);
+          }
+          if (receipt.localRun) evidence.append(element("p", "muted", `Local assessment completed ${receipt.localRun.completedAt}. ${receipt.localRun.outcome}`));
+          evidence.append(element("p", "", receipt.solana));
+        }
+      }
       return {
         update(revenue, metrics) {
           snapshot = { products: metrics || [] };
           books("revenue", revenue?.earnings || [], "source", "accounting records");
           books("workflow-values", revenue?.freelance || [], "status", "jobs");
           products();
+          receipts(revenue);
         },
         clear(message) {
           snapshot = null;
-          for (const id of ["revenue", "workflow-values", "product-performance"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          for (const id of ["revenue", "workflow-values", "product-performance", "receipt-classifications", "reviewed-evidence"]) byId(id)?.replaceChildren(element("p", "empty", message));
         },
       };
     },

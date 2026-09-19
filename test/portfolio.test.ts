@@ -34,7 +34,8 @@ test("portfolio overview keeps currencies separate and turns records into determ
     { currency: "USD", totalRecorded: "25.000000", sourceCount: 1, topSource: "freelance", topSharePct: 100, band: "concentrated" },
     { currency: "USDC", totalRecorded: "100.000000", sourceCount: 2, topSource: "seller", topSharePct: 60, band: "developing" },
   ]);
-  assert.equal(result.scorecards.find(row => row.unitId === "payments")?.signal, "compound");
+  assert.equal(result.scorecards.find(row => row.unitId === "payments")?.signal, "validate");
+  assert.equal(result.scorecards.find(row => row.unitId === "payments")?.externalCustomerRecords, 0);
   assert.equal(result.scorecards.find(row => row.unitId === "data")?.signal, "explore");
   assert.equal(result.scorecards.find(row => row.unitId === "kernel")?.signal, "maintain");
   assert.deepEqual(db.prepare("SELECT total_changes() AS count").get(), before);

@@ -3,6 +3,7 @@ import type { UnitId, UnitStatus } from "./types.js";
 import { latestUnitReviews } from "./portfolio-reviews.js";
 import { governanceDebt } from "./governance-debt.js";
 import { decisionBriefs } from "./decision-briefs.js";
+import { receiptClassificationSummary } from "./receipt-classifications.js";
 
 const MICROS = 1_000_000n;
 
@@ -36,6 +37,7 @@ export interface PortfolioScorecard {
   role: "platform" | "core" | "venture" | "optionality";
   signal: "maintain" | "compound" | "validate" | "explore" | "hold";
   rationale: string;
+  externalCustomerRecords?: number;
   evidence: {
     earnRecords: number;
     completedProposals: number;
@@ -127,6 +129,7 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
     const successfulRequests = (db.prepare("SELECT COUNT(*) AS count FROM meter_events WHERE ok=1").get() as { count: number }).count;
 
     const latestReviews = latestUnitReviews(db);
+    const externalCounts = receiptClassificationSummary(db).externalCustomerRecordsByUnit;
     const scorecards: PortfolioScorecard[] = units.map((unit) => {
       const latestReview = latestReviews.get(unit.id);
       const evidence = {
@@ -146,12 +149,12 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
           : latestReview?.outcome?.outcome === "missed" || latestReview?.outcome?.outcome === "superseded"
             ? `The latest milestone was ${latestReview.outcome.outcome}; record a fresh review before adding scope.`
             : `The latest owner review marked this unit as a ${(latestReview?.decision ?? "hold candidate").replace("_", " ")}; resolve that decision before adding scope.`;
-      } else if (evidence.earnRecords > 0) {
+      } else if ((externalCounts[unit.id] ?? 0) > 0) {
         signal = "compound";
-        rationale = "Recorded earnings exist; protect quality and test repeatability before adding scope.";
+        rationale = "Owner-reviewed external customer receipts exist; protect quality and test repeatability before adding scope.";
       } else if (proofPoints > 0) {
         signal = "validate";
-        rationale = "Operating evidence exists without recorded earnings; focus on the next paid proof point.";
+        rationale = "Operating records exist without reviewed external customer receipts; owner tests and unclassified earnings do not establish paid demand.";
       } else if (ROLE_BY_UNIT[unit.id] === "platform") {
         signal = "maintain";
         rationale = "Shared infrastructure should stay reliable and proportionate to revenue-producing work.";
@@ -173,7 +176,7 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
           recordedAt: latestReview.outcome.createdAt,
         } : null,
       } : null;
-      return { unitId: unit.id, name: unit.name, status: unit.status, role: ROLE_BY_UNIT[unit.id], signal, rationale, evidence, review };
+      return { unitId: unit.id, name: unit.name, status: unit.status, role: ROLE_BY_UNIT[unit.id], signal, rationale, evidence, review, externalCustomerRecords: externalCounts[unit.id] ?? 0 };
     });
 
     return {

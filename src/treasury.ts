@@ -1,4 +1,5 @@
-import { loadLedger, summary } from "./ledger.js";
+import { getDatabase } from "./kernel/database.js";
+import { receiptClassificationSummary } from "./kernel/receipt-classifications.js";
 
 // Treasury pilot (Tranche-1 gated): reads Aave v3 Base USDC supply rate onchain,
 // quotes paper yield, enforces the funding gate. Moves NO money — there is no
@@ -42,8 +43,8 @@ export async function aaveUsdcApyPct(): Promise<number> {
 
 export async function treasuryQuote(amountUsdc: number) {
   if (!(amountUsdc > 0 && amountUsdc <= 1_000_000)) throw new Error("amount must be 0–1,000,000");
-  const s = loadLedger();
-  const externalRevenue = summary(s).earned;
+  const receipts = receiptClassificationSummary(getDatabase());
+  const externalRevenue = Number(receipts.eligibleExternalUsdc);
   const apyPct = await aaveUsdcApyPct();
   const yearly = (amountUsdc * apyPct) / 100;
   return {
@@ -55,8 +56,9 @@ export async function treasuryQuote(amountUsdc: number) {
     gate: {
       tranche1Target: TRANCHE1_EXTERNAL_REVENUE,
       externalRevenue,
-      canFund: externalRevenue >= TRANCHE1_EXTERNAL_REVENUE,
-      note: "No deposit path exists. Funding unlocks at $500 external revenue.",
+      canFund: receipts.canFund,
+      externalRevenueUsdc: receipts.eligibleExternalUsdc,
+      note: receipts.basis,
     },
     disclaimer: "Paper quote from onchain rate. Not financial advice.",
   };

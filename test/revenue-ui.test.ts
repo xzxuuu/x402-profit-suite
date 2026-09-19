@@ -12,7 +12,7 @@ class Node {
 }
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 function setup() {
-  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort", "receipt-classifications", "reviewed-evidence"].map(id => [id, new Node()]));
   const context = vm.createContext({}); vm.runInContext(readFileSync("public/ops/revenue.js", "utf8"), context);
   const api = (context as any).BHRevenue;
   const controller = api.create({ byId: (id: string) => ids[id], element: (_tag: string, _cls: string, value = "") => Object.assign(new Node(), { textContent: String(value) }), human: (v: unknown) => String(v), amount: (v: unknown) => String(v), percent: (v: unknown) => `${v}%` });
@@ -47,4 +47,16 @@ test("zero requests have no completion rate and clearing prevents sorting from r
   assert.match(content(ids.revenue), /No earnings/);
   controller.clear("Sign in required"); ids["product-sort"].handlers.change();
   assert.equal(content(ids["product-performance"]), "Sign in required");
+});
+
+test("receipt interpretation and reviewed handoff remain separate, text-only, and cleared on sign out", () => {
+  const {controller, ids} = setup();
+  controller.update({earnings: [{source: "seller", amount: "0.090000", currency: "USDC", count: 4}], receiptClasses: {eligibleExternalUsdc: "0.000000", thresholdUsdc: "500.000000", canFund: false, basis: "Owner tests excluded", groups: [{category: "owner_test", currency: "USDC", amount: "0.090000", count: 4}]}, reviewedEvidence: {approvedAt: "2026-09-19", appliedCount: 4, expectedCount: 4, finding: "<script>inert receipt</script>", records: [{transaction: "javascript:alert(1)", state: "applied"}], solana: "Solana attempt stopped"}}, []);
+  assert.match(content(ids.revenue), /0.090000/);
+  assert.match(content(ids["receipt-classifications"]), /0.000000 USDC.*500.000000 USDC.*Not eligible/);
+  assert.match(content(ids["reviewed-evidence"]), /4 of 4.*<script>inert receipt<\/script>.*Solana attempt stopped/);
+  assert.doesNotMatch(content(ids["reviewed-evidence"]), /javascript:/);
+  controller.clear("Sign in required");
+  assert.equal(content(ids["receipt-classifications"]), "Sign in required");
+  assert.equal(content(ids["reviewed-evidence"]), "Sign in required");
 });

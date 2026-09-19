@@ -14,6 +14,7 @@ export function decisionBriefs(
   const byEnvelope = new Map(envelopes.map((row) => [row.unitId, row]));
   return scorecards.map((unit) => {
     const latest = latestReviews.get(unit.unitId);
+    const paidProof = unit.externalCustomerRecords ?? 0;
     const envelope = byEnvelope.get(unit.unitId);
     const changes: UnitReviewEvidence | null = latest ? {
       earnRecords: unit.evidence.earnRecords - latest.evidence.earnRecords,
@@ -38,9 +39,9 @@ export function decisionBriefs(
     if (unit.status === "paused" || unit.status === "killed") cautions.push(`The unit is ${unit.status}; this brief cannot reactivate it.`);
     if (!latest) missing.push("An initial owner thesis, milestone, and review date are not recorded.");
     else if (!latest.outcome) missing.push("The latest milestone has no recorded outcome or supporting outcome evidence.");
-    if (unit.evidence.earnRecords === 0 && unit.role !== "platform") missing.push("No recorded paid proof point for this unit.");
+    if (paidProof === 0 && unit.role !== "platform") missing.push("No owner-reviewed external customer receipt for this unit; tests and unclassified earnings are not paid demand.");
     if (unit.role === "platform" && !positive.length) missing.push("No bounded reliability or service evidence is attached to this shared platform unit.");
-    if (unit.evidence.earnRecords > 0 && unit.evidence.earnRecords < 3) missing.push("Repeatability is not established by the recorded earning count alone.");
+    if (paidProof > 0 && paidProof < 3) missing.push("Repeatability is not established by the reviewed receipt count alone.");
     if (!positive.length) missing.push("A bounded operating artifact, completion, or paid outcome is needed to test the thesis.");
 
     let prompt: AttentionPrompt = "investigate";
@@ -48,12 +49,12 @@ export function decisionBriefs(
     if (unit.status === "paused" || unit.status === "killed" || envelope?.overEnvelope || latest?.outcome?.outcome === "missed" || latest?.outcome?.outcome === "superseded" || latest?.decision === "pause_candidate" || latest?.decision === "close_candidate") {
       prompt = "consider_pausing";
       reason = "Resolve the recorded hold, missed milestone, or planning-envelope exception with an owner review before adding scope.";
-    } else if (latest?.decision === "harvest" && unit.evidence.earnRecords > 0) {
+    } else if (latest?.decision === "harvest" && paidProof > 0) {
       prompt = "harvest";
       reason = "The owner previously chose to harvest; focus on the existing paid work and verify its repeatability.";
-    } else if (unit.evidence.earnRecords > 0 && unit.review?.state !== "due") {
+    } else if (paidProof > 0 && unit.review?.state !== "due") {
       prompt = "continue";
-      reason = "Recorded earnings support continued attention, but do not by themselves justify more capital.";
+      reason = "Reviewed external customer receipts support continued attention, but do not by themselves justify more capital.";
     } else if (unit.role === "platform" && unit.review?.state !== "due") {
       prompt = "continue";
       reason = "Maintain shared infrastructure proportionately while collecting service-level evidence; direct earnings are not required for this role.";

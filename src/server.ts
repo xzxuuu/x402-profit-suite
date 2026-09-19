@@ -18,7 +18,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { createLimiter } from "./ratelimit.js";
-import { assertRuntimeDatabaseReady } from "./kernel/database.js";
+import { assertRuntimeDatabaseReady, getDatabase } from "./kernel/database.js";
+import { applyReviewedReceiptBundle } from "./kernel/reviewed-receipts.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 import { createOpsApp } from "./control/app.js";
 import { ensureProductCatalog } from "./kernel/catalog.js";
@@ -258,5 +259,6 @@ app.use("/api/", apiLimiter);
 
 await armX402();
 assertRuntimeDatabaseReady();
+applyReviewedReceiptBundle(getDatabase());
 ensureProductCatalog();
 app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));
