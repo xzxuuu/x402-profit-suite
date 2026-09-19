@@ -52,6 +52,16 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 .performance-table th:first-child{text-align:left}.performance-table tbody th{font-weight:400;min-width:190px}.performance-table td{white-space:nowrap}
 .performance-table .product-cell strong{font:13px/1.5 var(--mono);color:var(--accent)}.performance-table .service-route{font-size:10px;display:block}
 @media(max-width:800px){.revenue-books{grid-template-columns:1fr}.revenue-sort{width:100%}}
+.evidence-grid{display:block}
+.inspection-filters{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}
+.inspection-filters label{display:grid;gap:6px;min-width:0;font:12px/1.5 var(--mono);flex:1 1 160px}
+.inspection-filters select{max-width:100%;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:8px;font:inherit}
+.inspection-record{border-top:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere}
+.inspection-record summary{cursor:pointer;min-height:44px;font:14px/1.6 var(--mono);color:var(--text)}
+.inspection-record .evidence-hash{display:block;margin:16px 0;overflow-wrap:anywhere;word-break:break-all}
+.copy-hash{min-height:44px;padding:8px 12px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font:12px var(--mono)}
+.copy-feedback{font-size:12px;color:var(--muted)}
+.inspection-record summary:focus-visible,.inspection-filters select:focus-visible,.copy-hash:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 [tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:5px}
 .view,.panel,.section,.topbar>div{min-width:0}.view p,.view code{overflow-wrap:anywhere}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}

@@ -11,6 +11,7 @@
   const portfolioView = globalThis.BHPortfolio?.create({ byId, element, text, human, amount, day, percent });
   const workView = globalThis.BHWork?.create({ byId, element, human });
   const revenueView = globalThis.BHRevenue?.create({ byId, element, human, amount, percent });
+  const evidenceView = globalThis.BHEvidence?.create({ byId, element, human, date });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -55,6 +56,7 @@
     if (dataset === "overview") {
       portfolioView?.clear(message);
       revenueView?.clear(message);
+      evidenceView?.clear(message);
       byId("attention-list")?.replaceChildren(element("p", "empty", message));
       text(byId("attention-count"), "Unavailable");
       text(byId("governance-debt-total"), "Unavailable");
@@ -179,18 +181,7 @@
         audit.append(row);
       }
     }
-    const evidence = byId("artifact-summaries");
-    if (evidence) {
-      evidence.replaceChildren();
-      if (!value.artifactSummaries?.length) evidence.append(element("p", "empty", "No artifact evidence has been recorded yet."));
-      for (const artifact of value.artifactSummaries || []) {
-        const card = element("article", "evidence-card");
-        const head = element("div", "evidence-head");
-        head.append(element("h3", "", human(artifact.kind)), element("span", artifact.retention === "active" ? "status" : "status stopped", human(artifact.retention)));
-        card.append(head, element("p", "muted", human(artifact.unitId) + " · Schema " + artifact.schemaVersion + " · " + date(artifact.createdAt)), element("small", "hash-label", "Stored SHA-256"), element("code", "evidence-hash", artifact.sha256));
-        evidence.append(card);
-      }
-    }
+    evidenceView?.update(value.artifactSummaries);
     const portfolio = value.portfolio || {};
     const capital = portfolio.capital || {};
     const debt = portfolio.governanceDebt || {};

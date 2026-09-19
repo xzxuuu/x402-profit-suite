@@ -9,6 +9,7 @@ class Node {
   handlers: Record<string, () => Promise<void>> = {};
   append(...nodes: Node[]) { this.children.push(...nodes); }
   replaceChildren(...nodes: Node[]) { this.children = nodes; }
+  setAttribute(_name: string, _value: string) {}
   addEventListener(name: string, handler: () => Promise<void>) { this.handlers[name] = handler; }
   get childElementCount() { return this.children.length; }
 }
@@ -26,7 +27,7 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   for (const unit of overview.portfolio.scorecards) (unit as any).unitId = unit.name.toLowerCase();
   for (const envelope of overview.portfolio.capital.envelopes) (envelope as any).unitId = envelope.name.toLowerCase();
   for (const brief of (overview.portfolio as any).decisionBriefs) brief.unitId = brief.unitName.toLowerCase();
-  vm.runInNewContext(readFileSync("public/ops/portfolio.js", "utf8") + "\n" + readFileSync("public/ops/revenue.js", "utf8") + "\n" + readFileSync("public/ops/ops.js", "utf8"), {
+  vm.runInNewContext(readFileSync("public/ops/portfolio.js", "utf8") + "\n" + readFileSync("public/ops/revenue.js", "utf8") + "\n" + readFileSync("public/ops/evidence.js", "utf8") + "\n" + readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
     AbortController, setTimeout, clearTimeout,
     fetch: async (path: string) => { if (fail) throw new Error("fixture failure"); return { ok: true, headers: { get: () => "application/json" }, json: async () => path.endsWith("overview") ? overview : proposals }; },
