@@ -1,6 +1,7 @@
 # Being Human admin roadmap
 
-Status: increment 1 implemented and locally verified; deployment verification pending.
+Status: increment 1 deployed; increment 2 next. Authenticated production visual
+verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
 
@@ -75,7 +76,7 @@ compact, always-visible mode label in the shell.
 
 ## Increment 1 — shared shell and navigation
 
-Status: implemented and locally verified. Depends on: nothing.
+Status: deployed (`9311940`, `3a8e86e`); locally verified. Depends on: nothing.
 
 Scope: apply shared colors/type/mark; remove promotional intros; retain current
 content while assigning the destination view names. Move boundaries to System
@@ -94,7 +95,7 @@ Do not add metrics, endpoints, or business behavior in this increment.
 
 ## Increment 2 — reliable loading and freshness
 
-Status: queued. Depends on: 1.
+Status: **next**. Depends on: 1.
 
 Scope: separate overview and proposal loading state, add bounded request timeout
 and retry, distinguish sign-in expiration from network/server failures, validate
@@ -238,8 +239,8 @@ unused charts, or a global search that cannot search the underlying records.
 | Increment | Status | Commit / evidence |
 | --- | --- | --- |
 | Planning | Complete | Source review and unauthenticated live access check; this document |
-| 1 Shell | Implemented; rollout pending | Full verification: 81 tests pass; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
-| 2 Loading | Queued | — |
+| 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
+| 2 Loading | Next | — |
 | 3 Attention | Queued | — |
 | 4 Portfolio | Queued | — |
 | 5a Work | Queued | — |
@@ -249,3 +250,14 @@ unused charts, or a global search that cannot search the underlying records.
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
+
+### Increment 1 rollout evidence
+
+Railway deployment `026fecc2-b9f3-4069-8455-60cc66f74a89` reports SUCCESS for
+`3a8e86e01cc65f2a131f8559c6ef5328127fc7e4`. Local rendering used an isolated test
+database through the real read-only ops app, not production data. Existing UI
+fixtures also exercise populated records. The live `/admin/` route displays the
+Cloudflare owner sign-in page in the verification browser. No owner session was
+available there, so production visual verification after authentication is still
+pending; this is not evidence that the historical login-loop issue is resolved.
+Previous deployment baseline for a scoped shell revert: `76027f0`.
