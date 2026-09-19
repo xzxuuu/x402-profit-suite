@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–2 deployed; increment 3 locally verified, rollout pending. Authenticated production visual
+Status: increments 1–3 deployed; increment 4 next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -115,7 +115,7 @@ snapshot time, never independent evidence verification. No background polling ye
 
 ## Increment 3 — Overview attention queue
 
-Status: implemented and locally verified; rollout pending. Depends on: 2.
+Status: deployed (`05ff5b3`) and locally verified. Depends on: 2.
 
 Scope: replace the current hero and request counters with a short, deterministic
 queue. Rank overdue deliveries/milestones first, then due reviews, pending owner
@@ -135,7 +135,7 @@ No generated priority scores, model calls, or automatic actions.
 
 ## Increment 4 — Portfolio unit review
 
-Status: queued. Depends on: 3.
+Status: **next**. Depends on: 3.
 
 Scope: replace repeated large cards with a compact unit list and one selected
 unit panel. Combine its scorecard, decision brief, review milestone, planning
@@ -241,8 +241,8 @@ unused charts, or a global search that cannot search the underlying records.
 | Planning | Complete | Source review and unauthenticated live access check; this document |
 | 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
 | 2 Loading | Deployed | `dcb1cdc`; 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
-| 3 Attention | Locally verified; rollout pending | 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
-| 4 Portfolio | Queued | — |
+| 3 Attention | Deployed | `05ff5b3`; 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
+| 4 Portfolio | Next | — |
 | 5a Work | Queued | — |
 | 5b Revenue | Queued | — |
 | 6 Activity / Evidence | Queued | — |
@@ -293,3 +293,6 @@ Deep links select and focus job, proposal, or unit cards; invalid hashes fall
 back safely. The bounded Work list includes any additional selected attention
 jobs so queue links cannot target rows omitted by the ordinary display limit.
 No records are mutated. Existing request meters remain in Revenue.
+Railway deployment `990110b9-ae78-42c5-8a43-e3838f8e5322` reports SUCCESS for
+`05ff5b3f2dd3eb810b9b72d19823bc88d4cf1a39`. Authenticated production inspection
+remains pending for the integrated release.
