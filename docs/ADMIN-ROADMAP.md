@@ -1,7 +1,7 @@
 # Being Human admin roadmap
 
-Status: increments 1–6 deployed; increment 7 in progress (cross-view handoffs deployed). Authenticated production visual
-verification remains pending for the integrated release.
+Status: increments 1–6 deployed; increment 7 local implementation and audit complete,
+cleanup rollout pending. Authenticated production visual verification needs owner sign-in.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
 
@@ -198,7 +198,7 @@ Stored hashes are labeled as stored identity, not freshly verified bytes.
 
 ## Increment 7 — integrated release and handoff
 
-Status: in progress. Cross-view handoffs (`97b317f`) and System (`c25011b`) deployed; cleanup and final audit remain. Depends on: 1–6.
+Status: local implementation and audit complete. Cross-view handoffs (`97b317f`) and System (`c25011b`) deployed; cleanup rollout pending. Authenticated production check needs owner sign-in. Depends on: 1–6.
 
 Scope: complete System layout, prune obsolete CSS and duplicated render helpers,
 update build notes and workspace documentation, and verify the whole workflow.
@@ -250,10 +250,26 @@ unused charts, or a global search that cannot search the underlying records.
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
 | 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
-| 7 Integrated release | In progress | `97b317f` cross-view links and `c25011b` System deployed; cleanup and final audit remain |
+| 7 Integrated release | Local audit complete | `97b317f` cross-view links and `c25011b` System deployed; cleanup verified; owner sign-in needed for production inspection |
 
 Completion means all implementation acceptance criteria have recorded evidence.
 The planning pass alone does not complete the broader admin improvement goal.
+
+### Final local audit and cleanup
+
+See `docs/ADMIN-VERIFICATION.md` for the requirement-by-requirement evidence matrix
+and the exact outstanding production check. Removed 3,673 bytes of unused CSS
+across the base and override stylesheets. Current route/hash/shared styles remain.
+All seven views fit 360/768/1440px; the lowest checked text contrast was 5.36:1.
+Keyboard focus and Enter disclosure behavior passed. Reduced-motion emulation
+showed automatic scrolling and no animations. Repository verification (112 tests
+plus frontend/wallet/database checks), build and diff checks pass.
+
+A fresh production browser visit still reaches Cloudflare Access sign-in. No owner
+session is available, so authenticated private-asset/production-data inspection
+remains unverified. This is now the only remaining rollout acceptance check after
+the cleanup deploy. It does not authorize bypassing the gate or claim the old
+redirect-loop report is resolved. Scoped cleanup revert baseline: `c25011b`.
 
 ### Increment 7 System checkpoint
 
