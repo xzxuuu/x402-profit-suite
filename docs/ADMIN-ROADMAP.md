@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–5 and 6a Evidence deployed; 6b Activity locally verified, rollout pending. Authenticated production visual
+Status: increments 1–6 deployed; increment 7 integrated release next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -174,7 +174,7 @@ cleanly; sorting is numeric and stable; no chart implies unavailable time histor
 
 ## Increment 6 — Activity and Evidence inspection
 
-Status: 6a Evidence deployed (`d7748bd`); 6b Activity locally verified, rollout pending. Depends on: 5.
+Status: 6a Evidence deployed (`d7748bd`); 6b Activity deployed (`881332b`). Depends on: 5.
 
 Deliver Evidence and Activity as separate checkpoints so filtering, clipboard
 behavior, and the autonomy lane presentation can each be reviewed independently.
@@ -249,7 +249,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 5a Work | Deployed | `266b9b5`; 98 tests pass; queue filters, deep links, loaded/full totals, unavailable states and expired local-action controls; browser checked synthetic job link, empty pending queue and 360px fit |
 | 5b Revenue | Deployed | `21ce368`; 102 tests pass; production build passes; exact currency totals and numeric sorting; desktop and 360px browser checks |
 | 6a Evidence | Deployed | `d7748bd`; 105 tests and build pass; unit/kind/retention filters, expandable identity, clipboard feedback; populated desktop/mobile browser checks |
-| 6b Activity | Locally verified | Audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
+| 6b Activity | Deployed | `881332b`; audit and autonomy separation; bounded unit filters; separate shadow lanes; 108 tests and build pass |
 | 7 Integrated release | Queued | — |
 
 Completion means all implementation acceptance criteria have recorded evidence.
@@ -275,6 +275,9 @@ records. There are no run/publish/wallet/trade controls and no expanded DTO read
 in-memory events/runs: direct Autonomy bookmark, three populated shadow lanes,
 Audit switching, browser Back, and 360px expanded layout without page overflow.
 Scoped revert baseline: `d7748bd`.
+Railway deployment `392da948-a175-4328-9a5a-e6006a42462d` reports SUCCESS for
+`881332b0004ee181af6087a46f736f23aefa70ca`. Authenticated production inspection and
+private asset verification remain pending for the integrated release.
 
 ### Increment 6a implementation notes
 
