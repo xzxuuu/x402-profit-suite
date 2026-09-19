@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–2 deployed; increment 3 next. Authenticated production visual
+Status: increments 1–2 deployed; increment 3 locally verified, rollout pending. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -115,7 +115,7 @@ snapshot time, never independent evidence verification. No background polling ye
 
 ## Increment 3 — Overview attention queue
 
-Status: **next**. Depends on: 2.
+Status: implemented and locally verified; rollout pending. Depends on: 2.
 
 Scope: replace the current hero and request counters with a short, deterministic
 queue. Rank overdue deliveries/milestones first, then due reviews, pending owner
@@ -241,7 +241,7 @@ unused charts, or a global search that cannot search the underlying records.
 | Planning | Complete | Source review and unauthenticated live access check; this document |
 | 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
 | 2 Loading | Deployed | `dcb1cdc`; 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
-| 3 Attention | Next | — |
+| 3 Attention | Locally verified; rollout pending | 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
 | 4 Portfolio | Queued | — |
 | 5a Work | Queued | — |
 | 5b Revenue | Queued | — |
@@ -280,3 +280,16 @@ Railway deployment `2d14d56b-ebed-4679-b26a-468fe878aee6` reports SUCCESS for
 `dcb1cdc4d517193796975e02b3ee5a985cbbadb9`. Authenticated production UI inspection
 remains an integrated-release check; this deployment does not claim to resolve
 the owner's historical login-loop report.
+
+### Increment 3 implementation notes
+
+`src/control/attention.ts` derives the top eight attention items and complete
+category totals from existing work, proposal and governance snapshots. Governance
+now exposes an internal complete snapshot before applying its existing display
+limit. The remote attention DTO omits proposal payloads and private job copy.
+An integration fixture with 35 jobs verifies totals beyond the work-list cap.
+
+Deep links select and focus job, proposal, or unit cards; invalid hashes fall
+back safely. The bounded Work list includes any additional selected attention
+jobs so queue links cannot target rows omitted by the ordinary display limit.
+No records are mutated. Existing request meters remain in Revenue.

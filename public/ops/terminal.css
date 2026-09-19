@@ -23,9 +23,16 @@ body{font-size:14px;font-variant-numeric:tabular-nums}
 .brief-head h3,.debt-item>strong,.envelope-head strong,.portfolio-card-head>div,.doctrine strong,.build-note h3,.unit>strong,.service h3,.evidence-head h3{font:16px/1.4 var(--mono)}
 .muted,.sync{color:var(--muted)}
 .sign-in-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.attention-list{border-top:1px solid var(--line)}
+.attention-row{display:block;padding:18px 4px;border-bottom:1px solid var(--line);text-decoration:none;overflow-wrap:anywhere}
+.attention-row:hover{background:var(--panel)}
+.attention-row strong{display:block;margin-top:5px;font:15px/1.5 var(--mono);color:var(--accent)}
+.attention-row p{margin:6px 0}.attention-source,.attention-row small{font:11px/1.6 var(--mono);color:var(--muted)}
+.attention-links{display:flex;gap:24px;flex-wrap:wrap}.attention-links a{color:var(--accent);padding:10px 0}
+[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:5px}
 .view,.panel,.section,.topbar>div{min-width:0}.view p,.view code{overflow-wrap:anywhere}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .skip{left:232px}.tag,.pill,.status{font-family:var(--mono)}
 @media(max-width:1100px){.sidebar{width:190px;padding:24px 14px}.shell{margin-left:190px;padding:0 24px 24px}.brand{font-size:14px}.skip{left:202px}}
 @media(max-width:800px){.sidebar{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);padding:18px 20px}.sidebar nav{display:flex;flex-wrap:wrap;gap:4px}.sidebar nav a{padding:8px 12px;min-height:44px}.sidebar nav small{display:none}.shell{margin:0;padding:0 20px 24px}.skip{left:12px}.topbar{align-items:flex-start;padding:18px 0;flex-wrap:wrap}.topbar>div:first-child{display:block}.top-actions{width:auto}.view-intro{padding:18px 0 24px}.view-intro h1{font-size:22px}}
-@media(max-width:440px){.shell{padding:0 16px 20px}.top-actions{justify-content:flex-start;width:100%}.topbar .view-title{display:block}.grid{grid-template-columns:1fr}.sidebar{padding:16px}.sidebar nav a{font-size:12px}}
+@media(max-width:440px){.shell{padding:0 16px 20px}.top-actions{justify-content:flex-start;width:100%}.topbar .view-title{display:block}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{padding:16px}.sidebar nav a{font-size:12px}}

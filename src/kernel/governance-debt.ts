@@ -16,8 +16,7 @@ export interface GovernanceDebtItem {
 
 /** Read-only, minimized attention queue. Historical open milestones are not
  * hidden merely because a newer review exists for the same unit. */
-export function governanceDebt(db: Database.Database, asOf = new Date(), limit = 20) {
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("governance debt limit must be from 1 to 100");
+export function governanceDebtSnapshot(db: Database.Database, asOf = new Date()) {
   if (!Number.isFinite(asOf.getTime())) throw new Error("governance debt as-of date is invalid");
   return db.transaction(() => {
     const units = db.prepare("SELECT id, name, status FROM units ORDER BY id").all() as { id: UnitId; name: string; status: UnitStatus }[];
@@ -64,7 +63,13 @@ export function governanceDebt(db: Database.Database, asOf = new Date(), limit =
       asOf: asOf.toISOString(),
       counts: { overdueOutcomes: overdue.length, dueReviews: dueReviews.length, followUps: followUps.length, unreviewedUnits: unreviewed.length },
       total: items.length,
-      items: items.slice(0, limit),
+      items,
     };
   }).deferred();
+}
+
+export function governanceDebt(db: Database.Database, asOf = new Date(), limit = 20) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("governance debt limit must be from 1 to 100");
+  const snapshot = governanceDebtSnapshot(db, asOf);
+  return { ...snapshot, items: snapshot.items.slice(0, limit) };
 }

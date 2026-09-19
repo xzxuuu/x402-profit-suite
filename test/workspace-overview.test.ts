@@ -23,7 +23,7 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
 
   const value = workspaceOverview({ remote: true });
 
-  assert.deepEqual(Object.keys(value).sort(), ["artifactSummaries", "autonomyRuns", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
+  assert.deepEqual(Object.keys(value).sort(), ["attention", "artifactSummaries", "autonomyRuns", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "units", "workspaceBoundaries", "writeMode"].sort());
   assert.deepEqual(Object.keys(value.units[0]).sort(), ["defaultRisk", "id", "mandate", "name", "status"].sort());
   assert.deepEqual(Object.keys(value.freelanceNext[0]).sort(), ["action", "dueAt", "id", "overdue", "status"].sort());
   assert.deepEqual(Object.keys(value.paymentMetrics[0]).sort(), ["calls", "completionPct", "meteredValueUsdc", "price", "productName", "route", "successes"].sort());
@@ -41,6 +41,16 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
   assert.ok(!JSON.stringify(value).includes("private acceptance"));
   assert.ok(!JSON.stringify(value).includes("ultra-private-metadata-marker"));
   assert.deepEqual(db.prepare("SELECT total_changes() AS count").get(), before);
+});
+
+test("attention totals include jobs beyond the bounded workspace list", () => {
+  resetDatabaseForTests();
+  for (let i = 0; i < 35; i++) createFreelanceJob({ id: `attention-job-${i}`, platform: "fixture", title: "Private job", scope: "Private scope", acceptanceCriteria: ["Done"], amountMicros: 1, currency: "USD" });
+  const value = workspaceOverview({ remote: true });
+  assert.equal(value.attention.counts.next, 35);
+  assert.equal(value.attention.total, 35 + value.portfolio.governanceDebt.total);
+  assert.equal(value.attention.items.length, 8);
+  assert.equal(value.freelanceNext.length, 20);
 });
 
 test.after(() => closeDatabaseForTests());

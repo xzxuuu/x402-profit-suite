@@ -11,6 +11,8 @@ import { listArtifactSummaries } from "../kernel/artifact-summaries.js";
 import { listBuildNotes } from "./build-notes.js";
 import { portfolioOverview } from "../kernel/portfolio.js";
 import { listAutonomyRuns } from "../kernel/autonomy.js";
+import { governanceDebtSnapshot } from "../kernel/governance-debt.js";
+import { attentionQueue } from "./attention.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -24,6 +26,14 @@ export interface WorkspaceBoundary {
 export function workspaceOverview({ writeMode = false, remote = false } = {}) {
   const proposals = listProposals();
   const jobs = listFreelanceJobs();
+  const now = new Date();
+  const work = freelanceNext(jobs, now);
+  const units = listUnitStates();
+  const attention = attentionQueue(work, governanceDebtSnapshot(getDatabase(), now).items, proposals, units, now);
+  // Keep every queue job link resolvable even when locale sorting differs from
+  // the queue's stable source-key ordering. At most eight extra rows are added.
+  const selectedJobs = new Set(attention.items.filter(item => item.source === "work").map(item => item.key.slice(5)));
+  const visibleWork = work.filter((item, index) => index < 20 || selectedJobs.has(item.id));
   const publicNetwork = NETWORKS[0] === "eip155:8453" ? "Base mainnet only" : "Base testnet only";
   const boundaries: WorkspaceBoundary[] = [
     {
@@ -58,11 +68,12 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
 
   return {
     writeMode,
+    attention,
     revenue: revenueOverview(getDatabase()),
     paymentMetrics: paymentMetrics().map(({ route, productName, price, calls, successes, completionPct, meteredValueUsdc }) => ({ route, productName, price, calls, successes, completionPct, meteredValueUsdc })),
-    units: listUnitStates().map(({ id, name, mandate, status, defaultRisk }) => ({ id, name, mandate, status, defaultRisk })),
+    units: units.map(({ id, name, mandate, status, defaultRisk }) => ({ id, name, mandate, status, defaultRisk })),
     proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),
-    freelanceNext: freelanceNext(jobs).slice(0, 20).map(({ id, status, action, overdue, dueAt }) => ({ id, status, action, overdue, dueAt })),
+    freelanceNext: visibleWork.map(({ id, status, action, overdue, dueAt }) => ({ id, status, action, overdue, dueAt })),
     artifactSummaries: listArtifactSummaries(),
     recentEvents: listAuditEvents(),
     buildNotes: listBuildNotes(),

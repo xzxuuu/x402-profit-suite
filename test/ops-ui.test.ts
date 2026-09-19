@@ -102,6 +102,10 @@ test("workspace resolves old bookmarks and follows browser hash navigation", () 
   }
   location.hash = "#workspace"; handlers.hashchange();
   assert.deepEqual(selected(), ["work"]);
+  location.hash = "#portfolio/unit/data"; handlers.hashchange();
+  assert.deepEqual(selected(), ["portfolio"]);
+  location.hash = "#work/job/record%2F1"; handlers.hashchange();
+  assert.deepEqual(selected(), ["work"]);
   location.hash = "#unknown"; handlers.hashchange();
   assert.deepEqual(selected(), ["overview"]);
 });

@@ -15,7 +15,7 @@
   function selectView(view, updateHash = true) {
     // The skip link targets the current workspace, not a different view.
     if (view === "workspace") return;
-    view = resolveView(view);
+    view = resolveView(view.split("/")[0]);
     if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
     for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
     for (const button of document.querySelectorAll("[data-view-target]")) {
@@ -26,6 +26,16 @@
     text(byId("view-title"), viewNames[view]);
     if (updateHash && typeof location !== "undefined" && location.hash !== "#" + view) location.hash = view;
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
+    focusRecord();
+  }
+
+  function focusRecord() {
+    if (typeof location === "undefined") return;
+    const [view, kind, encoded] = location.hash.slice(1).split("/");
+    if (!encoded || !((view === "work" && ["job", "proposal"].includes(kind)) || (view === "portfolio" && kind === "unit"))) return;
+    let key; try { key = decodeURIComponent(encoded); } catch { return; }
+    const target = byId(kind + "-" + key);
+    if (target) { target.tabIndex = -1; target.focus?.({ preventScroll: true }); target.scrollIntoView?.({ block: "center" }); }
   }
 
   const datasetState = { overview: { at: null }, proposals: { at: null } };
@@ -37,6 +47,8 @@
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
     for (const id of ids) byId(id)?.replaceChildren(element("p", "empty", message));
     if (dataset === "overview") {
+      byId("attention-list")?.replaceChildren(element("p", "empty", message));
+      text(byId("attention-count"), "Unavailable");
       text(byId("governance-debt-total"), "Unavailable");
       text(byId("envelope-total"), "Unavailable");
     }
@@ -91,14 +103,27 @@
   function renderOverview(value) {
     text(byId("mode"), value.writeMode ? "Decisions enabled" : "Read-only workspace");
     const revenue = value.revenue || {};
-    const traffic = revenue.traffic || {};
-    const counts = value.proposalCounts || {};
+    const attention = value.attention;
+    const counts = attention?.counts || {};
     const target = byId("summary");
     if (!target) return;
     target.replaceChildren();
-    [["Requests (includes probes)", traffic.requests ?? "—"], ["Successful requests", traffic.successful ?? "—"], ["Awaiting payment", revenue.attention?.awaitingPayment ?? "—"], ["Pending proposals", counts.pending_approval ?? 0]].forEach(([label, number]) => {
+    [["Overdue", counts.overdue ?? "—"], ["Reviews", counts.reviews ?? "—"], ["Decisions", counts.decisions ?? "—"], ["Next steps", counts.next ?? "—"]].forEach(([label, number]) => {
       const card = element("div", "metric"); card.append(element("small", "", label), element("strong", "", number)); target.append(card);
     });
+    const queue = byId("attention-list");
+    if (queue) {
+      queue.replaceChildren();
+      text(byId("attention-count"), attention ? `Showing ${attention.items.length} of ${attention.total}` : "Unavailable");
+      if (!attention) queue.append(element("p", "empty", "Attention data unavailable."));
+      else if (!attention.items.length) queue.append(element("p", "empty", "No recorded work or reviews need attention."));
+      else for (const item of attention.items) {
+        const row = element("a", "attention-row");
+        row.href = /^#(?:work\/(?:job|proposal)|portfolio\/unit)\/[A-Za-z0-9%_.!~*'()-]+$/.test(item.href) ? item.href : "#overview";
+        row.append(element("span", "attention-source", human(item.category) + " · " + human(item.source)), element("strong", "", human(item.title)), element("p", "muted", item.reason), element("small", "", `${human(item.unitId)} · ${human(item.unitStatus)} · ${item.dueAt ? item.dueAt.replace("T", " ").replace(".000Z", " UTC") : "No date recorded"}`));
+        queue.append(row);
+      }
+    }
     const boundaries = byId("workspace-boundaries");
     if (boundaries) {
       boundaries.replaceChildren();
@@ -133,9 +158,10 @@
       if (!value.freelanceNext?.length) work.append(element("p", "empty", "Room for your next engagement. Open jobs will appear here with a clear next step."));
       for (const job of value.freelanceNext || []) {
         const card = element("article", job.overdue ? "job overdue" : "job");
+        card.id = "job-" + job.id;
         card.append(element("strong", "", human(job.action)), element("small", "", job.id), element("p", "", `${human(job.status)} · ${job.overdue ? "Overdue · " : ""}${job.dueAt ? `Due ${date(job.dueAt)}` : "No delivery date"}`)); work.append(card);
       }
-      if (value.freelanceNext?.length === 20) work.append(element("p", "muted", "Showing the first 20 open jobs. Use freelance next for the complete queue."));
+      if (value.freelanceNext?.length >= 20) work.append(element("p", "muted", "Showing a bounded work list including linked attention items. Use freelance next for the complete queue."));
     }
     const units = byId("units");
     if (units) {
@@ -265,6 +291,7 @@
       if (!portfolio.scorecards?.length) scorecards.append(element("p", "empty", "No business-unit scorecards are available."));
       for (const unit of portfolio.scorecards || []) {
         const card = element("article", "portfolio-card");
+        card.id = "unit-" + unit.unitId;
         const head = element("div", "portfolio-card-head");
         head.append(element("div", "", unit.name), element("span", ["hold", "explore"].includes(unit.signal) ? "status stopped" : "status", human(unit.signal)));
         const proof = unit.evidence || {};
@@ -398,6 +425,7 @@
           : label + ": received " + date(last);
       });
       text(byId("sync"), summary.join(" · ") + ". Refresh data to retry or update.");
+      focusRecord();
     } finally {
       refreshing = false;
       if (byId("refresh")) byId("refresh").disabled = false;
@@ -406,6 +434,7 @@
 
   function renderProposal(parent, proposal, writeMode) {
     const card = element("article", "proposal");
+    card.id = "proposal-" + proposal.id;
     const head = element("div", "proposal-head");
     const title = element("div", "proposal-title", `${human(proposal.unitId)} · ${human(proposal.actionType)}`);
     const meta = element("div", "proposal-meta", `${human(proposal.riskClass)} · Expires ${date(proposal.expiresAt)}`);
