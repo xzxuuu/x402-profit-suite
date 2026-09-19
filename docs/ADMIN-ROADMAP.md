@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increment 1 deployed; increment 2 verified locally, rollout pending. Authenticated production visual
+Status: increments 1–2 deployed; increment 3 next. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -95,7 +95,7 @@ Do not add metrics, endpoints, or business behavior in this increment.
 
 ## Increment 2 — reliable loading and freshness
 
-Status: implemented and verified locally; rollout pending. Depends on: 1.
+Status: deployed (`dcb1cdc`) and verified locally. Depends on: 1.
 
 Scope: separate overview and proposal loading state, add bounded request timeout
 and retry, distinguish sign-in expiration from network/server failures, validate
@@ -115,7 +115,7 @@ snapshot time, never independent evidence verification. No background polling ye
 
 ## Increment 3 — Overview attention queue
 
-Status: queued. Depends on: 2.
+Status: **next**. Depends on: 2.
 
 Scope: replace the current hero and request counters with a short, deterministic
 queue. Rank overdue deliveries/milestones first, then due reviews, pending owner
@@ -240,8 +240,8 @@ unused charts, or a global search that cannot search the underlying records.
 | --- | --- | --- |
 | Planning | Complete | Source review and unauthenticated live access check; this document |
 | 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
-| 2 Loading | Verified locally; rollout pending | 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
-| 3 Attention | Queued | — |
+| 2 Loading | Deployed | `dcb1cdc`; 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
+| 3 Attention | Next | — |
 | 4 Portfolio | Queued | — |
 | 5a Work | Queued | — |
 | 5b Revenue | Queued | — |
@@ -276,3 +276,7 @@ Late successful results cannot repopulate an expired session. Local mutation
 controls disable when refresh begins and are rendered only when both datasets
 are fresh and the server explicitly reports write mode. Synthetic local browser
 verification confirmed that a proposal outage leaves company/work data visible.
+Railway deployment `2d14d56b-ebed-4679-b26a-468fe878aee6` reports SUCCESS for
+`dcb1cdc4d517193796975e02b3ee5a985cbbadb9`. Authenticated production UI inspection
+remains an integrated-release check; this deployment does not claim to resolve
+the owner's historical login-loop report.
