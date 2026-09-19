@@ -22,7 +22,10 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   (overview.portfolio as any).decisionBriefs = [{ unitName: "Payments", status: "active", prompt: "investigate", reason: "Check paid proof.", budget: { spentUsdc: "1.000000", envelopeUsdc: "35.000000", overEnvelope: false }, sinceReview: { period: "2026-Q3", delta: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 } }, currentMilestone: { description: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", outcome: null }, proofFor: ["One recorded earning."], proofAgainst: [], missingEvidence: ["Repeatability unproven."], ownerDecision: "continue" }];
   (overview as any).autonomyRuns = [{ unitId: "payments", action: "autonomy_assessment", verdict: "eligible", status: "completed", reason: "Synthetic decision", startedAt: "2026-09-19T12:00:00Z", shadow: [{ lane: "spot", verdict: "insufficient_data", reason: "Quote unavailable", proposedSizeUsdc: "5.000000", source: "paper scanner", ageSeconds: null, costs: "Unverified", gates: ["No live trading"] }] }];
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
-  vm.runInNewContext(readFileSync("public/ops/ops.js", "utf8"), {
+  for (const unit of overview.portfolio.scorecards) (unit as any).unitId = unit.name.toLowerCase();
+  for (const envelope of overview.portfolio.capital.envelopes) (envelope as any).unitId = envelope.name.toLowerCase();
+  for (const brief of (overview.portfolio as any).decisionBriefs) brief.unitId = brief.unitName.toLowerCase();
+  vm.runInNewContext(readFileSync("public/ops/portfolio.js", "utf8") + "\n" + readFileSync("public/ops/ops.js", "utf8"), {
     document: { getElementById: (id: string) => ids[id], createElement: () => new Node() },
     AbortController, setTimeout, clearTimeout,
     fetch: async (path: string) => { if (fail) throw new Error("fixture failure"); return { ok: true, headers: { get: () => "application/json" }, json: async () => path.endsWith("overview") ? overview : proposals }; },
@@ -41,15 +44,15 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["build-notes"]), /<script>fixture<\/script>.*Reviewable release.*Workspace/);
   assert.match(content(ids["capital-books"]), /99 USDC/);
   assert.match(content(ids["revenue-concentration"]), /100% from Seller.*Concentrated/);
-  assert.match(content(ids["capital-envelopes"]), /Payments.*1 \/ 35 USDC.*2.85% used/);
+  assert.match(content(ids["capital-envelopes"]), /Planning envelope.*1 \/ 35 USDC.*2.85% used/);
   assert.match(content(ids["capital-doctrine"]), /Proof before scale.*Use paid evidence/);
   assert.match(content(ids["portfolio-scorecards"]), /Payments.*Compound.*Recorded earnings exist.*1 earnings/);
   assert.match(content(ids["portfolio-scorecards"]), /Scheduled review.*2026 Q3.*Increase attention.*Three paid customers/);
   assert.match(content(ids["portfolio-scorecards"]), /Thesis: Small APIs can win/);
-  assert.match(content(ids["portfolio-scorecards"]), /Milestone Missed.*2026 Q3.*Outcome note: No paid report.*0 evidence references/);
+  assert.doesNotMatch(content(ids["portfolio-scorecards"]), /No paid report/);
   assert.match(content(ids["governance-debt-counts"]), /Overdue outcomes.*1.*Reviews due.*0.*Follow-ups.*1.*Unreviewed units.*0/);
   assert.match(content(ids["governance-debt-items"]), /Payments.*Close overdue milestone.*49 days overdue.*Data.*Record a fresh review/);
-  assert.match(content(ids["decision-briefs"]), /Payments.*Investigate.*Check paid proof.*1 \/ 35 USDC.*Since 2026 Q3 review.*Three paid customers.*One recorded earning.*Repeatability unproven.*Continue/);
+  assert.match(content(ids["decision-briefs"]), /Decision brief.*Investigate.*Check paid proof.*Since 2026 Q3 review.*One recorded earning.*Repeatability unproven.*Continue/);
   assert.match(content(ids["autonomy-runs"]), /Payments.*Autonomy assessment.*Completed.*Synthetic decision.*Spot shadow.*Insufficient data.*Quote unavailable/);
   assert.ok(!content(ids.proposals).includes("ApproveReject"));
   fail = true;

@@ -579,6 +579,7 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   const indexHtml = readFileSync(path.join(root, "public/index.html"), "utf8");
   const loginHtml = readFileSync(path.join(root, "public/login.html"), "utf8");
   const opsHtml = readFileSync(path.join(root, "public/ops/index.html"), "utf8");
+  const portfolioSource = readFileSync(path.join(root, "public/ops/portfolio.js"), "utf8");
   const indexSource = readFileSync(path.join(root, "src/client/index.ts"), "utf8");
   const paywallSource = readFileSync(path.join(root, "src/client/paywall.ts"), "utf8");
   const paywallServerSource = readFileSync(path.join(root, "src/paywall.ts"), "utf8");
@@ -593,6 +594,7 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(loginHtml, /href="\/admin\/"/);
   assert.match(opsHtml, /<script src="ops\.js\?v=[a-z0-9]+" defer><\/script>/);
   assert.doesNotMatch(opsHtml, /<script(?! src=)[^>]*>/i);
+  assert.doesNotMatch(portfolioSource, /innerHTML|document\.write|javascript:|cdn\.jsdelivr/);
   assert.doesNotMatch(`${indexSource}\n${paywallSource}\n${indexBundle}\n${paywallBundle}`, /cdn\.jsdelivr|javascript:/i);
   assert.doesNotMatch(`${indexBundle}\n${paywallBundle}`, /CDP_API_KEY|EVM_PRIVATE_KEY|SOL_PAYER_KEY|process\.env/);
   assert.doesNotMatch(indexSource, /innerHTML/);

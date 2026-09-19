@@ -8,6 +8,7 @@
   const day = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "Not set"; };
   const amount = value => String(value ?? "—").replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
   const percent = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%" : "—";
+  const portfolioView = globalThis.BHPortfolio?.create({ byId, element, text, human, amount, day, percent });
   let refreshing = false;
   const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
@@ -26,6 +27,7 @@
     text(byId("view-title"), viewNames[view]);
     if (updateHash && typeof location !== "undefined" && location.hash !== "#" + view) location.hash = view;
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
+    portfolioView?.syncHash();
     focusRecord();
   }
 
@@ -47,6 +49,7 @@
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
     for (const id of ids) byId(id)?.replaceChildren(element("p", "empty", message));
     if (dataset === "overview") {
+      portfolioView?.clear(message);
       byId("attention-list")?.replaceChildren(element("p", "empty", message));
       text(byId("attention-count"), "Unavailable");
       text(byId("governance-debt-total"), "Unavailable");
@@ -261,82 +264,7 @@
         concentration.append(row);
       }
     }
-    text(byId("envelope-total"), `${amount(capital.totalPlanningEnvelopeUsdc)} USDC total`);
-    const envelopes = byId("capital-envelopes");
-    if (envelopes) {
-      envelopes.replaceChildren();
-      if (!capital.envelopes?.length) envelopes.append(element("p", "empty", "No unit planning envelopes are configured."));
-      for (const item of capital.envelopes || []) {
-        const card = element("article", item.overEnvelope ? "envelope over" : "envelope");
-        const head = element("div", "envelope-head");
-        head.append(element("strong", "", item.name), element("span", "tag", percent(item.portfolioSharePct) + " of envelopes"));
-        const meter = element("div", "envelope-meter"), fill = element("span", "");
-        fill.style.width = `${Math.min(100, Math.max(0, Number(item.utilizationPct || 0)))}%`; meter.append(fill);
-        card.append(head, element("p", "envelope-value", `${amount(item.spentUsdc)} / ${amount(item.envelopeUsdc)} USDC`), meter, element("small", "muted", item.utilizationPct === null ? "No configured ceiling" : `${percent(item.utilizationPct)} used · ${amount(item.remainingUsdc)} USDC remaining`));
-        envelopes.append(card);
-      }
-    }
-    const doctrine = byId("capital-doctrine");
-    if (doctrine) {
-      doctrine.replaceChildren();
-      for (const principle of capital.doctrine || []) {
-        const card = element("article", "doctrine");
-        card.append(element("strong", "", principle.name), element("p", "muted", principle.rule));
-        doctrine.append(card);
-      }
-    }
-    const scorecards = byId("portfolio-scorecards");
-    if (scorecards) {
-      scorecards.replaceChildren();
-      if (!portfolio.scorecards?.length) scorecards.append(element("p", "empty", "No business-unit scorecards are available."));
-      for (const unit of portfolio.scorecards || []) {
-        const card = element("article", "portfolio-card");
-        card.id = "unit-" + unit.unitId;
-        const head = element("div", "portfolio-card-head");
-        head.append(element("div", "", unit.name), element("span", ["hold", "explore"].includes(unit.signal) ? "status stopped" : "status", human(unit.signal)));
-        const proof = unit.evidence || {};
-        card.append(head, element("small", "portfolio-role", `${human(unit.role)} · ${human(unit.status)}`), element("p", "muted", unit.rationale), element("div", "proof-strip", `${proof.earnRecords || 0} earnings · ${proof.completedProposals || 0} completions · ${proof.activeArtifacts || 0} artifacts · ${proof.openWork || 0} open work · ${proof.successfulRequests || 0} successful requests`));
-        const review = unit.review;
-        const reviewLine = review?.outcome
-          ? `Milestone ${human(review.outcome.status)} · ${human(review.period)} · recorded ${day(review.outcome.recordedAt)}`
-          : review
-          ? `${human(review.state)} review · ${human(review.period)} · ${human(review.decision)} · next ${day(review.nextReviewAt)}`
-          : "Owner review not yet recorded";
-        card.append(element("div", ["due", "missed", "superseded"].includes(review?.state) ? "review-line due" : "review-line", reviewLine));
-        if (review?.thesis) card.append(element("p", "review-thesis", `Thesis: ${review.thesis}`));
-        if (review?.milestone) card.append(element("p", "review-milestone", `Milestone: ${review.milestone}`));
-        if (review?.outcome) card.append(element("p", "review-outcome", `Outcome note: ${review.outcome.note} · ${review.outcome.evidenceCount} evidence ${review.outcome.evidenceCount === 1 ? "reference" : "references"}`));
-        scorecards.append(card);
-      }
-    }
-    const briefs = byId("decision-briefs");
-    if (briefs) {
-      briefs.replaceChildren();
-      if (!portfolio.decisionBriefs?.length) briefs.append(element("p", "empty", "No decision briefs are available."));
-      for (const brief of portfolio.decisionBriefs || []) {
-        const card = element("article", "decision-brief");
-        const head = element("div", "brief-head");
-        head.append(element("h3", "", brief.unitName), element("span", brief.prompt === "consider_pausing" ? "status stopped" : "status", human(brief.prompt)));
-        card.append(head, element("p", "brief-reason", brief.reason));
-        const budget = brief.budget;
-        card.append(element("p", "brief-budget", budget ? `${amount(budget.spentUsdc)} / ${amount(budget.envelopeUsdc)} USDC recorded spend / planning envelope${budget.overEnvelope ? " · over envelope" : ""}` : "No planning envelope configured"));
-        const change = brief.sinceReview;
-        const delta = change?.delta || {};
-        const deltaText = change ? `Since ${human(change.period)} review: ${delta.earnRecords || 0} earnings · ${delta.completedProposals || 0} completions · ${delta.activeArtifacts || 0} active artifacts · ${delta.openWork || 0} open work · ${delta.successfulRequests || 0} successful requests (net count changes)` : "No prior review baseline";
-        card.append(element("p", "brief-change", deltaText));
-        const milestone = brief.currentMilestone;
-        card.append(element("p", "brief-milestone", milestone ? `Next milestone: ${milestone.description} · ${milestone.outcome ? human(milestone.outcome) : "Open"} · review by ${day(milestone.nextReviewAt)}` : "Next milestone: not yet recorded"));
-        for (const [label, values, className] of [["Evidence for", brief.proofFor, "brief-for"], ["Cautions", brief.proofAgainst, "brief-against"], ["Missing evidence", brief.missingEvidence, "brief-missing"]]) {
-          const section = element("div", className);
-          section.append(element("strong", "", label));
-          if (!values?.length) section.append(element("p", "muted", "None recorded."));
-          for (const line of values || []) section.append(element("p", "", line));
-          card.append(section);
-        }
-        card.append(element("small", "brief-owner", `Last owner decision: ${brief.ownerDecision ? human(brief.ownerDecision) : "Not recorded"} · new decisions are recorded locally`));
-        briefs.append(card);
-      }
-    }
+    portfolioView?.update(portfolio);
     const runs = byId("autonomy-runs");
     if (runs) {
       runs.replaceChildren();

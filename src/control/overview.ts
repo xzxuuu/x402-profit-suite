@@ -29,7 +29,8 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
   const now = new Date();
   const work = freelanceNext(jobs, now);
   const units = listUnitStates();
-  const attention = attentionQueue(work, governanceDebtSnapshot(getDatabase(), now).items, proposals, units, now);
+  const debt = governanceDebtSnapshot(getDatabase(), now);
+  const attention = attentionQueue(work, debt.items, proposals, units, now);
   // Keep every queue job link resolvable even when locale sorting differs from
   // the queue's stable source-key ordering. At most eight extra rows are added.
   const selectedJobs = new Set(attention.items.filter(item => item.source === "work").map(item => item.key.slice(5)));
@@ -77,7 +78,7 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
     artifactSummaries: listArtifactSummaries(),
     recentEvents: listAuditEvents(),
     buildNotes: listBuildNotes(),
-    portfolio: portfolioOverview(getDatabase()),
+    portfolio: { ...portfolioOverview(getDatabase(), now), reviewObligationUnitIds: [...new Set(debt.items.map(item => item.unitId))] },
     autonomyRuns: listAutonomyRuns(getDatabase(), 10).map((run) => ({
       unitId: run.unitId, action: run.action, verdict: run.verdict, status: run.status,
       reason: run.status === "failed" ? "Local run failed; inspect its audit record on the owner machine." : run.reason,

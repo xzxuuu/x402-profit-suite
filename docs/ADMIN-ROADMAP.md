@@ -1,6 +1,6 @@
 # Being Human admin roadmap
 
-Status: increments 1–3 deployed; increment 4 next. Authenticated production visual
+Status: increments 1–3 deployed; increment 4 locally verified, rollout pending. Authenticated production visual
 verification remains pending for the integrated release.
 Baseline: `76027f0`, inspected 2026-09-19.
 Target: https://bh.dev/admin/
@@ -135,7 +135,7 @@ No generated priority scores, model calls, or automatic actions.
 
 ## Increment 4 — Portfolio unit review
 
-Status: **next**. Depends on: 3.
+Status: implemented and locally verified; rollout pending. Depends on: 3.
 
 Scope: replace repeated large cards with a compact unit list and one selected
 unit panel. Combine its scorecard, decision brief, review milestone, planning
@@ -242,7 +242,7 @@ unused charts, or a global search that cannot search the underlying records.
 | 1 Shell | Deployed | `9311940`, `3a8e86e`; 81 tests pass; targeted navigation tests pass after skip-link fix; all seven views fit 360px; Portfolio fits 768/1440px; browser back and legacy hash verified; original DOM IDs retained exactly once |
 | 2 Loading | Deployed | `dcb1cdc`; 87 tests pass; six loading tests cover partial failure/recovery, authentication, timeout/late response, invalid data, and local control disabling; browser checks cover successful receipt times and synthetic proposal outage |
 | 3 Attention | Deployed | `05ff5b3`; 91 tests pass; full snapshot counts and bounded display, stable ordering, duplicate keys, missing dates, UTC and paused state tested; browser verified unit deep-link focus and mobile overflow |
-| 4 Portfolio | Next | — |
+| 4 Portfolio | Locally verified; rollout pending | 94 tests pass; selected records, filters, deep links, empty states, auth clearing; real local app checked at 360/768/1440px without overflow |
 | 5a Work | Queued | — |
 | 5b Revenue | Queued | — |
 | 6 Activity / Evidence | Queued | — |
@@ -296,3 +296,18 @@ No records are mutated. Existing request meters remain in Revenue.
 Railway deployment `990110b9-ae78-42c5-8a43-e3838f8e5322` reports SUCCESS for
 `05ff5b3f2dd3eb810b9b72d19823bc88d4cf1a39`. Authenticated production inspection
 remains pending for the integrated release.
+
+### Increment 4 implementation notes
+
+Portfolio uses `public/ops/portfolio.js` for selection, filters, and unit detail.
+One unit's scorecard, milestone, planning envelope and decision brief are shown
+together. Native links preserve unit bookmarks and keyboard access. Filter changes
+retain a matching selection or explicitly announce its replacement/clearing;
+incoming unit links clear incompatible filters with a message.
+
+Cash/concentration, governance obligations, and capital principles remain in
+expandable sections. Planning values explicitly say they are not available cash.
+Full governance obligation membership feeds the attention filter, so a historical
+obligation outside the displayed first 20 cannot silently hide a unit's needs.
+No write paths were added. Browser checks confirmed selection and empty states;
+tests confirm that authentication clearing also drops the cached unit snapshot.
