@@ -13,6 +13,8 @@
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
 
   function selectView(view, updateHash = true) {
+    // The skip link targets the current workspace, not a different view.
+    if (view === "workspace") return;
     view = resolveView(view);
     if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
     for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
