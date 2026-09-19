@@ -21,3 +21,7 @@ The shared Base settlement verifier now requires finality, including for the exi
 ## Local verification
 
 All 128 tests, TypeScript checks, frontend checks, wallet reproducibility checks, database checks, and the production build passed. The read-only local queue contains zero pending records. No live classification or owner milestone outcome was submitted.
+
+## Production verification — 2026-09-19
+
+Release `d21961cacb6db80c8f28649618043d765b4f3b16` deployed successfully as Railway deployment `72a49a4c-99e3-4e57-bc23-faf31f3700ff`. The authenticated Revenue page showed the new disclosure, zero pending receipts, four owner-test records totaling 0.09 USDC, zero eligible external USDC, and the funding gate closed. Existing owner sign-in resumed normally after session refresh. A populated synthetic queue was inspected locally and its temporary server stopped. The read-only finalized verifier independently rechecked the previously reviewed 0.02 USDC transfer at block 51218445, log index 339; no annotation or accounting entry was created.
