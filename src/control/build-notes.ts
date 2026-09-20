@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-20-portfolio-effort-logging",
+    shippedAt: "2026-09-20",
+    title: "Owner time visible across portfolio units",
+    summary: "Added an append-only local effort log with linked voids and idempotency. Portfolio briefs show owner-entered minutes by unit for a rolling 30-day window; hours remain separate from cost, productivity, and accounting.",
+    commit: "53907d5",
+    areas: ["portfolio", "operations", "workspace"],
+  },
+  {
     id: "2026-09-19-admin-unit-handoffs",
     shippedAt: "2026-09-19",
     title: "Unit review connected to supporting history",
