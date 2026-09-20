@@ -117,7 +117,9 @@
         if (summary) {
           summary.replaceChildren();
           if (!value) summary.append(element("p", "empty", "Opportunity pipeline unavailable."));
-          else if (!value.latestRun) summary.append(element("p", "empty", "No scan recorded yet. Scheduler is default-off; enable it only after the authenticated view and deployment are verified."));
+          else if (!value.latestRun) summary.append(element("p", "empty", value.enabled
+            ? "No scan recorded yet. The daily scan is enabled and will run at the next scheduled time."
+            : "No scan recorded yet. Scheduler is default-off; enable it only after the authenticated view and deployment are verified."));
           else {
             const run = value.latestRun;
             const status = element("span", `status ${run.policyVerdict === "eligible" ? "" : "stopped"}`, `${human(run.status)} · ${human(run.policyVerdict)}`);

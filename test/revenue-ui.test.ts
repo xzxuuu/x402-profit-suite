@@ -88,6 +88,10 @@ test("opportunity pipeline renders evidence and owner gates as text, separates e
   assert.match(content(ids["revenue-opportunity-cards"]), /crypto-intelligence.*<script>not executable<\/script>.*No verified buyer receipt.*Validate a real buyer.*unknown.*onerror=bad/);
   assert.match(content(ids["revenue-opportunity-runs"]), /2026-09-20.*skipped.*No paid path yet/);
   assert.doesNotMatch(content(ids.revenue), /No verified buyer receipt/);
+  controller.update({ earnings: [], freelance: [] }, [], { ...pipeline, enabled: true, latestRun: null, recentRuns: [] });
+  assert.match(content(ids["revenue-opportunity-mode"]), /Daily scan enabled/);
+  assert.match(content(ids["revenue-opportunity-summary"]), /No scan recorded yet.*enabled.*next scheduled time/);
+  assert.doesNotMatch(content(ids["revenue-opportunity-summary"]), /default-off/);
   controller.clear("Sign in required");
   for (const id of ["revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs"]) assert.equal(content(ids[id]), "Sign in required");
 });
