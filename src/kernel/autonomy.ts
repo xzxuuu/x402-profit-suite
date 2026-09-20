@@ -1,6 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type Database from "better-sqlite3";
 import { createArtifact } from "./artifacts.js";
 import { getDatabase, withWriteTransaction } from "./database.js";
@@ -9,7 +7,6 @@ import { portfolioOverview } from "./portfolio.js";
 import { getUnitState } from "./unit-state.js";
 import { safeErrorMessage } from "./log-safe.js";
 import { arbScan } from "../services/arb-scan.js";
-import { treasuryQuote } from "../treasury.js";
 import type { UnitId } from "./types.js";
 import { latestUnitReviews, listUnitReviews, type UnitReview } from "./portfolio-reviews.js";
 
@@ -43,11 +40,10 @@ export interface AutonomyRun {
 }
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
-const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const MAX_QUOTE_AGE_MS = 5 * 60_000;
 
 export function chooseLocalAction(briefs: ReturnType<typeof portfolioOverview>["decisionBriefs"], reviews = new Map<UnitId, UnitReview>(), usedReviewIds: string[] = [], unresolved = false, now = new Date()) {
-  const priority: UnitId[] = ["payments", "data", "freelance", "growth", "labs", "kernel", "treasury", "markets", "security"];
+  const priority: UnitId[] = ["data", "security"];
   const candidates = priority.map((unitId) => {
     const brief = briefs.find((item) => item.unitId === unitId);
     const review = reviews.get(unitId);
@@ -90,13 +86,6 @@ export function yieldShadow(quote: { apyPct: number; gate: { canFund: boolean; e
   return { lane: "yield", verdict, reason: verdict === "eligible" ? "The existing revenue gate passes for a paper Aave Base USDC quote; no deposit is authorized." : verdict === "insufficient_data" ? "A fresh, complete yield quote is unavailable." : `External revenue ${quote?.gate.externalRevenue ?? 0} is below the existing ${quote?.gate.tranche1Target ?? 500} USDC funding gate.`, proposedSizeUsdc: "5.000000", source: "Aave V3 Base USDC read-only rate observation", quotedAt, ageSeconds, costs: quote ? `Observed variable supply APY ${quote.apyPct}%; gas, withdrawal cost, and protocol risk not priced.` : "Gas, withdrawal cost, and protocol risk unverified.", gates: ["Shadow candidate only", "Live deposits and withdrawals disabled", "Existing $500 external-revenue gate retained"] };
 }
 
-function previewHtml(site: string, css: string, calls: number, successful: number, sourceHash: string, styleHash: string): string {
-  const oldText = "Let the token decide itself.";
-  const newText = `Operating meter: ${calls} requests, ${successful} successful responses. Requests may include probes; these figures are not customers, verified settlement, or profit.`;
-  const banner = `<aside style="position:relative;z-index:2;margin:0;padding:18px 34px;background:#dce4d6;border-bottom:2px solid #405d45;color:#202720;font:13px/1.5 system-ui"><strong>⊙ Local preview only — not published.</strong> Proposed diff: <del>− ${escapeHtml(oldText)}</del> <ins>+ ${escapeHtml(newText)}</ins><br>Evidence: public operational meter. Rollback target: public/index.html SHA-256 ${sourceHash} and public/home.css SHA-256 ${styleHash}. The tracked site was not changed.</aside>`;
-  return site.replace(`<p data-preview-target>${oldText}</p>`, `<p data-preview-target>${escapeHtml(newText)}</p>`).replace("<body>", `<body>${banner}`).replace(/<link rel="stylesheet" href="\/home\.css(?:\?v=[a-z0-9]+)?">/, `<style>${css}</style>`).replace('<script src="/index.js" defer></script>', "");
-}
-
 const COLLECTION = "autonomy-runs";
 function rowToRun(row: { payload_json: string }): AutonomyRun { return JSON.parse(row.payload_json) as AutonomyRun; }
 
@@ -106,7 +95,7 @@ export function listAutonomyRuns(db: Database.Database = getDatabase(), limit = 
 }
 
 /** The only automatic execution path: a manual, locked one-shot local artifact. */
-export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => ReturnType<typeof arbScan>; yield?: () => ReturnType<typeof treasuryQuote>; artifact?: typeof createArtifact } = {}): Promise<AutonomyRun> {
+export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => ReturnType<typeof arbScan>; artifact?: typeof createArtifact } = {}): Promise<AutonomyRun> {
   if (!/^[A-Za-z0-9:_-]{1,160}$/.test(idempotencyKey)) throw new Error("autonomy idempotency key is invalid");
   return withJobLock("autonomy:once", async () => {
     const db = getDatabase();
@@ -122,22 +111,11 @@ export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => R
     const reviews = latestUnitReviews(db);
     const selected = chooseLocalAction(portfolio.decisionBriefs, reviews, usedReviewIds, unresolved, now);
     const ownerReview = selected.unitId ? reviews.get(selected.unitId)! : null;
-    const experiment = ownerReview ? { reviewId: ownerReview.id, assumption: ownerReview.thesis, successCriterion: ownerReview.milestone, reviewAt: ownerReview.nextReviewAt, deliverable: "A local evidence assessment and unpublished website preview; no external experiment execution.", stopCondition: "Stop at the review deadline, a unit pause, contradictory evidence, or owner outcome. No automatic retry or scope expansion." } : undefined;
-    const site = readFileSync(path.resolve("public/index.html"), "utf8");
-    const css = readFileSync(path.resolve("public/home.css"), "utf8");
-    const sourceHash = sha(site);
-    const styleHash = sha(css);
-    const metrics = db.prepare("SELECT COUNT(*) AS calls, COALESCE(SUM(ok),0) AS successful FROM meter_events").get() as { calls: number; successful: number };
-    const [spot, yieldQuote] = await Promise.all([
-      (deps.spot ?? (() => arbScan("ethereum", 5)))().catch(() => null),
-      (deps.yield ?? (() => treasuryQuote(5)))().then((value) => ({ value, at: new Date().toISOString() })).catch(() => null),
-    ]);
+    const experiment = ownerReview ? { reviewId: ownerReview.id, assumption: ownerReview.thesis, successCriterion: ownerReview.milestone, reviewAt: ownerReview.nextReviewAt, deliverable: "One local crypto/security evidence assessment; no external execution.", stopCondition: "Stop at the review deadline, a unit pause or archive, contradictory evidence, or owner outcome. No automatic retry or scope expansion." } : undefined;
+    const spot = await (deps.spot ?? (() => arbScan("ethereum", 5)))().catch(() => null);
     const evaluatedAt = new Date();
-    const shadow: ShadowDecision[] = [
-      { lane: "website", verdict: "eligible", reason: "A local, evidence-labeled preview can be rendered without publishing.", proposedSizeUsdc: null, source: `public/index.html sha256:${sourceHash}`, quotedAt: now.toISOString(), ageSeconds: 0, costs: "No publishing or financial cost incurred.", gates: ["Local preview only", "No deploy or network write"] },
-      spotShadow(spot, evaluatedAt), yieldShadow(yieldQuote?.value ?? null, yieldQuote?.at ?? null, evaluatedAt),
-    ];
-    const inputSha256 = sha(JSON.stringify({ briefs: portfolio.decisionBriefs, candidates: selected.candidates, experiment, usedReviewIds, sourceHash, styleHash, metrics, shadow }));
+    const shadow: ShadowDecision[] = [spotShadow(spot, evaluatedAt)];
+    const inputSha256 = sha(JSON.stringify({ scope: ["data", "security"], briefs: portfolio.decisionBriefs.filter((brief) => brief.unitId === "data" || brief.unitId === "security"), candidates: selected.candidates, experiment, usedReviewIds, shadow }));
     const id = `autonomy-${randomUUID()}`;
     const run: AutonomyRun = { id, inputSha256, unitId: selected.unitId, action: selected.action, verdict: selected.verdict, status: "running", reason: selected.reason, artifactId: null, shadow, startedAt: now.toISOString(), completedAt: null, candidates: selected.candidates, experiment };
     db.prepare("INSERT INTO import_records(collection,source_id,source_file,source_index,payload_json,imported_at) VALUES (?,?,?,?,?,?)").run(COLLECTION, idempotencyKey, "runtime:autonomy", now.getTime(), JSON.stringify(run), now.toISOString());
@@ -157,19 +135,15 @@ export async function runAutonomy(idempotencyKey: string, deps: { spot?: () => R
       const currentCandidate = chooseLocalAction(portfolioOverview(db).decisionBriefs, latestUnitReviews(db), usedReviewIds, unresolved).candidates.find(candidate => candidate.unitId === selected.unitId);
       if (currentCandidate?.verdict !== "eligible") throw new Error("unit evidence or policy changed during observation; no artifacts created");
       if (selected.unitId && getUnitState(selected.unitId).status !== "active") throw new Error("selected unit is no longer active");
-      if (!site.includes("<p data-preview-target>Let the token decide itself.</p>")) throw new Error("site preview anchor changed; no preview was generated");
-      const preview = (deps.artifact ?? createArtifact)("kernel", "autonomy_site_preview", previewHtml(site, css, metrics.calls, metrics.successful, sourceHash, styleHash), "autonomy-preview-v1", { sourceSha256: sourceHash, styleSha256: styleHash, runId: id }, "html");
-      run.artifactId = preview.id;
-      db.prepare("UPDATE import_records SET payload_json=?, imported_at=? WHERE collection=? AND source_id=?").run(JSON.stringify(run), new Date().toISOString(), COLLECTION, idempotencyKey);
-      const assessment = selected.unitId ? (deps.artifact ?? createArtifact)(selected.unitId, "autonomy_assessment", JSON.stringify({ schemaVersion: "autonomy-assessment-v1", runId: id, inputSha256, unitId: selected.unitId, reason: selected.reason, experiment, candidates: selected.candidates, brief: portfolio.decisionBriefs.find((item) => item.unitId === selected.unitId), shadow, previewArtifactId: preview.id }, null, 2), "autonomy-assessment-v1", { runId: id }) : null;
+      const assessment = selected.unitId ? (deps.artifact ?? createArtifact)(selected.unitId, "autonomy_assessment", JSON.stringify({ schemaVersion: "autonomy-assessment-crypto-security-v2", runId: id, inputSha256, unitId: selected.unitId, reason: selected.reason, experiment, candidates: selected.candidates, brief: portfolio.decisionBriefs.find((item) => item.unitId === selected.unitId), shadow }, null, 2), "autonomy-assessment-crypto-security-v2", { runId: id }) : null;
       const status: Status = selected.unitId ? "completed" : "skipped";
       const completedAt = new Date().toISOString();
       run.status = status;
-      run.artifactId = assessment?.id ?? preview.id;
+      run.artifactId = assessment?.id ?? null;
       run.completedAt = completedAt;
       withWriteTransaction((tx) => {
         tx.prepare("UPDATE import_records SET payload_json=?, imported_at=? WHERE collection=? AND source_id=?").run(JSON.stringify(run), completedAt, COLLECTION, idempotencyKey);
-        tx.prepare("INSERT INTO events(id,unit_id,actor,action,idempotency_key,outcome,payload_json,evidence_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)").run(`event-${id}`, selected.unitId ?? "kernel", "agent", "autonomy_run", `autonomy:${id}`, status === "completed" ? "completed" : "skipped", JSON.stringify({ runId: id, action: selected.action, inputSha256 }), JSON.stringify([preview.id, ...(assessment ? [assessment.id] : [])]), completedAt);
+        tx.prepare("INSERT INTO events(id,unit_id,actor,action,idempotency_key,outcome,payload_json,evidence_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)").run(`event-${id}`, selected.unitId ?? "kernel", "agent", "autonomy_run", `autonomy:${id}`, status === "completed" ? "completed" : "skipped", JSON.stringify({ runId: id, action: selected.action, inputSha256 }), JSON.stringify(assessment ? [assessment.id] : []), completedAt);
       });
     } catch (error) {
       const message = safeErrorMessage(error);

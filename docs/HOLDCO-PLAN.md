@@ -1,9 +1,17 @@
 # Being Human ⊙ — operating architecture
 
+For the authoritative current portfolio scope, see
+[`PORTFOLIO-FOCUS.md`](PORTFOLIO-FOCUS.md). The current priorities are Crypto
+Intelligence and Authorized Security; Payments and Kernel are shared
+infrastructure, Markets is paper-only research, and Freelance, Growth, Labs,
+and Treasury are archived for possible later review. The archive is
+documentary/strategic: historical records and compatibility code are preserved.
+
 This document is the implementation boundary for the modular operating
-system. Revenue comes first: payments, data, and freelance are the first deep
-units. All other units feed research, evidence, or paper records until a
-separate approval cycle changes the boundary.
+system. It also records compatibility behavior from earlier portfolio phases;
+older unit descriptions and rollout notes below must be read subject to the
+current focus document. They do not independently reactivate an archived
+priority.
 
 The shared loop is:
 
@@ -47,17 +55,26 @@ Production refuses to start until this migration is complete.
 
 ## Unit map and policy
 
-| Unit | Mandate | Boundary |
-| --- | --- | --- |
-| `kernel` | Truth, policy, accounting, evidence, locks | Never killed; no external writes |
-| `payments` | Existing Base x402 seller and reconciliation | Base only; duplicate-safe settlement records |
-| `data` | Versioned source-backed products and reports | Allowlisted reads and local artifacts |
-| `freelance` | Reviewed delivery workflow | External platforms remain manual |
-| `growth` | Drafts, attribution, approval queue | No post/reply without a configured narrow connector and approval |
-| `security` | Authorized defensive/bounty work | Exact authorization, scope, methods, rate, expiry, disclosure channel |
-| `markets` | Market observations and paper positions | No wallet, live order, leverage, or borrowing |
-| `treasury` | Reserve coverage and read-only rate quotes | No deposit, withdrawal, bridge, lending, or rebalance |
-| `labs` | Time-boxed experiments and kill criteria | Default graduation gate is 20 paid calls in 14 days |
+The table below is an architecture and policy inventory, not a declaration
+that every listed unit is an active portfolio priority. Current strategic
+status is shown separately from runtime lifecycle state, which this document
+update does not change.
+
+| Unit | Mandate | Boundary | Portfolio status |
+| --- | --- | --- | --- |
+| `kernel` | Truth, policy, accounting, evidence, locks | Never killed; no external writes | Shared infrastructure |
+| `payments` | Existing Base x402 seller and reconciliation | Base only; duplicate-safe settlement records | Shared infrastructure |
+| `data` | Versioned source-backed products and reports | Allowlisted reads and local artifacts | Active when focused on crypto intelligence/security |
+| `freelance` | Reviewed delivery workflow | External platforms remain manual | Archived |
+| `growth` | Drafts, attribution, approval queue | No post/reply without a configured narrow connector and approval | Archived |
+| `security` | Authorized defensive/bounty work | Exact authorization, scope, methods, rate, expiry, disclosure channel | Active priority |
+| `markets` | Market observations and paper positions | No wallet, live order, leverage, or borrowing | Paper-only research |
+| `treasury` | Reserve coverage and read-only rate quotes | No deposit, withdrawal, bridge, lending, or rebalance | Archived |
+| `labs` | Time-boxed experiments and kill criteria | Default graduation gate is 20 paid calls in 14 days | Archived |
+
+`PORTFOLIO-FOCUS.md` is authoritative where later architecture details below
+describe broader historical capabilities. `ARCHIVE-INDEX.md` identifies the
+preserved concept documents for deferred work.
 
 The public API remains the existing Base routes and prices. No public paid
 route, payment rail, or pricing change is introduced by the kernel.
@@ -82,8 +99,9 @@ timeline. Its projection omits payloads, evidence references, idempotency keys,
 and event identifiers so routine review does not unnecessarily spread internal
 details. The append-only source events remain unchanged in SQLite.
 
-The admin is divided into Overview, Portfolio, Revenue, Work, Governance,
-Evidence, and System views so each operating question has a focused surface.
+The current admin opens to Overview, Crypto Intelligence, and Authorized
+Security, with previous Portfolio, Revenue, Work, Activity, Evidence, and System
+views retained under Archive for historical review.
 Portfolio adds a read-only management-accounting layer: cash books remain
 separate by currency, configured unit budgets are shown as planning ceilings,
 recorded revenue concentration is calculated per currency, and deterministic
@@ -135,18 +153,15 @@ read-only `portfolio brief` CLI and record their actual quarterly decision
 through the existing local `review --write-mode --confirm` workflow.
 
 The bounded autonomy pilot is an owner-triggered one-shot local command. It
-consumes the same decision briefs rather than inventing a second score, selects
-an active unit with recorded proof, and writes only a capped local assessment
-artifact. Every run stores an input hash, deterministic verdict, outcome,
-shadow-lane summaries, and an audit event. A repeated daily idempotency key
-returns the same result; `--key` permits an explicit distinct run. The local
-HTML website preview shows a proposed public-meter copy change, diff, and the
-current `public/index.html` hash as rollback target, but never edits or deploys
-the site. Spot and yield lanes quote at most $5 hypothetical exposure each,
-label freshness and costs, and cannot sign, trade, deposit, or publish. External
-and financial proposal policy remains unchanged; neither the remote admin nor
-the public server can initiate a run. A real pilot needs a separate enablement
-design, limits, and approval.
+consumes decision briefs for the focused `data` and `security` units and writes
+a local crypto/security assessment. Every run stores an input hash,
+deterministic verdict, outcome, a bounded paper-spot shadow observation, and an
+audit event. A repeated daily idempotency key returns the same result; `--key`
+permits an explicit distinct run. It does not create a website-update preview
+or a yield quote/shadow decision. The paper-spot observation cannot sign,
+trade, deposit, publish, or be counted as revenue. External and financial
+proposal policy remains unchanged; neither the remote admin nor the public
+server can initiate a run.
 
 Commands:
 
@@ -157,7 +172,7 @@ npm run ops
 npm run ops -- --write-mode
 npm run units -- list
 npm run units -- set data paused --write-mode --confirm --reason "..."
-npm run cycle -- --unit payments,data,freelance --once
+npm run cycle -- --once # defaults to data,security
 npm run proposals -- list
 npm run proposals -- approve <id> --reason "..."
 npm run proposals -- reject <id> --reason "..."
@@ -236,13 +251,11 @@ immutable, and receipt reuse checks match the exact ledger job identity, amount,
 source, unit, and currency. Repeated reconciliation of the same paid job is a
 no-op. Abandoned unpaid jobs can still close without creating earnings.
 
-## Growth and security
+## Archived Growth and current Security
 
-Growth may research and draft. Queue approval does not itself post: the current
-build has no external social connector. X replies and mentions remain more
-restricted than original drafts. Any future connector must declare exact
-destinations, read/write capability, approval class, credential name,
-idempotency, timeout/retry, receipt, and redaction behavior.
+Growth campaign work is archived. New draft creation and approval are blocked
+while the unit is archived; its queue remains readable. Reconsidering a social
+connector requires explicit unit reactivation and a separate connector review.
 
 Security target intake requires program/owner identity, exact in-scope and
 out-of-scope rules, allowed methods, rate limit, disclosure channel,
@@ -251,13 +264,15 @@ out-of-scope, or unauthorized methods before any future connector can act.
 Models may classify and draft defensive evidence; they may not select targets,
 run exploits, submit reports, or publish findings.
 
-## Markets, treasury, and labs
+## Bounded paper research and archived units
 
-Markets store observations, paper fills, paper positions, and paper P&L only.
-Token-launch, pump.fun, Robinhood-chain, and cross-venue data are read-only
-inputs. Treasury stores reserve and read-only quote observations; RHC remains a
-testnet scaffold. There is no live trading, yield farming, lending, leverage,
-bridging, deposit, withdrawal, or automatic rebalance path.
+Markets remains a crypto-research support lane with observations, paper fills,
+paper positions, and paper P&L only. Token-launch, pump.fun, Robinhood-chain,
+and cross-venue data are read-only inputs. Treasury and Labs are archived. The
+existing Treasury quote is a read-only compatibility route only; it does not
+deposit, lend, or earn yield. RHC remains a testnet scaffold. There is no live
+trading, yield farming, leverage, bridging, withdrawal, or automatic rebalance
+path.
 
 `npm run pons -- scan` adds a separate, bounded read-only mainnet discovery
 adapter for one Pons V2 factory. Optional `--record` saves a source snapshot.
@@ -265,9 +280,8 @@ It respects paused/killed markets status, records deployment uncertainty, and
 cannot sign or trade. It does not change the existing RHC testnet scaffold or
 the public Base-only payment surface. See `docs/PONS-MONITOR.md`.
 
-Labs retain the default 20-paid-call/14-day incubation rule. Every experiment
-records a hypothesis, invalidation condition, maximum paper budget, target
-metric, duration, and graduate/pause/kill outcome.
+Historic Labs records remain inspectable. Creating, checking, or changing an
+experiment requires explicit audited reactivation of the Labs unit.
 
 ## Operational boundary and rollout
 
@@ -275,12 +289,11 @@ Production is Railway-only because the public server uses `trust proxy 1` and
 depends on Railway's verified forwarded-header behavior. A different host is
 not equivalent until separately configured and verified.
 
-Rollout is staged: kernel migration, local control plane, payments/data/
-freelance revenue engine, provider-neutral proposal loop, growth/security
-approval workflows, paper markets/treasury, then operational hardening. Take
-a read-only Railway volume backup, migrate a copy, compare old/new summaries
-and meter totals, deploy with loops disabled, verify `/health`, `/pricing`,
-`/stats`, and the existing Base 402 flow, then enable only read→propose cycles.
+This historical rollout sequence is superseded by
+[`PORTFOLIO-FOCUS.md`](PORTFOLIO-FOCUS.md). Any future release still requires a
+read-only Railway volume backup, verification of `/health`, `/pricing`, `/stats`,
+and the existing Base 402 flow, and separate authorization for any new
+external or financial capability.
 
 The remaining accepted SSRF residual is DNS resolve/fetch TOCTOU. Literal
 ambiguity, private ranges, redirects, and batch deadlines remain enforced.

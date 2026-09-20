@@ -6,11 +6,14 @@ import { createArtifact } from "./artifacts.js";
 import { acquireJobLock, releaseJobLock, type JobLock } from "./locks.js";
 import { receiptReviewCandidates } from "./receipt-classifications.js";
 import { getUnitState } from "./unit-state.js";
+import { OPPORTUNITY_UNIT_IDS, isOpportunityUnit } from "./units.js";
 import { safeErrorMessage } from "./log-safe.js";
 import type { UnitId } from "./types.js";
 
-const RUNS = "revenue-pipeline-runs-v1";
-const OPPORTUNITIES = "revenue-pipeline-opportunities-v1";
+const RUNS = "revenue-pipeline-crypto-security-v2-runs";
+const OPPORTUNITIES = "revenue-pipeline-crypto-security-v2-opportunities";
+const LEGACY_RUNS = "revenue-pipeline-runs-v1";
+const LEGACY_OPPORTUNITIES = "revenue-pipeline-opportunities-v1";
 const ZONE = "Europe/Amsterdam";
 const LOCK_NAME = "revenue-pipeline:daily";
 const FRESH_RECEIPT_DAYS = 90;
@@ -64,6 +67,7 @@ export interface RevenueOpportunity {
 export interface RevenuePipelineRun {
   id: string;
   runKey: string;
+  scope?: "crypto-security-v2" | "all-units-v1";
   timezone: string;
   scheduledDay: string;
   status: RunStatus;
@@ -281,8 +285,7 @@ async function defaultBountyReader(at: Date): Promise<BountyBoardObservation> {
 interface RevenueSignals {
   unitStates: Map<UnitId, string>;
   externalReceipts: Map<UnitId, Array<{ at: string; reviewedAt: string; ref: string }>>;
-  receiptConflict: boolean;
-  meter: { calls30d: number; successes30d: number; latestAt: string | null };
+  receiptConflicts: Set<UnitId>;
   security: { active: number; expired: number; latestExpiry: string | null };
   authorizedScopes: Array<{ program: string; inScope: string[]; outOfScope: string[]; methods: string[] }>;
   expiredScopes: Array<{ program: string; inScope: string[]; outOfScope: string[]; methods: string[] }>;
@@ -295,29 +298,28 @@ function readSignals(db: Database.Database, now: Date): RevenueSignals {
   const annotated = new Map(classifications.map((row) => [row.source_id, JSON.parse(row.payload_json) as { category: string; independentPayerConfirmed: boolean; source: string; settlementRef: string; recordedAt: string }]));
   const candidates = receiptReviewCandidates(db);
   const externalReceipts = new Map<UnitId, Array<{ at: string; reviewedAt: string; ref: string }>>();
-  let receiptConflict = candidates.some((item) => item.reason === "conflicting_classifications" || item.reason === "reused_settlement");
+  const receiptConflicts = new Set<UnitId>();
   for (const item of candidates) {
+    const unit = item.earning.unit === "holdco" ? "kernel" : item.earning.unit as UnitId;
+    if (!isOpportunityUnit(unit)) continue;
+    if (item.reason === "conflicting_classifications" || item.reason === "reused_settlement") receiptConflicts.add(unit);
     const annotation = annotated.get(item.earning.id);
     if (item.category !== "external_customer" || item.reason !== null || !annotation) continue;
     // This source is written only by classifyRecordedReceipt after finalized Base settlement verification.
     if (annotation.source !== "owner:local-receipt-review-v1" || annotation.independentPayerConfirmed !== true) continue;
-    if (!/^eip155:8453:0x[a-f0-9]{64}:\d+$/.test(annotation.settlementRef)) { receiptConflict = true; continue; }
-    const unit = item.earning.unit === "holdco" ? "kernel" : item.earning.unit as UnitId;
+    if (!/^eip155:8453:0x[a-f0-9]{64}:\d+$/.test(annotation.settlementRef)) { receiptConflicts.add(unit); continue; }
     const list = externalReceipts.get(unit) ?? [];
     list.push({ at: item.earning.ts, reviewedAt: annotation.recordedAt, ref: annotation.settlementRef });
     externalReceipts.set(unit, list);
   }
   for (const receipts of externalReceipts.values()) receipts.sort((a, b) => b.at.localeCompare(a.at) || a.ref.localeCompare(b.ref));
-  const start = new Date(now.getTime() - 30 * 86_400_000).toISOString();
-  const meter = db.prepare("SELECT COUNT(*) AS calls, COALESCE(SUM(CASE WHEN ok=1 THEN 1 ELSE 0 END),0) AS successes, MAX(ts) AS latest FROM meter_events WHERE ts >= ?").get(start) as { calls: number; successes: number; latest: string | null };
   const targets = db.prepare("SELECT program,in_scope_json,out_scope_json,allowed_methods_json,authorization_expires_at,status FROM security_targets").all() as Array<{ program: string; in_scope_json: string; out_scope_json: string; allowed_methods_json: string; authorization_expires_at: string; status: string }>;
   const current = targets.filter((target) => target.status === "active" && Date.parse(target.authorization_expires_at) > now.getTime());
   const expired = targets.filter((target) => target.status === "expired" || Date.parse(target.authorization_expires_at) <= now.getTime());
   return {
     unitStates,
     externalReceipts,
-    receiptConflict,
-    meter: { calls30d: meter.calls, successes30d: meter.successes, latestAt: meter.latest },
+    receiptConflicts,
     security: { active: current.length, expired: expired.length, latestExpiry: current.map((target) => target.authorization_expires_at).sort().at(-1) ?? null },
     authorizedScopes: current.map((target) => ({ program: target.program, inScope: JSON.parse(target.in_scope_json) as string[], outOfScope: JSON.parse(target.out_scope_json) as string[], methods: JSON.parse(target.allowed_methods_json) as string[] })),
     expiredScopes: targets.filter((target) => Date.parse(target.authorization_expires_at) <= now.getTime()).map((target) => ({ program: target.program, inScope: JSON.parse(target.in_scope_json) as string[], outOfScope: JSON.parse(target.out_scope_json) as string[], methods: JSON.parse(target.allowed_methods_json) as string[] })),
@@ -348,8 +350,9 @@ function receiptEvidence(unitId: UnitId, signals: RevenueSignals, now: Date): Pi
   const latestReview = rows.map((row) => row.reviewedAt).sort().at(-1) ?? null;
   const eventFreshness = freshness(latest, FRESH_RECEIPT_DAYS * 86_400_000, now);
   const reviewFreshness = freshness(latestReview, FRESH_RECEIPT_DAYS * 86_400_000, now);
-  const state: EvidenceFreshness = signals.receiptConflict ? "conflicting" : eventFreshness === "stale" || reviewFreshness === "stale" ? "stale" : eventFreshness === "fresh" && reviewFreshness === "fresh" ? "fresh" : eventFreshness === "conflicting" || reviewFreshness === "conflicting" ? "conflicting" : "missing";
-  const detail = signals.receiptConflict
+  const conflict = signals.receiptConflicts.has(unitId);
+  const state: EvidenceFreshness = conflict ? "conflicting" : eventFreshness === "stale" || reviewFreshness === "stale" ? "stale" : eventFreshness === "fresh" && reviewFreshness === "fresh" ? "fresh" : eventFreshness === "conflicting" || reviewFreshness === "conflicting" ? "conflicting" : "missing";
+  const detail = conflict
     ? "Conflicting or reused receipt annotations are present; no customer-demand gate can pass."
     : rows.length
       ? `${rows.length} owner-reviewed Base settlement(s) have finalized-chain receipt evidence; economic event and review dates are both freshness-gated, and unique payer count is not stored.`
@@ -357,7 +360,126 @@ function receiptEvidence(unitId: UnitId, signals: RevenueSignals, now: Date): Pi
   return { label: "Buyer receipts", source: "local receipt review", observedAt: latest, ageSeconds: ageSeconds(latest, now), freshness: state, fact: detail };
 }
 
-function createOpportunities(runId: string, now: Date, signals: RevenueSignals, market: MarketObservation | null, bounty: BountyBoardObservation | null): RevenueOpportunity[] {
+/** Only Crypto Intelligence and Authorized Security are active revenue-opportunity lanes. */
+function createFocusedOpportunities(runId: string, now: Date, signals: RevenueSignals, market: MarketObservation | null, bounty: BountyBoardObservation | null): RevenueOpportunity[] {
+  const active = (unit: UnitId) => signals.unitStates.get(unit) === "active";
+  const inactiveGate = (unit: UnitId): OpportunityGate => ({
+    label: "Unit available", state: active(unit) ? "pass" : "fail",
+    reason: active(unit) ? "Unit is active." : `Unit is ${signals.unitStates.get(unit) ?? "unknown"}; paused, archived, or killed units cannot act.`,
+  });
+  const costs = ["Local artifacts only; no sender, spend, transaction, signature, test, submission, or publication."];
+  const unknownCosts = ["Owner research and review time", "Future buyer acquisition and support cost"];
+  const marketFresh = market ? freshness(market.observedAt, FRESH_MARKET_HOURS * 3_600_000, now) : "missing";
+  const marketEvidence: PipelineEvidence = {
+    label: "Public market snapshot", source: market?.source ?? "CoinGecko public endpoint", observedAt: market?.observedAt ?? null,
+    ageSeconds: ageSeconds(market?.observedAt ?? null, now), freshness: marketFresh,
+    fact: market ? `${market.rows.length} quote(s) read from an allowlisted public source. Quotes are market context, not token-launch intelligence, buyer demand, safety, legal status, or expected return.` : "No current allowlisted public crypto market snapshot was obtained.",
+  };
+  const dataBuyer = receiptEvidence("data", signals, now);
+  const dataConflict = signals.receiptConflicts.has("data");
+  const dataMarketGate: OpportunityGate = {
+    label: "Fresh public crypto evidence", state: marketFresh === "fresh" ? "pass" : marketFresh === "conflicting" ? "fail" : "unknown", reason: marketEvidence.fact,
+  };
+  const dataDemandGate: OpportunityGate = {
+    label: "Verified Data buyer evidence", state: dataBuyer.freshness === "fresh" ? "pass" : dataBuyer.freshness === "conflicting" ? "fail" : "unknown", reason: dataBuyer.fact,
+  };
+  const dataEligible = active("data") && !dataConflict && dataBuyer.freshness === "fresh" && marketFresh === "fresh";
+  const dataStatus: OpportunityVerdict = !active("data") || dataConflict ? "ineligible" : dataEligible ? "eligible" : "insufficient_data";
+  const dataOpportunity = baseOpportunity({
+    runId, unitId: "data", offerKey: "crypto-intelligence-brief",
+    buyerHypothesis: "Crypto researchers seeking concise, source-linked market and protocol observations with explicit unknowns.",
+    offerHypothesis: "Prepare a local sample brief from fresh public crypto observations; validate a buyer before proposing any new endpoint or price.",
+    pricingHypothesis: "Unvalidated. Existing public API routes and prices remain unchanged.",
+    knownCosts: [...costs, "Allowlisted public reads; no paid data source or model inference."],
+    unknownCosts: [...unknownCosts, "Monitoring, customer support, and source reliability"],
+    evidence: [dataBuyer, marketEvidence], status: dataStatus,
+    statusReason: dataStatus === "eligible" ? "Fresh public observations and independently reviewed external demand support one local sample/update brief." : dataStatus === "ineligible" ? "The Data unit is unavailable or its own receipt evidence conflicts." : "A fresh public observation and independently reviewed external Data receipt are both required; API meter activity and owner tests are not customer demand.",
+    ownerInputNeeded: dataEligible ? ["Review scope and factual limits before considering a separately approved offer."] : ["Validate a real buyer for a source-linked crypto report; do not infer demand from calls or market quotes.", "Keep observations separate from safety, legal, and return claims."],
+    policyGates: [inactiveGate("data"), dataDemandGate, dataMarketGate,
+      { label: "No route or price change", state: "pass", reason: "This pipeline only produces a local artifact; catalog and routes are untouched." },
+      { label: "Evidence limits", state: "pass", reason: "Quotes do not establish token safety, legal status, liquidity, or expected performance." }],
+    rankFactors: { timeToCashDays: null, deliveryReadiness: marketFresh === "fresh" ? 55 : 15, repeatability: dataBuyer.freshness === "fresh" ? "some_receipts_payer_unknown" : "unproven", effortHours: null, knownCosts: "low", risk: "medium" },
+  });
+
+  const bountyFresh = bounty ? freshness(bounty.observedAt, FRESH_MARKET_HOURS * 3_600_000, now) : "missing";
+  const securityListings = bounty?.tasks.filter((task) => task.securityRelevant) ?? [];
+  const listingEvidence: PipelineEvidence = {
+    label: "Current bounty listings", source: bounty?.source ?? "TaskBounty public task API", observedAt: bounty?.observedAt ?? null,
+    ageSeconds: ageSeconds(bounty?.observedAt ?? null, now), freshness: bountyFresh,
+    fact: bounty ? `${bounty.tasks.length} current listing(s), ${securityListings.length} marked security-related by explicit title/category text. Discovery only; verify full scope and terms manually.` : "The allowlisted public bounty listing source was unavailable; no listing is inferred.",
+  };
+  const scopeEvidence: PipelineEvidence = {
+    label: "Authorized scopes", source: "local security authorization register", observedAt: signals.security.active ? now.toISOString() : null,
+    ageSeconds: signals.security.active ? 0 : null, freshness: signals.security.active ? "fresh" : signals.security.expired ? "stale" : "missing",
+    fact: signals.security.active ? `${signals.security.active} unexpired authorization record(s) are registered; every lead still needs an exact program, URL, permitted method, and out-of-scope check.` : signals.security.expired ? `No unexpired scope is available; ${signals.security.expired} registration(s) have expired.` : "No active, unexpired target scope is registered.",
+  };
+  const authFor = (task: BountyListing) => signals.authorizedScopes.some((scope) =>
+    scope.program.trim().toLowerCase() === "taskbounty" && scope.inScope.includes(task.url) && !scope.outOfScope.includes(task.url) && scope.methods.includes("read-only-recon"));
+  const expiredAuthFor = (task: BountyListing) => signals.expiredScopes.some((scope) =>
+    scope.program.trim().toLowerCase() === "taskbounty" && scope.inScope.includes(task.url) && !scope.outOfScope.includes(task.url) && scope.methods.includes("read-only-recon"));
+  const conflictsWithOutOfScope = (task: BountyListing) => signals.authorizedScopes.some((scope) =>
+    scope.program.trim().toLowerCase() === "taskbounty" && scope.outOfScope.includes(task.url));
+  const security: RevenueOpportunity[] = [];
+  if (!securityListings.length) {
+    const unitActive = active("security");
+    const noTaskReward: PipelineEvidence = {
+      label: "Source-listed reward", source: bounty?.source ?? "TaskBounty public task API", observedAt: null, ageSeconds: null, freshness: "missing",
+      fact: bounty ? "No current security-relevant listing has an explicit positive reward amount on the scanned board." : "Current public reward listings are unavailable; do not infer a bounty or payout.",
+    };
+    security.push(baseOpportunity({
+      runId, unitId: "security", offerKey: "authorized-security-triage",
+      buyerHypothesis: "A security program owner with a current paid scope and a valid reporting process.",
+      offerHypothesis: "Identify a current security lead, then prepare local notes only inside exact, unexpired written authorization.",
+      pricingHypothesis: "No reward estimate without a current source-listed amount and full manually reviewed terms.",
+      knownCosts: [...costs, "No target access, testing, submission, or disclosure occurs in a scan."],
+      unknownCosts: ["Analysis and remediation-validation time", "Program eligibility, KYC, PoC, and settlement requirements", "No bounty is guaranteed"],
+      evidence: [listingEvidence, noTaskReward, scopeEvidence], status: unitActive ? "insufficient_data" : "ineligible",
+      statusReason: !unitActive ? "The Authorized Security unit is unavailable." : bounty ? "No current security-specific paid listing was found; no work or reward is inferred." : "The current public listing feed is unavailable; stale leads are not reused.",
+      ownerInputNeeded: [bounty ? "Review the public listing feed and only register scopes explicitly authorized by the program owner." : "Review feed availability manually; do not use a stale listing."],
+      policyGates: [inactiveGate("security"), { label: "Current security listing", state: "unknown", reason: listingEvidence.fact }, { label: "Exact written authorization", state: signals.security.active ? "unknown" : "fail", reason: scopeEvidence.fact }, { label: "No external testing or submission", state: "pass", reason: "The scan reads public listings only and creates no external submission." }],
+      rankFactors: { timeToCashDays: null, deliveryReadiness: signals.security.active ? 25 : 5, repeatability: "unproven", effortHours: null, knownCosts: "unknown", risk: "high" },
+    }));
+  } else {
+    for (const task of securityListings) {
+      const exactAuth = authFor(task);
+      const outOfScopeConflict = conflictsWithOutOfScope(task);
+      const activeListing = task.status === "open" && bountyFresh === "fresh";
+      const explicitPaidTerms = task.bountyCents !== null && task.bountyCents > 0 && activeListing;
+      const taskFreshness: EvidenceFreshness = task.status === "conflicting" || bountyFresh === "conflicting" ? "conflicting" : explicitPaidTerms ? "fresh" : task.status === "open" ? (bountyFresh === "stale" ? "stale" : "missing") : "stale";
+      const reward: PipelineEvidence = {
+        label: "Source-listed reward", source: bounty?.source ?? "TaskBounty public task API", observedAt: bounty?.observedAt ?? null,
+        ageSeconds: ageSeconds(bounty?.observedAt ?? null, now), freshness: taskFreshness,
+        fact: task.bountyCents === null || task.bountyCents <= 0 ? "No parseable positive reward amount is listed; no payout estimate is made." : `Source lists ${task.bountyCents} bounty_cents. This is not expected or guaranteed revenue; currency, conditions, KYC, and full terms require manual review.`,
+      };
+      const scopeState: EvidenceFreshness = outOfScopeConflict ? "conflicting" : exactAuth ? "fresh" : expiredAuthFor(task) ? "stale" : "missing";
+      const authEvidence: PipelineEvidence = { ...scopeEvidence, freshness: scopeState, fact: outOfScopeConflict ? "An active registration marks this URL out of scope; conflicting records block it." : exactAuth ? "An active, unexpired authorization exactly lists this URL and permits read-only reconnaissance; the scan does not access the target." : expiredAuthFor(task) ? "A matching authorization has expired." : "No exact, active authorization for this URL and method exists; public discovery does not grant scope." };
+      const unitActive = active("security");
+      const eligible = unitActive && activeListing && explicitPaidTerms && exactAuth && !outOfScopeConflict;
+      const status: OpportunityVerdict = !unitActive || task.status !== "open" || outOfScopeConflict || (activeListing && !exactAuth) ? "ineligible" : eligible ? "eligible" : "insufficient_data";
+      const listedReward = task.bountyCents === null ? null : `${task.bountyCents} bounty_cents (source-reported; verify currency, conditions, and eligibility)`;
+      const statusReason = eligible ? "Fresh open listing, explicit positive source-listed reward, and exact unexpired read-only authorization support one local triage artifact; manual eligibility review remains required." : outOfScopeConflict ? "An active out-of-scope registration conflicts with this URL." : !exactAuth ? "No exact unexpired authorization exists; a bounty listing never grants scope." : "Listing, reward, or unit evidence is stale or incomplete; skip until independently reviewed.";
+      security.push({
+        ...baseOpportunity({
+          runId, unitId: "security", offerKey: `authorized-bounty-${sha256(task.id).slice(0, 16)}`,
+          buyerHypothesis: `The security program owner responsible for “${task.title}”.`,
+          offerHypothesis: `Prepare a local triage checklist for “${task.title}”; do not access or test the target in this run.`,
+          pricingHypothesis: listedReward ? `${listedReward}; verify full eligibility and terms directly before any work.` : "No explicit source-listed reward; do not estimate a payout.",
+          knownCosts: [...costs, "No target access, test, submission, or disclosure."],
+          unknownCosts: ["Owner analysis and validation time", "KYC, report criteria, currency, and settlement conditions", "Payment is not guaranteed"],
+          evidence: [listingEvidence, reward, authEvidence], status, statusReason,
+          ownerInputNeeded: eligible ? ["Manually review the full scope and eligibility before any authorized research; this is only a local preparation note."] : [exactAuth ? "Confirm listing status, reward, and full terms remain current." : "Register an exact, unexpired authorization for this URL and method before target-specific work."],
+          policyGates: [inactiveGate("security"), { label: "Current open listing", state: activeListing ? "pass" : "unknown", reason: listingEvidence.fact }, { label: "Positive listed reward", state: explicitPaidTerms ? "pass" : "unknown", reason: reward.fact }, { label: "Exact unexpired authorization", state: exactAuth && !outOfScopeConflict ? "pass" : "fail", reason: authEvidence.fact }, { label: "Submission disabled", state: "pass", reason: "Only a local checklist can be created; no reporting connector is called." }],
+          rankFactors: { timeToCashDays: null, deliveryReadiness: eligible ? 70 : 10, repeatability: "unproven", effortHours: null, knownCosts: "unknown", risk: "high" },
+        }),
+        supportingDetails: { taskId: task.id, title: task.title, url: task.url, listedReward },
+      });
+    }
+  }
+  return rankRevenueOpportunities([dataOpportunity, ...security].filter((item) => OPPORTUNITY_UNIT_IDS.includes(item.unitId as "data" | "security")));
+}
+
+/* Archived V1 opportunity synthesis remains below only to keep old code auditable during migration. */
+function legacyCreateOpportunities(runId: string, now: Date, signals: RevenueSignals & { receiptConflict: boolean; meter: { latestAt: string | null; calls30d: number; successes30d: number } }, market: MarketObservation | null, bounty: BountyBoardObservation | null): RevenueOpportunity[] {
   const marketFresh = market ? freshness(market.observedAt, FRESH_MARKET_HOURS * 3_600_000, now) : "missing";
   const marketFact = market
     ? `${market.rows.length} asset quote(s) were read from the allowlisted public source. This is market context, not buyer demand, a token audit, or an expected return.`
@@ -527,7 +649,7 @@ function getExisting(db: Database.Database, runKey: string): RevenuePipelineRun 
 
 function reserveRun(db: Database.Database, run: RevenuePipelineRun): RevenuePipelineRun {
   withWriteTransaction(() => db.prepare("INSERT OR IGNORE INTO import_records(collection,source_id,source_file,source_index,payload_json,imported_at) VALUES (?,?,?,?,?,?)")
-    .run(RUNS, run.runKey, "local:revenue-pipeline-v1", Date.parse(run.startedAt), JSON.stringify(run), run.startedAt));
+    .run(RUNS, run.runKey, "local:revenue-pipeline-crypto-security-v2", Date.parse(run.startedAt), JSON.stringify(run), run.startedAt));
   const reserved = getExisting(db, run.runKey);
   if (!reserved) throw new Error("revenue pipeline idempotency reservation was not persisted");
   return reserved;
@@ -542,7 +664,7 @@ function updateRun(db: Database.Database, run: RevenuePipelineRun): void {
 function insertOpportunity(db: Database.Database, opportunity: RevenueOpportunity, index: number, at: string): void {
   withWriteTransaction(() => {
     db.prepare("INSERT OR IGNORE INTO import_records(collection,source_id,source_file,source_index,payload_json,imported_at) VALUES (?,?,?,?,?,?)")
-      .run(OPPORTUNITIES, opportunity.id, "local:revenue-pipeline-v1", index, JSON.stringify(opportunity), at);
+      .run(OPPORTUNITIES, opportunity.id, "local:revenue-pipeline-crypto-security-v2", index, JSON.stringify(opportunity), at);
   });
 }
 
@@ -569,14 +691,14 @@ export async function runRevenuePipeline(runKey: string, dependencies: PipelineD
     if (raced) return raced;
     const skippedAt = nowFn().toISOString();
     const contention: RevenuePipelineRun = {
-      id: `revenue-run-${randomUUID()}`, runKey: key, timezone: ZONE, scheduledDay: day, status: "skipped", startedAt: skippedAt, completedAt: skippedAt,
+      id: `revenue-run-${randomUUID()}`, runKey: key, scope: "crypto-security-v2", timezone: ZONE, scheduledDay: day, status: "skipped", startedAt: skippedAt, completedAt: skippedAt,
       inputSha256: null, policyVerdict: "skip", reason: "Another local pipeline run held the database lock; this idempotency key is reserved without source reads or artifact work.", selectedOpportunityId: null, artifact: null, opportunityCount: 0, model: null, externalEffects: FALSE_EFFECTS,
     };
     return reserveRun(db, contention);
   }
 
   const run: RevenuePipelineRun = {
-    id: `revenue-run-${randomUUID()}`, runKey: key, timezone: ZONE, scheduledDay: day, status: "running", startedAt: started.toISOString(), completedAt: null,
+    id: `revenue-run-${randomUUID()}`, runKey: key, scope: "crypto-security-v2", timezone: ZONE, scheduledDay: day, status: "running", startedAt: started.toISOString(), completedAt: null,
     inputSha256: null, policyVerdict: "skip", reason: "Scan reserved; evidence collection has not completed.", selectedOpportunityId: null, artifact: null, opportunityCount: 0, model: null, externalEffects: FALSE_EFFECTS,
   };
   try {
@@ -593,16 +715,15 @@ export async function runRevenuePipeline(runKey: string, dependencies: PipelineD
     try { bounty = await bountyReader(started); }
     catch (error) { bountyError = safeRunError(error); }
     const signals = readSignals(db, started);
-    const opportunities = rankRevenueOpportunities(createOpportunities(run.id, started, signals, market, bounty));
+    const opportunities = createFocusedOpportunities(run.id, started, signals, market, bounty);
     const input = {
-      schemaVersion: "revenue-pipeline-input-v1", runKey: key, capturedAt: started.toISOString(),
+      schemaVersion: "revenue-pipeline-input-crypto-security-v2", scope: OPPORTUNITY_UNIT_IDS, runKey: key, capturedAt: started.toISOString(),
       market: market ? { snapshotId: market.snapshotId, sha256: market.sha256, observedAt: market.observedAt, source: market.source, sourceUrl: market.sourceUrl ?? null, rows: market.rows } : { unavailable: true, reason: marketError || "source read failed" },
       bounty: bounty ? { snapshotId: bounty.snapshotId, sha256: bounty.sha256, observedAt: bounty.observedAt, source: bounty.source, sourceUrl: bounty.sourceUrl ?? null, tasks: bounty.tasks } : { unavailable: true, reason: bountyError || "source read unavailable" },
       signals: {
         unitStates: [...signals.unitStates.entries()].sort(([a], [b]) => a.localeCompare(b)),
         externalReceipts: [...signals.externalReceipts.entries()].map(([unit, rows]) => [unit, rows.map((row) => ({ at: row.at, reviewedAt: row.reviewedAt, refHash: sha256(row.ref) }))]).sort(([a], [b]) => String(a).localeCompare(String(b))),
-        receiptConflict: signals.receiptConflict,
-        meter: signals.meter,
+        receiptConflicts: [...signals.receiptConflicts].sort(),
         security: signals.security,
       },
       opportunities,
@@ -623,11 +744,11 @@ export async function runRevenuePipeline(runKey: string, dependencies: PipelineD
 
     const finalCheckAt = nowFn();
     const finalSignals = readSignals(db, finalCheckAt);
-    const currentSelection = createOpportunities(run.id, finalCheckAt, finalSignals, market, bounty).find((opportunity) => opportunity.id === selected.id);
+    const currentSelection = createFocusedOpportunities(run.id, finalCheckAt, finalSignals, market, bounty).find((opportunity) => opportunity.id === selected.id);
     if (!currentSelection || currentSelection.status !== "eligible") throw new Error("selected opportunity evidence or authorization changed before local artifact creation");
     if (getUnitState(selected.unitId).status !== "active") throw new Error("selected unit became paused or unavailable before local artifact creation");
     const artifactBody = {
-      schemaVersion: "revenue-next-action-v1",
+      schemaVersion: "revenue-next-action-crypto-security-v2",
       createdAt: nowFn().toISOString(),
       runId: run.id,
       opportunity: {
@@ -654,7 +775,7 @@ export async function runRevenuePipeline(runKey: string, dependencies: PipelineD
       } : null,
       constraints: FALSE_EFFECTS,
     };
-    const artifact = (dependencies.artifact ?? createArtifact)(selected.unitId, "revenue-next-action", JSON.stringify(artifactBody, null, 2), "revenue-next-action-v1", { runKey: key, offerKey: selected.offerKey });
+    const artifact = (dependencies.artifact ?? createArtifact)(selected.unitId, "revenue-next-action", JSON.stringify(artifactBody, null, 2), "revenue-next-action-crypto-security-v2", { runKey: key, offerKey: selected.offerKey });
     const receipt = { id: artifact.id, kind: artifact.kind, sha256: artifact.sha256, createdAt: artifact.createdAt };
     selected.artifactRefs = [receipt];
     // Store the same opportunity snapshot with its artifact receipt; this does not touch the accounting ledger.
@@ -763,7 +884,13 @@ export function revenuePipelineOverview(db: Database.Database = getDatabase(), n
     latestRun: latestRun ? publicRun(latestRun) : null,
     opportunities,
     recentRuns: runs.map(publicRun),
-    accountingSeparation: "Opportunity hypotheses, API meters, bounty context, paper P&L, and reconciled earnings are separate records. No estimate in this view is recognized revenue.",
+    scope: ["data", "security"],
+    legacyV1: {
+      readOnly: true,
+      runs: (db.prepare("SELECT COUNT(*) AS count FROM import_records WHERE collection=?").get(LEGACY_RUNS) as { count: number }).count,
+      opportunities: (db.prepare("SELECT COUNT(*) AS count FROM import_records WHERE collection=?").get(LEGACY_OPPORTUNITIES) as { count: number }).count,
+    },
+    accountingSeparation: "The focused Crypto Intelligence and Authorized Security hypotheses are distinct from historical pipeline rows, API meters, bounty context, paper P&L, and reconciled earnings. No estimate here is recognized revenue.",
     externalEffects: FALSE_EFFECTS,
   };
 }

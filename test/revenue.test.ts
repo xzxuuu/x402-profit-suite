@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { getDatabase, resetDatabaseForTests, closeDatabaseForTests } from "../src/kernel/database.js";
 import { revenueOverview } from "../src/kernel/revenue.js";
 import { createFreelanceJob } from "../src/kernel/jobs.js";
+import { setUnitStatus } from "../src/kernel/unit-state.js";
 
 test("revenue overview separates currencies, retains exact micros, and never counts capital or traffic as earnings", () => {
   resetDatabaseForTests();
@@ -37,6 +38,7 @@ test("freelance workflow amounts stay separate from earnings and attention follo
     ["paid", "approved", "unreconciled"], ["paid", "approved", "reconciled"],
     ["closed", "pending", "unreconciled"],
   ];
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   for (const [status, review, reconciliation] of fixtures) {
     const job = createFreelanceJob({ platform: "synthetic", title: "fixture", scope: "fixture", acceptanceCriteria: ["fixture"], amountMicros: 100_000_001, currency: "USD" });
     db.prepare("UPDATE freelance_jobs SET status=?,review_status=?,reconciliation_status=? WHERE id=?").run(status, review, reconciliation, job.id);

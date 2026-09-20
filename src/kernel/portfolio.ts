@@ -145,9 +145,11 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
       const proofPoints = Object.values(evidence).reduce((sum, count) => sum + count, 0);
       let signal: PortfolioScorecard["signal"];
       let rationale: string;
-      if (unit.status === "paused" || unit.status === "killed" || latestReview?.decision === "pause_candidate" || latestReview?.decision === "close_candidate" || latestReview?.outcome?.outcome === "missed" || latestReview?.outcome?.outcome === "superseded") {
+      if (unit.status === "paused" || unit.status === "archived" || unit.status === "killed" || latestReview?.decision === "pause_candidate" || latestReview?.decision === "close_candidate" || latestReview?.outcome?.outcome === "missed" || latestReview?.outcome?.outcome === "superseded") {
         signal = "hold";
-        rationale = unit.status === "paused" || unit.status === "killed"
+        rationale = unit.status === "archived"
+          ? "This concept is archived; its records remain available, but it is outside the current crypto and authorized-security focus."
+          : unit.status === "paused" || unit.status === "killed"
           ? `The unit is ${unit.status}; review the lifecycle decision before new work.`
           : latestReview?.outcome?.outcome === "missed" || latestReview?.outcome?.outcome === "superseded"
             ? `The latest milestone was ${latestReview.outcome.outcome}; record a fresh review before adding scope.`

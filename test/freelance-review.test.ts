@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
 import { createFreelanceJob, getFreelanceJob, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
+import { setUnitStatus } from "../src/kernel/unit-state.js";
 
 test("freelance revisions require fresh review and repeated review rounds retain audit history", () => {
   resetDatabaseForTests();
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   const job = createFreelanceJob({ platform: "synthetic", title: "README fixture", scope: "Synthetic documentation review", acceptanceCriteria: ["Review revised README"], amountMicros: 100_000_000, currency: "USD", artifactRefs: ["fixture:readme-v1"] });
   for (const status of ["qualified", "proposal", "accepted", "in_progress", "review"] as const) transitionFreelanceJob(job.id, status);
   for (let round = 0; round < 3; round += 1) {

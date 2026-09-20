@@ -12,7 +12,7 @@ class Node {
 }
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 function setup() {
-  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort", "receipt-classifications", "reviewed-evidence", "receipt-review-queue", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["revenue", "workflow-values", "product-performance", "product-sort", "receipt-classifications", "reviewed-evidence", "receipt-review-queue", "revenue-legacy-v1", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "crypto-opportunity-mode", "crypto-opportunity-summary", "crypto-opportunity-cards", "crypto-opportunity-runs", "security-opportunity-mode", "security-opportunity-summary", "security-opportunity-cards", "security-opportunity-runs"].map(id => [id, new Node()]));
   const context = vm.createContext({}); vm.runInContext(readFileSync("public/ops/revenue.js", "utf8"), context);
   const api = (context as any).BHRevenue;
   const controller = api.create({ byId: (id: string) => ids[id], element: (_tag: string, _cls: string, value = "") => Object.assign(new Node(), { textContent: String(value) }), human: (v: unknown) => String(v), amount: (v: unknown) => String(v), percent: (v: unknown) => `${v}%` });
@@ -78,13 +78,15 @@ test("opportunity pipeline renders evidence and owner gates as text, separates e
   const pipeline = {
     enabled: false,
     schedule: "Daily at 09:00 Europe/Amsterdam; local artifacts only.",
-    latestRun: { status: "skipped", scheduledDay: "2026-09-20", timezone: "Europe/Amsterdam", policyVerdict: "skip", reason: "No paid path yet.", opportunityCount: 9, artifactCreated: false, inputSha256: "a".repeat(64) },
+    latestRun: { status: "skipped", scheduledDay: "2026-09-20", timezone: "Europe/Amsterdam", policyVerdict: "skip", reason: "No paid path yet.", opportunityCount: 2, artifactCreated: false, inputSha256: "a".repeat(64) },
     opportunities: [{ rank: 1, unitId: "data", offerKey: "crypto-intelligence", buyerHypothesis: "Research buyers", offerHypothesis: "<script>not executable</script>", status: "insufficient_data", freshness: "missing", statusReason: "No verified buyer receipt.", pricingHypothesis: "Price unknown.", artifactAvailable: false, evidence: [{ label: "Buyer receipts", source: "local review", observedAt: null, ageSeconds: null, freshness: "missing", fact: "Meter activity is not customer demand." }], ownerInputNeeded: ["Validate a real buyer."], knownCosts: ["No external spend."], unknownCosts: ["Owner time."], policyGates: [{ label: "Verified paid demand", state: "unknown", reason: "<img src=x onerror=bad>" }], rankFactors: { timeToCashDays: null, deliveryReadiness: 20, repeatability: "unproven", effortHours: null, knownCosts: "unknown", risk: "medium" } }],
-    recentRuns: [{ status: "skipped", scheduledDay: "2026-09-20", policyVerdict: "skip", opportunityCount: 9, artifactCreated: false, modelUsed: false, reason: "No paid path yet.", inputSha256: "b".repeat(64) }],
+    recentRuns: [{ status: "skipped", scheduledDay: "2026-09-20", policyVerdict: "skip", opportunityCount: 2, artifactCreated: false, modelUsed: false, reason: "No paid path yet.", inputSha256: "b".repeat(64) }],
+    legacyV1: { readOnly: true, runs: 4, opportunities: 16 },
   };
   controller.update({ earnings: [{ source: "seller", amount: "0.000001", currency: "USDC", count: 1 }], freelance: [] }, [], pipeline);
   assert.match(content(ids["revenue-opportunity-mode"]), /Daily scan disabled/);
-  assert.match(content(ids["revenue-opportunity-summary"]), /2026-09-20.*9 unit opportunities.*No paid path yet/);
+  assert.match(content(ids["revenue-opportunity-summary"]), /2026-09-20.*2 unit opportunities.*No paid path yet/);
+  assert.match(content(ids["revenue-legacy-v1"]), /4 runs.*16 opportunities.*read-only/);
   assert.match(content(ids["revenue-opportunity-cards"]), /crypto-intelligence.*<script>not executable<\/script>.*No verified buyer receipt.*Validate a real buyer.*unknown.*onerror=bad/);
   assert.match(content(ids["revenue-opportunity-runs"]), /2026-09-20.*skipped.*No paid path yet/);
   assert.doesNotMatch(content(ids.revenue), /No verified buyer receipt/);
@@ -94,4 +96,20 @@ test("opportunity pipeline renders evidence and owner gates as text, separates e
   assert.doesNotMatch(content(ids["revenue-opportunity-summary"]), /default-off/);
   controller.clear("Sign in required");
   for (const id of ["revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs"]) assert.equal(content(ids[id]), "Sign in required");
+  assert.equal(content(ids["revenue-legacy-v1"]), "Sign in required");
+});
+
+test("active opportunity surfaces separate Crypto Intelligence from exact-scope Security and leave other lanes archived", () => {
+  const { controller, ids } = setup();
+  const opportunity = (unitId: string, offerKey: string) => ({ rank: 1, unitId, offerKey, buyerHypothesis: `${unitId} buyer`, offerHypothesis: `${unitId} local-only hypothesis`, status: "insufficient_data", freshness: "missing", statusReason: `${unitId} needs evidence`, pricingHypothesis: "Unknown", artifactAvailable: false, evidence: [], ownerInputNeeded: [`Review ${unitId}`], knownCosts: [], unknownCosts: [], policyGates: [], rankFactors: {} });
+  const pipeline = { enabled: true, schedule: "Daily local-only", latestRun: null, opportunities: [opportunity("data", "crypto-brief"), opportunity("security", "authorized-triage"), opportunity("freelance", "generic-marketplace")], recentRuns: [] };
+  controller.updateFocus(pipeline);
+  assert.match(content(ids["crypto-opportunity-cards"]), /crypto-brief.*data local-only hypothesis/);
+  assert.doesNotMatch(content(ids["crypto-opportunity-cards"]), /authorized-triage|generic-marketplace/);
+  assert.match(content(ids["security-opportunity-cards"]), /authorized-triage.*security local-only hypothesis/);
+  assert.doesNotMatch(content(ids["security-opportunity-cards"]), /crypto-brief|generic-marketplace/);
+  assert.match(content(ids["crypto-opportunity-mode"]), /Daily scan enabled/);
+  controller.clear("Sign-in required");
+  assert.equal(content(ids["crypto-opportunity-cards"]), "Sign-in required");
+  assert.equal(content(ids["security-opportunity-cards"]), "Sign-in required");
 });

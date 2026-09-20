@@ -1,6 +1,7 @@
 import { meterSummary } from "./meter.js";
 import { listRecords, newRecordId, putRecord, updateRecord } from "./kernel/records.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
+import { assertUnitOperational } from "./kernel/unit-state.js";
 
 // Labs loop: 2-week paper incubation. Graduate at 20 paid calls; kill fast otherwise.
 export const GRADUATE_CALLS = 20;
@@ -31,6 +32,7 @@ export function evaluate(p: Proposal): { verdict: "GRADUATE" | "KILL-age" | "INC
 }
 
 export function propose(name: string, hypothesis: string, routes: string[]): Proposal {
+  assertUnitOperational("labs");
   if (!name || !hypothesis || routes.length === 0) throw new Error("name + hypothesis + routes required");
   const proposal: Proposal = { id: newRecordId("lab"), name, hypothesis, routes, createdAt: new Date().toISOString(), status: "incubating" };
   putRecord(COLLECTION, proposal.id, proposal);
@@ -51,6 +53,7 @@ async function main() {
     }
     if (!all.length) console.log("(no proposals — propose the next experiment)");
   } else if (cmd === "check") {
+    assertUnitOperational("labs");
     for (const p of load().filter((x) => x.status === "incubating")) {
       const e = evaluate(p);
       if (e.verdict === "GRADUATE") {
@@ -64,6 +67,7 @@ async function main() {
       }
     }
   } else if (cmd === "kill") {
+    assertUnitOperational("labs");
     const [id, ...reason] = a;
     const p = load().find((x) => x.id === id && x.status === "incubating");
     if (!p) throw new Error(`no incubating proposal ${id}`);

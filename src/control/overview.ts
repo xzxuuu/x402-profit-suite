@@ -32,7 +32,14 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
   const work = freelanceNext(jobs, now);
   const units = listUnitStates();
   const debt = governanceDebtSnapshot(getDatabase(), now);
-  const attention = attentionQueue(work, debt.items, proposals, units, now);
+  const focusedUnitIds = new Set(["data", "security"]);
+  const attention = attentionQueue(
+    [],
+    debt.items.filter(item => focusedUnitIds.has(item.unitId)),
+    proposals.filter(proposal => focusedUnitIds.has(proposal.unitId)),
+    units,
+    now,
+  );
   // Keep every queue job link resolvable even when locale sorting differs from
   // the queue's stable source-key ordering. At most eight extra rows are added.
   const selectedJobs = new Set(attention.items.filter(item => item.source === "work").map(item => item.key.slice(5)));

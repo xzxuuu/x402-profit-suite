@@ -203,6 +203,7 @@ test("job locks serialize cycle work and vertical boundaries remain explicit", (
   const second = acquireJobLock("cycle:data", 60_000, "fixture-owner-2");
   releaseJobLock(second);
 
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   const job = createFreelanceJob({ platform: "fixture-platform", title: "Synthetic delivery", scope: "fixture scope", acceptanceCriteria: ["fixture passes"], amountMicros: 100_000, currency: "USDC" });
   assert.equal(transitionFreelanceJob(job.id, "qualified").status, "qualified");
   assert.throws(() => setFreelanceReviewStatus(job.id, "approved"), /while a job is in review/);
@@ -263,6 +264,21 @@ test("paused or killed units cannot start approved proposals and can resume afte
     await assert.rejects(() => executeApprovedProposal(proposal.id, executor), /not approved/);
     assert.equal(calls, 1);
   }
+});
+
+test("a proposal cannot be approved after its unit is archived", () => {
+  resetDatabaseForTests();
+  setUnitStatus("data", "active", "synthetic approval fixture setup");
+  const proposal = createProposal({ unitId: "data", actionType: "create_artifact", riskClass: "local_artifact", target: { report: "archive-approval-fixture" }, payload: {}, expectedResult: "create synthetic artifact", evidenceRefs: ["fixture:archive-approval"], idempotencyKey: "archive-approval-fixture" });
+  setUnitStatus("data", "archived", "synthetic archive before approval");
+  const approvalsBefore = getDatabase().prepare("SELECT * FROM approvals ORDER BY id").all();
+  const eventsBefore = getDatabase().prepare("SELECT * FROM events ORDER BY id").all();
+  assert.throws(() => approveProposal(proposal.id, "owner", "synthetic approval", proposal.proposalHash), /unit data is archived/);
+  assert.deepEqual(getProposal(proposal.id)?.status, "pending_approval");
+  assert.deepEqual(getDatabase().prepare("SELECT * FROM approvals ORDER BY id").all(), approvalsBefore);
+  assert.deepEqual(getDatabase().prepare("SELECT * FROM events ORDER BY id").all(), eventsBefore);
+  setUnitStatus("data", "active", "synthetic explicit reactivation");
+  assert.equal(approveProposal(proposal.id, "owner", "synthetic approval", proposal.proposalHash).status, "approved");
 });
 
 test.after(() => {

@@ -1,10 +1,27 @@
-# Revenue Pipeline v1
+# Revenue Pipeline v2 — Crypto Intelligence + Authorized Security
 
-The pipeline records and ranks revenue hypotheses across all nine operating
-units. It is intentionally separate from freelance jobs and proposals, API
-meter events, paper positions/P&L, and accounting earnings. A pipeline row or
-posted bounty amount is never recognized as revenue or as a probability of
-being paid.
+The current portfolio focus is documented in
+[`PORTFOLIO-FOCUS.md`](PORTFOLIO-FOCUS.md): crypto intelligence and explicitly
+authorized security research, with Payments and Kernel as shared infrastructure
+and Markets limited to paper-only research. Freelance, Growth, Labs, and
+Treasury are archived from the active portfolio; see
+[`ARCHIVE-INDEX.md`](ARCHIVE-INDEX.md).
+
+The v2 runner creates and ranks opportunities only for `data` and `security`.
+It does not produce current opportunities for archived units, shared
+infrastructure, or Markets. Market quotes and the separate paper-spot signal
+are bounded research context only, not a revenue lane, buyer-demand proof,
+expected return, or booked earning.
+
+V2 writes to separate `revenue-pipeline-crypto-security-v2-runs` and
+`revenue-pipeline-crypto-security-v2-opportunities` collections. The V1
+`revenue-pipeline-runs-v1` and
+`revenue-pipeline-opportunities-v1` collections are preserved read-only for
+history; V2 neither updates nor uses those rows to select actions. Pipeline
+hypotheses also remain separate from freelance jobs and proposals, API meter
+events, paper positions/P&L, and accounting earnings. A pipeline row or posted
+bounty amount is never recognized as revenue or as a probability of being
+paid.
 
 ## Evidence and policy
 
@@ -38,6 +55,16 @@ being paid.
   with its evidence and authorization, immediately before local artifact
   creation. A missing or stale source or a contradictory receipt causes a
   skip.
+- The one-time unit migration archives `freelance`, `growth`, `labs`, and
+  `treasury`; existing active/incubating units receive an audited lifecycle
+  event for the transition. Fresh manifests also default these units to
+  archived. Historical data and unit identifiers remain available, while
+  archived status blocks operational actions until separate audited
+  reactivation. New Growth drafts/approvals, Labs proposals/evaluation, and
+  local proposal approvals are status-gated; historical records remain
+  readable. The existing paid Treasury quote remains as a read-only
+  compatibility route, is not promoted as a current offer, and cannot move
+  funds or earn yield.
 
 The runner records the input snapshot SHA-256, unit opportunities, evidence
 freshness, pricing hypotheses, known and unknown costs, owner input, policy
@@ -62,11 +89,24 @@ and does not fetch sources or create a second artifact. A run that remains in
 `running` after a process interruption is treated as reserved for that day;
 the next daily key is eligible on the next local date.
 
+The default proposal cycle is limited to the focused units:
+
+```bash
+npm run cycle -- --once
+```
+
+That default selects only `data` and `security`. The separate one-shot
+autonomy workflow can create a local crypto/security assessment and include a
+bounded paper-spot shadow observation. It no longer creates a website-update
+preview or a yield quote/shadow decision. The spot observation cannot create a
+position, transaction, or revenue record; see
+[`PORTFOLIO-FOCUS.md`](PORTFOLIO-FOCUS.md).
+
 The daily timer uses Europe/Amsterdam civil time (including daylight-saving
 changes), a SQLite-backed job lock, and a persisted per-day key. It runs inside
 the existing Railway web-app process, not a separate cron service. Enable it
-only after deploying and verifying the read-only Revenue view at
-`/admin/#revenue`:
+only after deploying and verifying the authenticated Crypto Intelligence and
+Authorized Security views at `/admin/#crypto` and `/admin/#security`:
 
 ```text
 REVENUE_PIPELINE_SCHEDULE_ENABLED=1

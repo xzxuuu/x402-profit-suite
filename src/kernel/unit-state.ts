@@ -3,7 +3,7 @@ import { getDatabase, withWriteTransaction } from "./database.js";
 import { assertUnitId } from "./units.js";
 import type { UnitManifest, UnitStatus } from "./types.js";
 
-const UNIT_STATUSES = new Set<UnitStatus>(["active", "incubating", "paused", "killed"]);
+const UNIT_STATUSES = new Set<UnitStatus>(["active", "incubating", "paused", "archived", "killed"]);
 
 function parseRow(row: any): UnitManifest {
   const id = assertUnitId(row.id);
@@ -34,7 +34,7 @@ export function getUnitState(rawId: string): UnitManifest {
 
 export function assertUnitOperational(rawId: string): UnitManifest {
   const unit = getUnitState(rawId);
-  if (unit.status === "paused" || unit.status === "killed") throw new Error(`unit ${unit.id} is ${unit.status}`);
+  if (unit.status === "paused" || unit.status === "archived" || unit.status === "killed") throw new Error(`unit ${unit.id} is ${unit.status}`);
   return unit;
 }
 
@@ -42,7 +42,7 @@ export function setUnitStatus(rawId: string, status: UnitStatus, reason = "opera
   const id = assertUnitId(rawId);
   if (!UNIT_STATUSES.has(status)) throw new Error("unit status is invalid");
   if (!reason || reason.length > 1_000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(reason)) throw new Error("unit status reason is invalid");
-  if (id === "kernel" && status !== "active") throw new Error("kernel unit cannot be paused, incubated, or killed");
+  if (id === "kernel" && status !== "active") throw new Error("kernel unit cannot be paused, archived, incubated, or killed");
   return withWriteTransaction((db) => {
     const row = db.prepare("SELECT id, name, mandate, status, default_risk, capabilities_json, budget_micros, kill_criteria, policy_version FROM units WHERE id=?").get(id);
     if (!row) throw new Error(`unit not found: ${id}`);

@@ -108,12 +108,16 @@
           queue.append(element("p", "muted", "Inspect the local queue with npm run receipts -- list. Classification is local, explicitly confirmed, and does not create a payment or accounting entry. This page has no approval action."));
         }
       }
-      function opportunityPipeline(value) {
-        const mode = byId("revenue-opportunity-mode");
-        const summary = byId("revenue-opportunity-summary");
-        const cards = byId("revenue-opportunity-cards");
-        const history = byId("revenue-opportunity-runs");
+      function opportunityPipeline(value, scope = "revenue", unitIds = null) {
+        const mode = byId(`${scope}-opportunity-mode`);
+        const summary = byId(`${scope}-opportunity-summary`);
+        const cards = byId(`${scope}-opportunity-cards`);
+        const history = byId(`${scope}-opportunity-runs`);
+        const legacy = byId("revenue-legacy-v1");
         if (mode) mode.textContent = String(value?.enabled ? "Daily scan enabled" : "Daily scan disabled");
+        if (legacy) legacy.textContent = value?.legacyV1?.readOnly
+          ? `Archived V1 collections · ${Number.isSafeInteger(value.legacyV1.runs) ? value.legacyV1.runs : "—"} runs · ${Number.isSafeInteger(value.legacyV1.opportunities) ? value.legacyV1.opportunities : "—"} opportunities · read-only`
+          : "Archived V1 collection counts unavailable.";
         if (summary) {
           summary.replaceChildren();
           if (!value) summary.append(element("p", "empty", "Opportunity pipeline unavailable."));
@@ -132,8 +136,9 @@
         }
         if (cards) {
           cards.replaceChildren();
-          if (!value?.opportunities?.length) cards.append(element("p", "empty", "No opportunity snapshots recorded yet."));
-          for (const item of value?.opportunities || []) {
+          const opportunities = (value?.opportunities || []).filter(item => !unitIds || unitIds.includes(item.unitId));
+          if (!opportunities.length) cards.append(element("p", "empty", scope === "crypto" ? "No crypto-intelligence opportunity snapshot recorded yet." : scope === "security" ? "No authorized-security opportunity snapshot recorded yet." : "No opportunity snapshots recorded yet."));
+          for (const item of opportunities) {
             const card = element("article", "opportunity-card");
             const head = element("div", "opportunity-head");
             const title = element("div", "opportunity-title");
@@ -187,13 +192,18 @@
           books("workflow-values", revenue?.freelance || [], "status", "jobs");
           products();
           receipts(revenue);
-          opportunityPipeline(pipeline);
+          opportunityPipeline(pipeline, "revenue");
+        },
+        updateFocus(pipeline) {
+          opportunityPipeline(pipeline, "crypto", ["data"]);
+          opportunityPipeline(pipeline, "security", ["security"]);
         },
         clear(message) {
           snapshot = null;
           for (const id of ["revenue", "workflow-values", "product-performance", "receipt-classifications", "reviewed-evidence", "receipt-review-queue"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          if (byId("revenue-legacy-v1")) byId("revenue-legacy-v1").textContent = message;
           if (byId("revenue-opportunity-mode")) byId("revenue-opportunity-mode").textContent = "";
-          for (const id of ["revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          for (const id of ["revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "crypto-opportunity-mode", "crypto-opportunity-summary", "crypto-opportunity-cards", "crypto-opportunity-runs", "security-opportunity-mode", "security-opportunity-summary", "security-opportunity-cards", "security-opportunity-runs"]) byId(id)?.replaceChildren(element("p", "empty", message));
         },
       };
     },

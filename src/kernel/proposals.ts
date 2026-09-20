@@ -177,6 +177,7 @@ export function approveProposal(id: string, approver = "owner", reason = "approv
   return withWriteTransaction((db) => {
     let row = getRowIn(db, id);
     if (!row) throw new Error(`proposal not found: ${id}`);
+    assertUnitOperational(row.unit_id);
     row = expireIfNeeded(db, row);
     if (expectedHash !== undefined && expectedHash !== row.proposal_hash) throw new Error("proposal hash mismatch");
     if (row.status === "approved") return parseRow(row);

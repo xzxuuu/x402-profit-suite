@@ -89,7 +89,7 @@ test("ranking is deterministic, follows the documented factor order, ties by off
   assert.deepEqual(input.map((item) => item.offerKey), ["z-last", "b-first", "a-tie", "blocked"]);
 });
 
-test("missing buyer evidence records all nine units and skips without creating artifacts or accounting changes", async () => {
+test("missing buyer evidence records only Crypto Intelligence and Authorized Security and skips without accounting changes", async () => {
   resetDatabaseForTests();
   const db = getDatabase();
   db.prepare("INSERT INTO meter_events(id,ts,route,network,amount_micros,ok,ms,ref) VALUES ('meter-only',?,'GET /api/signal-pack','eip155:8453',50000,1,12,'')").run(now.toISOString());
@@ -106,16 +106,17 @@ test("missing buyer evidence records all nine units and skips without creating a
   const run = await runRevenuePipeline(`scheduled:${day}`, { now: nowFn, marketReader: async () => { reads++; return freshMarket; }, artifact: fakeArtifact(writes) });
   assert.equal(run.status, "skipped");
   assert.equal(run.policyVerdict, "skip");
-  assert.equal(run.opportunityCount, 9);
+  assert.equal(run.scope, "crypto-security-v2");
+  assert.equal(run.opportunityCount, 2);
   assert.match(run.inputSha256 ?? "", /^[a-f0-9]{64}$/);
   assert.equal(reads, 1);
   assert.equal(writes.length, 0);
   const options = latestRevenuePipelineOpportunities(db);
-  assert.equal(options.length, 9);
+  assert.equal(options.length, 2);
+  assert.deepEqual([...new Set(options.map((item) => item.unitId))].sort(), ["data", "security"]);
   assert.equal(options.find((item) => item.unitId === "data")?.status, "insufficient_data");
   assert.equal(options.find((item) => item.unitId === "data")?.evidence.find((item) => item.label === "Buyer receipts")?.freshness, "missing");
-  assert.equal(options.find((item) => item.unitId === "markets")?.status, "ineligible");
-  assert.match(options.find((item) => item.unitId === "markets")?.statusReason ?? "", /Paper trading is not an operating-revenue plan/);
+  assert.equal(options.some((item) => ["payments", "markets", "treasury", "growth", "freelance", "labs", "kernel"].includes(item.unitId)), false);
   assert.deepEqual({
     earns: db.prepare("SELECT COUNT(*) AS n FROM earns").get(),
     trades: db.prepare("SELECT COUNT(*) AS n FROM trades").get(),
@@ -138,7 +139,7 @@ test("fresh independently reviewed external receipt enables at most one local ar
   const run = await runRevenuePipeline(`scheduled:${day}`, deps);
   assert.equal(run.status, "completed");
   assert.equal(run.policyVerdict, "eligible");
-  assert.equal(run.opportunityCount, 9);
+  assert.equal(run.opportunityCount, 2);
   assert.equal(run.artifact?.kind, "revenue-next-action");
   assert.equal(run.selectedOpportunityId?.split(":")[1], "data");
   assert.equal(writes.length, 1);
@@ -160,7 +161,7 @@ test("fresh independently reviewed external receipt enables at most one local ar
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get() as { n: number }).n, 2);
 });
 
-test("validated Treasury demand permits only a local information brief, never fund movement", async () => {
+test("Treasury receipts remain historical and cannot re-enter the focused opportunity pipeline", async () => {
   resetDatabaseForTests();
   addReceipt({ unit: "treasury" });
   const db = getDatabase();
@@ -172,10 +173,11 @@ test("validated Treasury demand permits only a local information brief, never fu
   };
   const writes: Array<{ unit: string; kind: string; content: string }> = [];
   const run = await runRevenuePipeline(`scheduled:${day}`, { now: nowFn, marketReader, artifact: fakeArtifact(writes) });
-  assert.equal(run.status, "completed");
-  assert.equal(run.selectedOpportunityId?.split(":")[1], "treasury");
-  assert.equal(writes[0].unit, "treasury");
-  assert.match(writes[0].content, /read-only information/);
+  assert.equal(run.status, "skipped");
+  assert.equal(run.opportunityCount, 2);
+  assert.equal(run.selectedOpportunityId, null);
+  assert.equal(writes.length, 0);
+  assert.equal(latestRevenuePipelineOpportunities(db).some((item) => item.unitId === "treasury"), false);
   assert.deepEqual({
     earns: (db.prepare("SELECT COUNT(*) AS n FROM earns").get() as { n: number }).n,
     spends: (db.prepare("SELECT COUNT(*) AS n FROM spends").get() as { n: number }).n,
@@ -199,8 +201,7 @@ test("stale and conflicting receipt evidence fail closed; paused units remain in
   run = await runRevenuePipeline(`scheduled:${day}`, { now: nowFn, marketReader: async () => staleMarket });
   assert.equal(run.status, "skipped");
   assert.equal(latestRevenuePipelineOpportunities().find((item) => item.unitId === "data")?.evidence.find((item) => item.label === "Public market snapshot")?.freshness, "stale");
-  assert.equal(latestRevenuePipelineOpportunities().find((item) => item.unitId === "growth")?.status, "insufficient_data");
-  assert.equal(latestRevenuePipelineOpportunities().find((item) => item.unitId === "labs")?.status, "insufficient_data");
+  assert.deepEqual([...new Set(latestRevenuePipelineOpportunities().map((item) => item.unitId))].sort(), ["data", "security"]);
 
   resetDatabaseForTests();
   const { earnId, payload } = addReceipt();
@@ -233,7 +234,7 @@ test("active security authorization alone is insufficient without a current sour
   assert.equal(security.status, "insufficient_data");
   assert.equal(security.evidence.find((item) => item.label === "Authorized scopes")?.freshness, "fresh");
   assert.equal(security.evidence.find((item) => item.label === "Source-listed reward")?.freshness, "missing");
-  assert.match(security.statusReason, /bounty feed is unavailable/);
+  assert.match(security.statusReason, /public listing feed is unavailable/);
   assert.doesNotMatch(JSON.stringify((await import("../src/control/overview.js")).workspaceOverview({ remote: true }).revenuePipeline), /exact authorization fixture|repo\/project|scope-1/);
 });
 
@@ -250,7 +251,7 @@ test("TaskBounty lead becomes eligible only with current explicit terms and an e
   assert.equal(run.selectedOpportunityId?.split(":")[1], "security");
   assert.equal(writes.length, 1);
   assert.equal(writes[0].unit, "security");
-  assert.match(writes[0].content, /TaskBounty.*bounty_cents/);
+  assert.match(writes[0].content, /bounty_cents/);
   assert.match(writes[0].content, /https:\/\/www\.task-bounty\.com\/api\/v1\/tasks/);
   assert.match(writes[0].content, /https:\/\/github.com\/example\/contracts\/issues\/42/);
   assert.match(writes[0].content, /no target access|no target requests|do not access or test/i);
@@ -327,9 +328,13 @@ test("failed artifact creation and an interrupted reservation are never retried 
     .run(reserved.runKey, JSON.stringify(reserved), now.toISOString());
   let restartedReads = 0;
   const interrupted = await runRevenuePipeline(reserved.runKey, { now: nowFn, marketReader: async () => { restartedReads++; return freshMarket; } });
-  assert.equal(interrupted.id, reserved.id);
-  assert.equal(interrupted.status, "running");
-  assert.equal(restartedReads, 0);
+  assert.notEqual(interrupted.id, reserved.id);
+  assert.equal(interrupted.status, "skipped");
+  assert.equal(restartedReads, 1);
+  assert.equal(listRevenuePipelineRuns().length, 1);
+  const legacyOverview = (await import("../src/kernel/revenue-pipeline.js")).revenuePipelineOverview();
+  assert.equal(legacyOverview.legacyV1.readOnly, true);
+  assert.equal(legacyOverview.legacyV1.runs, 1);
 });
 
 test("database lock serializes scans and scheduler is default-off", async () => {

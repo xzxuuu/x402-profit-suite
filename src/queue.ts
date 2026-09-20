@@ -1,5 +1,6 @@
 import { listRecords, newRecordId, putRecord, updateRecord } from "./kernel/records.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
+import { assertUnitOperational } from "./kernel/unit-state.js";
 
 // Growth approval queue. Runtime state is stored in the kernel; external
 // posting remains a separately allowlisted, human-approved connector.
@@ -15,6 +16,7 @@ export function loadQueue(): QueuedPost[] {
 async function main() {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "propose") {
+    assertUnitOperational("growth");
     const [channel, ...textParts] = a;
     const text = textParts.join(" ");
     if (!channel || !text) throw new Error("usage: propose <x|farcaster|blog> <text...>");
@@ -30,6 +32,7 @@ async function main() {
     for (const p of posts) console.log(`${p.status.toUpperCase()} ${p.id} [${p.channel}] :: ${p.text.slice(0, 90)}`);
     if (!posts.length) console.log("(queue empty)");
   } else if (cmd === "approve") {
+    assertUnitOperational("growth");
     const id = a[0];
     const post = loadQueue().find((p) => p.id === id && p.status === "pending");
     if (!post) throw new Error(`no pending post ${id}`);

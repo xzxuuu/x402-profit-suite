@@ -3,11 +3,11 @@ import { getUnitState, listUnitStates, setUnitStatus } from "./kernel/unit-state
 import type { UnitStatus } from "./kernel/types.js";
 import { safeErrorMessage } from "./kernel/log-safe.js";
 
-const STATUSES = new Set<UnitStatus>(["active", "incubating", "paused", "killed"]);
+const STATUSES = new Set<UnitStatus>(["active", "incubating", "paused", "archived", "killed"]);
 const args = process.argv.slice(2);
 
 function usage(): never {
-  throw new Error("usage: npm run units -- list | show <unit> | set <unit> <active|incubating|paused|killed> --write-mode --confirm [--reason <text>]");
+  throw new Error("usage: npm run units -- list | show <unit> | set <unit> <active|incubating|paused|archived|killed> --write-mode --confirm [--reason <text>]");
 }
 
 function hasFlag(flag: string): boolean {

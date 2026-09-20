@@ -15,7 +15,8 @@
   const activityView = globalThis.BHActivity?.create({ byId, element, human });
   const systemView = globalThis.BHSystem?.create({ byId, element, human, day });
   let refreshing = false;
-  const viewNames = { overview: "Overview", portfolio: "Portfolio", revenue: "Revenue", work: "Work", activity: "Activity", evidence: "Evidence", system: "System" };
+  const viewNames = { overview: "Overview", crypto: "Crypto Intelligence", security: "Authorized Security", archive: "Archive", portfolio: "Portfolio · Archive", revenue: "Revenue History", work: "Workflows · Archive", activity: "Activity · Archive", evidence: "Evidence · Archive", system: "System · Archive" };
+  const archiveViews = new Set(["portfolio", "revenue", "work", "activity", "evidence", "system"]);
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
 
   function selectView(view, updateHash = true) {
@@ -25,7 +26,7 @@
     if (!Object.hasOwn(viewNames, view) || typeof document.querySelectorAll !== "function") return;
     for (const panel of document.querySelectorAll("[data-view]")) panel.hidden = panel.dataset.view !== view;
     for (const button of document.querySelectorAll("[data-view-target]")) {
-      const active = button.dataset.viewTarget === view;
+      const active = button.dataset.viewTarget === view || (button.dataset.viewTarget === "archive" && archiveViews.has(view));
       button.classList.toggle("active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     }
@@ -52,7 +53,7 @@
   const datasetPaths = { overview: "/workspace-api/overview", proposals: "/workspace-api/proposals" };
   let sessionLost = false;
   let actionsFresh = false;
-  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
+  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "crypto-opportunity-mode", "crypto-opportunity-summary", "crypto-opportunity-cards", "crypto-opportunity-runs", "security-opportunity-mode", "security-opportunity-summary", "security-opportunity-cards", "security-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
   function unavailable(dataset, message) {
     workView?.setAvailable(dataset, false);
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
@@ -141,6 +142,7 @@
     }
     systemView?.update(value);
     revenueView?.update(value.revenue, value.paymentMetrics, value.revenuePipeline);
+    revenueView?.updateFocus?.(value.revenuePipeline);
     const work = byId("work-list");
     if (work) {
       work.replaceChildren();

@@ -6,9 +6,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { getDatabase, resetDatabaseForTests, closeDatabaseForTests } from "../src/kernel/database.js";
 import { createFreelanceJob, setFreelanceArtifacts, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
+import { setUnitStatus } from "../src/kernel/unit-state.js";
 
 test("artifact replacement preserves state, invalidates review, and audits once", () => {
   resetDatabaseForTests();
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   const job = createFreelanceJob({ platform: "synthetic", title: "fixture", scope: "fixture", acceptanceCriteria: ["fixture"], amountMicros: 1, currency: "USD" });
   for (const status of ["qualified", "proposal", "accepted", "in_progress", "review"] as const) transitionFreelanceJob(job.id, status);
   setFreelanceReviewStatus(job.id, "approved");
@@ -45,6 +47,11 @@ test("artifact CLI rejects unconfirmed or ambiguous commands before creating a d
       assert.equal(existsSync(db), false);
     }
     const run = (args: string[]) => spawnSync(process.execPath, ["--import", "tsx", "src/cli-freelance.ts", ...args], { env: { ...process.env, NODE_ENV: "test", HOLDCO_DB_PATH: db }, encoding: "utf8" });
+    const archived = run(["add", "synthetic", "fixture", "1", "fixture", "fixture"]);
+    assert.equal(archived.status, 1);
+    assert.match(archived.stderr, /unit freelance is archived/);
+    const activated = spawnSync(process.execPath, ["--import", "tsx", "src/cli-units.ts", "set", "freelance", "active", "--write-mode", "--confirm"], { env: { ...process.env, NODE_ENV: "test", HOLDCO_DB_PATH: db }, encoding: "utf8" });
+    assert.equal(activated.status, 0);
     const added = run(["add", "synthetic", "fixture", "1", "fixture", "fixture"]);
     assert.equal(added.status, 0);
     const id = /created (job-[\w-]+)/.exec(added.stdout)?.[1];

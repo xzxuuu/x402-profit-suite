@@ -1,4 +1,4 @@
-# Being Human Holdings ⊙
+# Being Human ⊙
 
 The approved single-domain layout uses `https://bh.dev/` for the public company
 site, `https://bh.dev/api/...` for the existing paid services, and
@@ -7,32 +7,26 @@ hands authentication to Cloudflare Access; private workspace data remains under
 `/workspace-api/*`. See
 [private workspace rollout](docs/PRIVATE-WORKSPACE.md) for cutover requirements.
 
-Revenue-first operating system around a single transactional kernel. The live
-public surface remains the existing Base x402 API and its current prices. The
-private operating surface is divided into Overview, Portfolio, Revenue, Work,
-Governance, Evidence, and System views. It records proposals, approvals,
-artifacts, metering, and double-entry accounting in SQLite. The Portfolio view
-keeps cash books separate by currency, shows unit envelopes as planning
-ceilings, measures recorded revenue concentration, and derives review prompts
-for each unit without authorizing spend or changing lifecycle state. An
-append-only quarterly review binds each unit thesis and milestone to a captured
-evidence snapshot and next review date. Milestones close with one immutable
-achieved, missed, or superseded outcome; achieved claims require an evidence
-reference and outcomes remain advisory.
-The read-only governance-debt queue separates overdue open milestones, next
-reviews due after achieved outcomes, missed or superseded follow-ups, and units
-never reviewed. Older unresolved milestones remain visible after a newer review.
-Shipped increments are summarized in the private workspace and the versioned
-[build notes](docs/BUILD-NOTES.md).
+Crypto intelligence and explicitly authorized security research are the active
+focus. The existing Base x402 routes and shared accounting, evidence, policy,
+and audit systems remain supporting infrastructure. The private workspace
+opens on Overview, Crypto Intelligence, and Authorized Security; earlier
+portfolio, revenue, work, and system views are retained in Archive for
+historical review. Freelance acquisition, growth campaigns, general Labs
+experiments, and Treasury/yield concepts are archived, not deleted. Paper
+markets remain bounded crypto research and are not an operating-revenue lane.
+See [the current portfolio focus](docs/PORTFOLIO-FOCUS.md) and
+[archive index](docs/ARCHIVE-INDEX.md).
 
 The operating rule is:
 
 > Read → score → propose → human approval → narrowly execute → record evidence.
 
-The first 90 days focus on Base API usage, reviewed data/report deliverables,
-and freelance delivery. Markets, treasury, yield, Solana, and token-launch
-research are read-only or paper-only. There is no unattended financial
-execution, wallet custody, arbitrary-URL action connector, or public admin API.
+The next build increments prioritize source-linked crypto intelligence and
+authorized defensive security. Existing general-purpose APIs remain available
+without implying a new acquisition campaign. Markets stay paper-only. There is
+no unattended financial execution, wallet custody, arbitrary-URL action
+connector, or public admin API.
 
 ## Quickstart
 
@@ -62,7 +56,8 @@ The public routes and prices are unchanged:
 - `GET /api/readme-audit` — `$0.03`
 - `POST /api/summarize-batch` — `$0.10`
 - `GET /api/arb-scan` — `$0.05` (paper signal)
-- `GET /api/treasury-quote` — `$0.02` (read-only quote)
+- `GET /api/treasury-quote` — `$0.02` (legacy read-only compatibility route;
+  Treasury is archived and no deposits or yield execution are enabled)
 
 Production advertises Base mainnet only. Solana is not a public payment rail
 in this release.
@@ -202,25 +197,21 @@ no simulated or real trading profits are produced. See
 
 ## Unit map
 
-Local Algorand challenge preparation is documented in
+Earlier challenge and offer concepts are preserved for context; they are not
+active product priorities. Local Algorand challenge preparation is documented in
 [`docs/ALGORAND-CHALLENGE.md`](docs/ALGORAND-CHALLENGE.md). Its synthetic README
 report demo (`npx tsx src/challenge/demo.ts`) performs no network or payment
 operations. The challenge prototype is not connected to a public route.
 
-- `kernel` — policy, migrations, evidence, accounting, locks.
-- `payments` — Base x402 routes, meter/product reconciliation, settlement
+- `kernel` — shared policy, migrations, evidence, accounting, and locks.
+- `payments` — supporting Base x402 routes, meter/product reconciliation, settlement
   receipts.
-- `data` — versioned source-backed reports and artifacts.
-- `freelance` — lead → qualified → proposal → accepted → in progress → review
-  → delivered → paid → closed.
-- `growth` — drafts and attribution; external posts require a narrow connector
-  and human approval.
-- `security` — explicitly authorized defensive/bounty scopes only; no arbitrary
+- `data` — Crypto Intelligence: source-backed reports and artifacts.
+- `security` — Authorized Security: exact written scope only; no arbitrary
   scanning or offensive tooling.
-- `markets` — paper positions, paper fills, and paper P&L only.
-- `treasury` — reserve and read-only rate observations only.
-- `labs` — bounded experiments with hypothesis, invalidation, budget, and kill
-  criteria.
+- `markets` — bounded, paper-only crypto research; never live execution or revenue.
+- `freelance`, `growth`, `labs`, `treasury` — archived operating units. Historical
+  records remain readable; new work requires explicit audited reactivation.
 
 Model providers are optional and provider-neutral. The default deterministic
 mock is sufficient for local tests. Provider credentials come from the host

@@ -11,7 +11,7 @@ export const UNIT_IDS = [
 ] as const;
 
 export type UnitId = (typeof UNIT_IDS)[number];
-export type UnitStatus = "active" | "incubating" | "paused" | "killed";
+export type UnitStatus = "active" | "incubating" | "paused" | "archived" | "killed";
 export type RiskClass = "read_only" | "local_artifact" | "external_write" | "financial";
 export type ProposalStatus = "draft" | "pending_approval" | "approved" | "rejected" | "executing" | "completed" | "failed" | "expired";
 export type Decision = "approved" | "rejected";

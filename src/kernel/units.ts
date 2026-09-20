@@ -1,5 +1,19 @@
 import type { UnitId, UnitManifest } from "./types.js";
 
+/** Strategic classification is separate from historical UnitId compatibility. */
+export const FOCUS_UNIT_IDS = ["data", "markets", "security"] as const satisfies readonly UnitId[];
+export const OPPORTUNITY_UNIT_IDS = ["data", "security"] as const satisfies readonly UnitId[];
+export const SUPPORTING_UNIT_IDS = ["kernel", "payments"] as const satisfies readonly UnitId[];
+export const ARCHIVED_UNIT_IDS = ["freelance", "growth", "labs", "treasury"] as const satisfies readonly UnitId[];
+
+export function isFocusUnit(id: UnitId): boolean {
+  return (FOCUS_UNIT_IDS as readonly UnitId[]).includes(id);
+}
+
+export function isOpportunityUnit(id: UnitId): boolean {
+  return (OPPORTUNITY_UNIT_IDS as readonly UnitId[]).includes(id);
+}
+
 export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
   kernel: {
     id: "kernel",
@@ -15,7 +29,7 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
   payments: {
     id: "payments",
     name: "Payments",
-    mandate: "Base x402 seller services and settlement reconciliation.",
+    mandate: "Maintain existing Base x402 payment and settlement infrastructure; no separate growth initiative.",
     status: "active",
     defaultRisk: "read_only",
     capabilities: ["read_public_api", "reconcile_settlement", "meter"],
@@ -25,8 +39,8 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
   },
   data: {
     id: "data",
-    name: "Data",
-    mandate: "Versioned, source-backed data products and reports.",
+    name: "Crypto Intelligence",
+    mandate: "Source-linked crypto-market and protocol intelligence with explicit evidence limits.",
     status: "active",
     defaultRisk: "local_artifact",
     capabilities: ["read_allowlisted_sources", "create_artifact"],
@@ -38,7 +52,7 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
     id: "freelance",
     name: "Freelance",
     mandate: "Human-reviewed delivery of data and engineering work.",
-    status: "active",
+    status: "archived",
     defaultRisk: "external_write",
     capabilities: ["create_job", "create_artifact", "prepare_proposal"],
     budgetMicros: 0,
@@ -49,7 +63,7 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
     id: "growth",
     name: "Growth",
     mandate: "Approval-queue marketing and campaign attribution.",
-    status: "active",
+    status: "archived",
     defaultRisk: "external_write",
     capabilities: ["draft", "attribute", "publish_after_approval"],
     budgetMicros: 0,
@@ -58,8 +72,8 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
   },
   security: {
     id: "security",
-    name: "Security Research",
-    mandate: "Authorized defensive research, bug bounty triage, and disclosure.",
+    name: "Authorized Security",
+    mandate: "Defensive research and local triage only within exact, current written authorization.",
     status: "active",
     defaultRisk: "local_artifact",
     capabilities: ["read_authorized_target", "triage", "create_disclosure"],
@@ -69,8 +83,8 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
   },
   markets: {
     id: "markets",
-    name: "Markets",
-    mandate: "Paper-only market intelligence, hedging research, and experiments.",
+    name: "Crypto Markets (Paper)",
+    mandate: "Read-only crypto market observations and paper-only strategy research; no live trading.",
     status: "active",
     defaultRisk: "read_only",
     capabilities: ["read_market_data", "paper_position", "paper_pnl"],
@@ -82,7 +96,7 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
     id: "treasury",
     name: "Treasury",
     mandate: "Capital preservation, reserve coverage, and read-only yield quotes.",
-    status: "active",
+    status: "archived",
     defaultRisk: "read_only",
     capabilities: ["read_chain", "quote_yield", "reserve_coverage"],
     budgetMicros: 0,
@@ -93,7 +107,7 @@ export const UNIT_MANIFESTS: Record<UnitId, UnitManifest> = {
     id: "labs",
     name: "Labs",
     mandate: "Time-boxed experiments with explicit hypotheses and kill rules.",
-    status: "active",
+    status: "archived",
     defaultRisk: "local_artifact",
     capabilities: ["propose_experiment", "evaluate_experiment"],
     budgetMicros: 0,

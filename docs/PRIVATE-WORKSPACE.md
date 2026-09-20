@@ -80,8 +80,10 @@ an owner-controlled address is deliberately required as a second factor.
 
 ## Workspace navigation
 
-The admin has seven views: Overview, Portfolio, Revenue, Work, Activity, Evidence,
-and System. Overview attention links select the relevant unit or work record.
+The primary views are Overview, Crypto Intelligence, Authorized Security, and
+Archive. Previous Portfolio, Revenue, Work, Activity, Evidence, and System views
+remain reachable through Archive. Overview attention links select only current
+Crypto Intelligence or Authorized Security work.
 Within a selected Portfolio unit, supporting-record links open unit-filtered Audit,
 Autonomy, or Evidence views. These bookmarks survive a page reload:
 

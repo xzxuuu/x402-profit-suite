@@ -204,3 +204,9 @@
   .scorecard-grid,
   .doctrine-grid { grid-template-columns: 1fr; }
 }
+.archive-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.archive-links a { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; }
+.archive-links a:hover { border-color: var(--accent); }
+.archive-links strong { color: var(--accent); font: 13px/1.5 var(--mono); }
+.archive-links span { color: var(--muted); font-size: 11px; line-height: 1.6; }
+@media (max-width: 600px) { .archive-links { grid-template-columns: 1fr; } }

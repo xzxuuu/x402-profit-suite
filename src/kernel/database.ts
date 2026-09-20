@@ -5,7 +5,7 @@ import { importLegacyLedger, type LegacyLedger } from "./legacy.js";
 import { UNIT_MANIFESTS } from "./units.js";
 import type { UnitId } from "./types.js";
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 const DEFAULT_DB = path.resolve(process.cwd(), "data", "holdco.sqlite");
 const TEST_DB = ":memory:";
 let singleton: Database.Database | undefined;
@@ -362,6 +362,18 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX unit_effort_date_unit_idx ON unit_effort(work_date, unit_id);
     `,
   },
+  {
+    version: 8,
+    sql: `
+      INSERT OR IGNORE INTO events (id, unit_id, actor, action, idempotency_key, outcome, payload_json, evidence_json, created_at)
+      SELECT 'event-portfolio-focus-v1-' || id, id, 'system', 'unit_archived_by_portfolio_focus', 'portfolio-focus-v1:' || id, 'completed',
+        '{"unitId":"' || id || '","from":"' || status || '","to":"archived","reason":"Portfolio focus narrowed to crypto intelligence and authorized security; operational history is preserved."}',
+        '[]', strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      FROM units WHERE id IN ('freelance','growth','labs','treasury') AND status IN ('active','incubating');
+      UPDATE units SET status='archived', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id IN ('freelance','growth','labs','treasury') AND status IN ('active','incubating');
+    `,
+  },
 ];
 
 function dbPath(): string {
@@ -396,6 +408,7 @@ function seedUnits(db: Database.Database): void {
     });
   }
 }
+
 
 function applySchema(db: Database.Database): void {
   // The migration table itself is part of the immutable initial migration,

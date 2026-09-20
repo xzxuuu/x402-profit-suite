@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDatabase, withWriteTransaction } from "./database.js";
-import { assertUnitId } from "./units.js";
+import { assertUnitOperational } from "./unit-state.js";
 import { insertEarn } from "./accounting.js";
 import type { FreelanceJob } from "./types.js";
 
@@ -73,7 +73,8 @@ export function createFreelanceJob(input: CreateFreelanceJobInput): FreelanceJob
   if (artifactRefs.length > 50 || artifactRefs.some((value) => !/^[A-Za-z0-9:_./-]{1,240}$/.test(value))) throw new Error("job artifact references are invalid");
   const now = new Date().toISOString();
   const job: FreelanceJob = { id: input.id ?? `job-${crypto.randomUUID()}`, platform, title, status: "lead", scope, acceptanceCriteria: input.acceptanceCriteria, amountMicros: input.amountMicros, currency: input.currency, ...(input.dueAt ? { dueAt: input.dueAt } : {}), artifactRefs, reviewStatus: "pending", reconciliationStatus: "unreconciled", createdAt: now, updatedAt: now };
-  assertUnitId("freelance");
+  // Archived marketplace intake stays recoverable, but no new jobs enter it by default.
+  assertUnitOperational("freelance");
   return withWriteTransaction((db) => {
     db.prepare("INSERT INTO freelance_jobs(id, platform, title, status, scope, acceptance_json, amount_micros, currency, due_at, artifact_refs_json, review_status, reconciliation_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       job.id, job.platform, job.title, job.status, job.scope, JSON.stringify(job.acceptanceCriteria), job.amountMicros, job.currency, job.dueAt ?? null, JSON.stringify(job.artifactRefs), job.reviewStatus, job.reconciliationStatus, job.createdAt, job.updatedAt,

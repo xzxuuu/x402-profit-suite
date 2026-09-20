@@ -98,7 +98,7 @@ npm run ops                         # read-only
 npm run ops -- --write-mode        # local approval mode only
 npm run units -- list               # persisted unit status, read-only
 npm run units -- set data paused --write-mode --confirm --reason "..."
-npm run cycle -- --unit payments,data,freelance --once
+npm run cycle -- --once
 npm run proposals -- list
 npm run proposals -- expire
 npm run db:check
@@ -107,13 +107,14 @@ npm run reconcile -- base <base-transaction-hash>
 
 `cycle` stops at `pending_approval`. There is no scheduled external-write or
 financial loop. Approvals require the exact proposal hash, expiry checks, and
-idempotency keys. Markets and treasury remain paper/read-only, and external
-freelance, social, and bounty connectors are disabled until individually
-allowlisted and approved.
+idempotency keys. Markets remains paper-only research. Treasury is archived;
+its existing quote route is read-only compatibility only. External freelance,
+social, and bounty connectors remain disabled.
 
-The Revenue Pipeline is a separate deterministic local-evidence scan. Its
-09:00 Europe/Amsterdam in-process timer is default-off. Deploy and verify the
-read-only Revenue view before setting `REVENUE_PIPELINE_SCHEDULE_ENABLED=1`;
+The Revenue Pipeline is a deterministic local-evidence scan for Crypto
+Intelligence and Authorized Security. Its 09:00 Europe/Amsterdam in-process
+timer is default-off. Deploy and verify the read-only `/admin/#crypto` and
+`/admin/#security` views before setting `REVENUE_PIPELINE_SCHEDULE_ENABLED=1`;
 keep the Railway app at one replica while SQLite provides the daily key and
 lock. See [REVENUE-PIPELINE.md](./REVENUE-PIPELINE.md). Enabling this flag does
 not enable external writes, bounty submissions, publishing, spending, signing,
@@ -127,8 +128,9 @@ trading, or deposits.
 3. Confirm source hashes and the retained archive.
 4. Deploy with the Revenue Pipeline timer disabled.
 5. Recheck `/health`, `/pricing`, `/stats`, and the existing Base 402 flow.
-6. Verify the Cloudflare-protected `/admin/#revenue` view and its read-only
-   pipeline projection; confirm no balances, meters, routes, or prices changed.
+6. Verify the Cloudflare-protected `/admin/#crypto` and `/admin/#security` views
+   and their read-only pipeline projections; confirm no balances, meters,
+   routes, or prices changed.
 7. Enable the daily local-artifact scan only after those checks pass; confirm
    the service remains a single replica and inspect the first run record.
 8. Observe accounting and failed-write metrics. Enable any future external

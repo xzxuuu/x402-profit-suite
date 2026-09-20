@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
 import { createFreelanceJob, getFreelanceJob, reconcileFreelancePayment, setFreelanceReviewStatus, transitionFreelanceJob } from "../src/kernel/jobs.js";
+import { setUnitStatus } from "../src/kernel/unit-state.js";
 
 function paidJob(id: string, paymentRef: string) {
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   createFreelanceJob({ id, platform: "synthetic", title: "fixture", scope: "fixture", acceptanceCriteria: ["fixture"], amountMicros: 100_000_000, currency: "USD" });
   for (const status of ["qualified", "proposal", "accepted", "in_progress", "review"] as const) transitionFreelanceJob(id, status);
   setFreelanceReviewStatus(id, "approved");
@@ -47,6 +49,7 @@ test("overlapping job IDs cannot reconcile the same receipt twice", () => {
 
 test("unpaid abandoned leads can still close without earnings", () => {
   resetDatabaseForTests();
+  setUnitStatus("freelance", "active", "test fixture enables historical freelance workflow");
   createFreelanceJob({ id: "abandoned", platform: "synthetic", title: "fixture", scope: "fixture", acceptanceCriteria: ["fixture"], amountMicros: 1, currency: "USDC" });
   assert.equal(transitionFreelanceJob("abandoned", "closed").status, "closed");
   assert.deepEqual(getDatabase().prepare("SELECT COUNT(*) AS n FROM earns").get(), { n: 0 });

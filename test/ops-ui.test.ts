@@ -16,10 +16,10 @@ class Node {
 const content = (node: Node): string => node.textContent + node.children.map(content).join(" ");
 
 test("operator UI shows readable data, keeps evidence text-only, and clears stale content on failure", async () => {
-  const ids = Object.fromEntries(["summary", "workspace-boundaries", "revenue", "work-list", "units", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "envelope-total", "governance-debt-total", "governance-debt-counts", "governance-debt-items", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
+  const ids = Object.fromEntries(["summary", "workspace-boundaries", "revenue", "revenue-legacy-v1", "work-list", "units", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "envelope-total", "governance-debt-total", "governance-debt-counts", "governance-debt-items", "proposals", "approved", "refresh", "mode", "sync"].map(id => [id, new Node()]));
   let fail = false;
   const overview = { writeMode: false, revenue: { traffic: { requests: 8, successful: 2 }, earnings: [{ source: "seller", amount: "0.030001", currency: "USDC", count: 1 }], freelance: [] }, portfolio: { capital: { cashBooks: [{ currency: "USDC", balance: "99.000000" }], totalPlanningEnvelopeUsdc: "100.000000", envelopes: [{ name: "Payments", envelopeUsdc: "35.000000", portfolioSharePct: 35, spentUsdc: "1.000000", utilizationPct: 2.85, remainingUsdc: "34.000000", overEnvelope: false }], doctrine: [{ name: "Proof before scale", rule: "Use paid evidence." }] }, concentration: [{ currency: "USDC", totalRecorded: "0.030001", sourceCount: 1, topSource: "seller", topSharePct: 100, band: "concentrated" }], scorecards: [{ name: "Payments", role: "core", status: "active", signal: "compound", rationale: "Recorded earnings exist.", evidence: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 }, review: { period: "2026-Q3", decision: "increase_attention", thesis: "Small APIs can win", milestone: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", state: "scheduled" } }] }, workspaceBoundaries: [{ label: "Financial execution", state: "Disabled", detail: "No transfers or trading.", tone: "guarded" }], freelanceNext: [{ id: "fixture", action: "obtain human review", status: "review", overdue: true, dueAt: "2026-01-01" }], units: [{ id: "data", name: "Data", mandate: "Fixture", status: "paused", defaultRisk: "low" }], paymentMetrics: [{ productName: "<img onerror=fixture>", route: "GET /api/fixture", price: "$0.02", calls: 4, successes: 1, completionPct: 25, meteredValueUsdc: "0.020000" }], recentEvents: [{ unitId: "data", actor: "owner", action: "<script>approved</script>", outcome: "completed", createdAt: "2026-01-01T00:00:00Z" }], artifactSummaries: [{ unitId: "data", kind: "<script>report</script>", sha256: "a".repeat(64), schemaVersion: "report-v1", createdAt: "2026-01-01T00:00:00Z", retention: "active", path: "private-path", metadata: "private-metadata" }], buildNotes: [{ shippedAt: "2026-09-14", commit: "abcdef0", title: "<script>fixture</script>", summary: "Reviewable release", areas: ["workspace"] }] };
-  (overview as any).revenuePipeline = { enabled: false, timezone: "Europe/Amsterdam", schedule: "Daily local-only", latestRun: { status: "skipped", scheduledDay: "2026-09-20", timezone: "Europe/Amsterdam", policyVerdict: "skip", reason: "Demand not verified.", opportunityCount: 9, artifactCreated: false, inputSha256: "c".repeat(64) }, opportunities: [{ rank: 1, unitId: "data", offerKey: "market-intelligence", buyerHypothesis: "Research buyers", offerHypothesis: "<script>no execution</script>", status: "insufficient_data", freshness: "missing", statusReason: "External receipt required.", pricingHypothesis: "Price unvalidated.", artifactAvailable: false, evidence: [], ownerInputNeeded: ["Confirm buyer."], knownCosts: ["No external spend."], unknownCosts: ["Owner time."], policyGates: [{ label: "Paid demand", state: "unknown", reason: "Missing evidence." }], rankFactors: { timeToCashDays: null, deliveryReadiness: 1, repeatability: "unproven", effortHours: null, knownCosts: "unknown", risk: "medium" } }], recentRuns: [{ status: "skipped", scheduledDay: "2026-09-20", policyVerdict: "skip", opportunityCount: 9, artifactCreated: false, modelUsed: false, reason: "Demand not verified.", inputSha256: "d".repeat(64) }], accountingSeparation: "Not recognized revenue.", externalEffects: {} };
+  (overview as any).revenuePipeline = { enabled: false, timezone: "Europe/Amsterdam", schedule: "Daily local-only", latestRun: { status: "skipped", scheduledDay: "2026-09-20", timezone: "Europe/Amsterdam", policyVerdict: "skip", reason: "Demand not verified.", opportunityCount: 2, artifactCreated: false, inputSha256: "c".repeat(64) }, opportunities: [{ rank: 1, unitId: "data", offerKey: "market-intelligence", buyerHypothesis: "Research buyers", offerHypothesis: "<script>no execution</script>", status: "insufficient_data", freshness: "missing", statusReason: "External receipt required.", pricingHypothesis: "Price unvalidated.", artifactAvailable: false, evidence: [], ownerInputNeeded: ["Confirm buyer."], knownCosts: ["No external spend."], unknownCosts: ["Owner time."], policyGates: [{ label: "Paid demand", state: "unknown", reason: "Missing evidence." }], rankFactors: { timeToCashDays: null, deliveryReadiness: 1, repeatability: "unproven", effortHours: null, knownCosts: "unknown", risk: "medium" } }], recentRuns: [{ status: "skipped", scheduledDay: "2026-09-20", policyVerdict: "skip", opportunityCount: 2, artifactCreated: false, modelUsed: false, reason: "Demand not verified.", inputSha256: "d".repeat(64) }], legacyV1: { readOnly: true, runs: 8, opportunities: 24 }, accountingSeparation: "Not recognized revenue.", externalEffects: {} };
   overview.portfolio.scorecards.push({ name: "Data", role: "core", status: "active", signal: "hold", rationale: "The latest milestone was missed.", evidence: { earnRecords: 0, completedProposals: 0, activeArtifacts: 1, openWork: 0, successfulRequests: 0 }, review: { period: "2026-Q3", decision: "continue", thesis: "Reports can sell", milestone: "One paid report", nextReviewAt: "2026-12-15T00:00:00.000Z", state: "missed", outcome: { status: "missed", note: "No paid report", evidenceCount: 0, recordedAt: "2026-12-14T00:00:00.000Z" } } } as any);
   (overview.portfolio as any).governanceDebt = { total: 2, counts: { overdueOutcomes: 1, dueReviews: 0, followUps: 1, unreviewedUnits: 0 }, items: [{ unitName: "Payments", unitStatus: "active", kind: "overdue_outcome", period: "2026-Q2", dueAt: "2026-08-01T00:00:00.000Z", daysOverdue: 49 }, { unitName: "Data", unitStatus: "active", kind: "follow_up", period: "2026-Q3", dueAt: null, daysOverdue: null }] };
   (overview.portfolio as any).decisionBriefs = [{ unitName: "Payments", status: "active", prompt: "investigate", reason: "Check paid proof.", budget: { spentUsdc: "1.000000", envelopeUsdc: "35.000000", overEnvelope: false }, sinceReview: { period: "2026-Q3", delta: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 } }, currentMilestone: { description: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", outcome: null }, proofFor: ["One recorded earning."], proofAgainst: [], missingEvidence: ["Repeatability unproven."], ownerDecision: "continue" }];
@@ -52,7 +52,8 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["capital-books"]), /99 USDC/);
   assert.match(content(ids["revenue-concentration"]), /100% from Seller.*Concentrated/);
   assert.match(content(ids["revenue-opportunity-mode"]), /Daily scan disabled/);
-  assert.match(content(ids["revenue-opportunity-summary"]), /2026-09-20.*9 unit opportunities.*Demand not verified/);
+  assert.match(content(ids["revenue-opportunity-summary"]), /2026-09-20.*2 unit opportunities.*Demand not verified/);
+  assert.match(content(ids["revenue-legacy-v1"]), /8 runs.*24 opportunities.*read-only/);
   assert.match(content(ids["revenue-opportunity-cards"]), /Market intelligence.*<script>no execution<\/script>.*External receipt required.*Confirm buyer/);
   assert.match(content(ids["capital-envelopes"]), /Planning envelope.*1 \/ 35 USDC.*2.85% used/);
   assert.match(content(ids["capital-doctrine"]), /Proof before scale.*Use paid evidence/);
@@ -84,21 +85,24 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.equal(ids.refresh.disabled, false);
 });
 
-test("operator workspace defines seven focused navigation views", () => {
+test("operator workspace puts crypto and authorized security first and keeps legacy views in the archive", () => {
   const html = readFileSync("public/ops/index.html", "utf8");
   const source = readFileSync("public/ops/ops.js", "utf8");
-  for (const view of ["overview", "portfolio", "revenue", "work", "activity", "evidence", "system"]) {
-    assert.match(html, new RegExp('data-view="' + view + '"'));
-    assert.match(html, new RegExp('data-view-target="' + view + '"'));
-  }
+  for (const view of ["overview", "crypto", "security", "archive"]) assert.match(html, new RegExp('data-view-target="' + view + '"'));
+  for (const view of ["overview", "crypto", "security", "archive", "portfolio", "revenue", "work", "activity", "evidence", "system"]) assert.match(html, new RegExp('data-view="' + view + '"'));
+  for (const legacy of ["portfolio", "revenue", "work", "activity", "evidence", "system"]) assert.match(html, new RegExp('href="#' + legacy + '"'));
+  assert.match(html, /The deterministic current scan covers Crypto Intelligence and Authorized Security/);
+  assert.match(html, /V1 multi-unit records remain separate and read-only/);
+  assert.match(html, /Earlier concepts are out of the active focus, not erased/);
   assert.match(source, /selectView/);
+  assert.match(source, /archiveViews/);
   assert.doesNotMatch(source, /history\.replaceState/);
 });
 
 test("workspace resolves old bookmarks and follows browser hash navigation", () => {
-  const views = ["overview", "portfolio", "revenue", "work", "activity", "evidence", "system"];
+  const views = ["overview", "crypto", "security", "archive", "portfolio", "revenue", "work", "activity", "evidence", "system"];
   const panels = views.map(view => ({ dataset: { view }, hidden: false }));
-  const links = views.map(view => ({ dataset: { viewTarget: view }, active: false, current: "", classList: { toggle(_name: string, _active: boolean) {} }, setAttribute(_name: string, value: string) { this.current = value; } }));
+  const links = ["overview", "crypto", "security", "archive"].map(view => ({ dataset: { viewTarget: view }, active: false, current: "", classList: { toggle(_name: string, _active: boolean) {} }, setAttribute(_name: string, value: string) { this.current = value; } }));
   const title = new Node();
   const location = { hash: "#governance" };
   const handlers: Record<string, () => void> = {};
@@ -109,14 +113,19 @@ test("workspace resolves old bookmarks and follows browser hash navigation", () 
   });
   const selected = () => panels.filter(panel => !panel.hidden).map(panel => panel.dataset.view);
   assert.deepEqual(selected(), ["activity"]);
-  assert.equal(title.textContent, "Activity");
-  for (const hash of ["#work", "#portfolio", "#work"]) {
+  assert.equal(title.textContent, "Activity · Archive");
+  for (const hash of ["#work", "#portfolio", "#revenue", "#work"]) {
+    location.hash = hash; handlers.hashchange();
+    assert.deepEqual(selected(), [hash.slice(1)]);
+    assert.equal(links.find(link => link.dataset.viewTarget === (hash === "#work" || hash === "#portfolio" || hash === "#revenue" ? "archive" : hash.slice(1)))?.current, "page");
+  }
+  for (const hash of ["#crypto", "#security", "#archive"]) {
     location.hash = hash; handlers.hashchange();
     assert.deepEqual(selected(), [hash.slice(1)]);
     assert.equal(links.find(link => link.dataset.viewTarget === hash.slice(1))?.current, "page");
   }
   location.hash = "#workspace"; handlers.hashchange();
-  assert.deepEqual(selected(), ["work"]);
+  assert.deepEqual(selected(), ["archive"]);
   location.hash = "#portfolio/unit/data"; handlers.hashchange();
   assert.deepEqual(selected(), ["portfolio"]);
   location.hash = "#work/job/record%2F1"; handlers.hashchange();

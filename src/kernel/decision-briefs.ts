@@ -36,7 +36,7 @@ export function decisionBriefs(
     if (envelope?.overEnvelope) cautions.push("Recorded USDC spend exceeds this unit's planning envelope; the envelope is not spend authority.");
     if (latest?.outcome?.outcome === "missed" || latest?.outcome?.outcome === "superseded") cautions.push(`The latest milestone was ${latest.outcome.outcome}; its outcome is recorded but needs a fresh owner review.`);
     else if (unit.review?.state === "due") cautions.push("The latest milestone outcome or next review is due.");
-    if (unit.status === "paused" || unit.status === "killed") cautions.push(`The unit is ${unit.status}; this brief cannot reactivate it.`);
+    if (unit.status === "paused" || unit.status === "archived" || unit.status === "killed") cautions.push(`The unit is ${unit.status}; this brief cannot reactivate it.`);
     if (!latest) missing.push("An initial owner thesis, milestone, and review date are not recorded.");
     else if (!latest.outcome) missing.push("The latest milestone has no recorded outcome or supporting outcome evidence.");
     if (paidProof === 0 && unit.role !== "platform") missing.push("No owner-reviewed external customer receipt for this unit; tests and unclassified earnings are not paid demand.");
@@ -46,9 +46,9 @@ export function decisionBriefs(
 
     let prompt: AttentionPrompt = "investigate";
     let reason = "Identify the next small proof point before widening scope.";
-    if (unit.status === "paused" || unit.status === "killed" || envelope?.overEnvelope || latest?.outcome?.outcome === "missed" || latest?.outcome?.outcome === "superseded" || latest?.decision === "pause_candidate" || latest?.decision === "close_candidate") {
+    if (unit.status === "paused" || unit.status === "archived" || unit.status === "killed" || envelope?.overEnvelope || latest?.outcome?.outcome === "missed" || latest?.outcome?.outcome === "superseded" || latest?.decision === "pause_candidate" || latest?.decision === "close_candidate") {
       prompt = "consider_pausing";
-      reason = "Resolve the recorded hold, missed milestone, or planning-envelope exception with an owner review before adding scope.";
+      reason = unit.status === "archived" ? "This concept is outside the current focus; keep its history intact and require a deliberate owner decision before reactivation." : "Resolve the recorded hold, missed milestone, or planning-envelope exception with an owner review before adding scope.";
     } else if (latest?.decision === "harvest" && paidProof > 0) {
       prompt = "harvest";
       reason = "The owner previously chose to harvest; focus on the existing paid work and verify its repeatability.";
