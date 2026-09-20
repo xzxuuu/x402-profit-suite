@@ -25,10 +25,11 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   (overview.portfolio as any).decisionBriefs = [{ unitName: "Payments", status: "active", prompt: "investigate", reason: "Check paid proof.", budget: { spentUsdc: "1.000000", envelopeUsdc: "35.000000", overEnvelope: false }, sinceReview: { period: "2026-Q3", delta: { earnRecords: 1, completedProposals: 0, activeArtifacts: 0, openWork: 0, successfulRequests: 2 } }, currentMilestone: { description: "Three paid customers", nextReviewAt: "2026-12-15T00:00:00.000Z", outcome: null }, proofFor: ["One recorded earning."], proofAgainst: [], missingEvidence: ["Repeatability unproven."], ownerDecision: "continue" }];
   (overview as any).autonomyRuns = [{ unitId: "payments", action: "autonomy_assessment", verdict: "eligible", status: "completed", reason: "Synthetic decision", startedAt: "2026-09-19T12:00:00Z", shadow: [{ lane: "spot", verdict: "insufficient_data", reason: "Quote unavailable", proposedSizeUsdc: "5.000000", source: "paper scanner", ageSeconds: null, costs: "Unverified", gates: ["No live trading"] }] }];
   (overview as any).researchAgentRuns = [{
-    status: "completed", startedAt: "2026-09-20T12:00:00Z", completedAt: "2026-09-20T12:00:04Z", policyVersion: "local-research-v1", policyVerdict: "allow_local_research", selectedActions: ["collect_crypto_reference", "profile_base_token", "review_local_source", "publish_live"], inputSha256: "f".repeat(64), reason: "Focused local research completed.", externalEffects: { publicReadRequests: 12, targetRequests: 0 }, runKey: "private-run-key", id: "private-run-id",
+    status: "completed", startedAt: "2026-09-20T12:00:00Z", completedAt: "2026-09-20T12:00:04Z", policyVersion: "local-research-v3", policyVerdict: "allow_local_research", selectedActions: ["collect_crypto_reference", "profile_base_token", "profile_pump_fun_mint", "review_local_source", "publish_live"], inputSha256: "f".repeat(64), reason: "Focused local research completed.", externalEffects: { publicReadRequests: 13, targetRequests: 0 }, runKey: "private-run-key", id: "private-run-id",
     lanes: [
       { lane: "crypto-intelligence", status: "completed", verdict: "observed", reason: "Fixed public quote collection.", evidenceAgeSeconds: 0, observedCount: 3, missingCount: 0, findingCount: 0, sourceSnapshotSha256: "a".repeat(64), sourceSnapshotId: "private-source-id", artifact: { kind: "crypto_reference_brief", sha256: "b".repeat(64), createdAt: "2026-09-20T12:00:03Z", id: "private-artifact-id", path: "/Users/m/private/secret.json", content: "private artifact contents" } },
       { lane: "base-token-profile", status: "completed", verdict: "observed", reason: "Exact contract observed at a pinned Base block.", evidenceAgeSeconds: 0, observedCount: 8, missingCount: 0, findingCount: 0, sourceSnapshotSha256: "e".repeat(64), artifact: { kind: "base_token_profile", sha256: "9".repeat(64), createdAt: "2026-09-20T12:00:04Z" } },
+      { lane: "pump-fun-mint-profile", status: "completed", verdict: "observed", evidenceAgeSeconds: 0, observedCount: 9, missingCount: 0, findingCount: 0, sourceSnapshotSha256: "1".repeat(64), artifact: { kind: "pump_fun_mint_profile", sha256: "2".repeat(64), createdAt: "2026-09-20T12:00:04Z" } },
       { lane: "authorized-security", status: "completed", verdict: "observed", reason: "Local scan completed at /Users/m/Desktop/x402/src/secret.ts.", evidenceAgeSeconds: 0, observedCount: 42, missingCount: 0, findingCount: 2, sourceSnapshotSha256: "c".repeat(64), sourceSnippet: "private source snippet", artifact: { kind: "local_security_review", sha256: "d".repeat(64), createdAt: "2026-09-20T12:00:04Z", id: "private-artifact-id-2" } },
       { lane: "not-rendered-lane", status: "completed", verdict: "observed", reason: "Beyond lane limit.", evidenceAgeSeconds: 0, observedCount: 999, missingCount: 0, findingCount: 0 },
     ],
@@ -78,11 +79,12 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.match(content(ids["decision-briefs"]), /Decision brief.*Investigate.*Check paid proof.*Since 2026 Q3 review.*One recorded earning.*Repeatability unproven.*Continue/);
   assert.match(content(ids["autonomy-runs"]), /Payments.*Autonomy assessment.*Completed.*Synthetic decision.*Spot shadow.*Insufficient data.*Quote unavailable/);
   assert.match(content(ids["autonomy-runs"]), /Local experiment brief.*<script>owner thesis<\/script>.*Verify evidence.*Unresolved.*Candidate decisions.*Selected/);
-  assert.match(content(ids["research-agent-runs"]), /Completed.*local-research-v1.*Model not used.*12 public read requests · 0 target requests/);
-  assert.match(content(ids["research-agent-runs"]), /Policy verdict · Allow local research.*Selected local actions · Crypto reference, Base token profile, Local source review/);
+  assert.match(content(ids["research-agent-runs"]), /Completed.*local-research-v3.*Model not used.*13 public read requests · 0 target requests/);
+  assert.match(content(ids["research-agent-runs"]), /Policy verdict · Allow local research.*Selected local actions · Crypto reference, Base token profile, Exact Pump.fun mint profile, Local source review/);
   assert.match(content(ids["research-agent-runs"]), /Policy verdict · Skip.*Selected local actions · None/);
   assert.match(content(ids["research-agent-runs"]), /Crypto Intelligence.*Observed.*0s at collection.*3 \/ 0 \/ 0.*Artifact receipt.*Crypto reference brief.*bbbbbbbbbbbb/);
   assert.match(content(ids["research-agent-runs"]), /Base Token Profile.*8 \/ 0 \/ 0.*Exact-address, read-only Base token metadata.*Artifact receipt.*Base token profile/);
+  assert.match(content(ids["research-agent-runs"]), /Pump.fun Mint Profile.*9 \/ 0 \/ 0.*Owner-supplied exact Solana mint.*Artifact receipt.*Pump fun mint profile/);
   assert.match(content(ids["research-agent-runs"]), /Authorized Security.*42 \/ 0 \/ 2.*Local TypeScript source heuristics/);
   assert.doesNotMatch(content(ids["research-agent-runs"]), /private-run-key|private-run-id|private-source-id|private-artifact-id|secret\.json|private artifact contents|private source snippet|\/Users\/m\/Desktop|Beyond lane limit|not-rendered-lane|publish_live|untrusted_action/);
   assert.doesNotMatch(readFileSync("public/ops/ops.js", "utf8"), /innerHTML|outerHTML/);
@@ -123,7 +125,9 @@ test("operator workspace puts research agent alongside crypto and authorized sec
   assert.match(html, /Earlier concepts are out of the active focus, not erased/);
   assert.match(html, /owner-started local one-shot/);
   assert.match(html, /read-only; it has no Run control or mutation endpoint/);
-  assert.match(html, /owner-supplied exact Base token address, bounded read-only JSON-RPC POSTs/);
+  assert.match(html, /owner-supplied exact Base token address, bounded read-only Base JSON-RPC POSTs/);
+  assert.match(html, /one exact Pump.fun mint it may make a single finalized Solana account-batch JSON-RPC read/);
+  assert.match(html, /Pump lane fetches no metadata or market API data/);
   assert.doesNotMatch(html.match(/data-view="research-agent"[\s\S]*?<\/div>\n<div class="view" data-view="archive"/)?.[0] ?? "", /type="button"|<button|data-action=/);
   assert.match(source, /selectView/);
   assert.match(source, /archiveViews/);

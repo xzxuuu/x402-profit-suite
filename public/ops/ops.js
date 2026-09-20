@@ -221,9 +221,9 @@
 
   const researchStatuses = new Set(["running", "completed", "skipped", "failed"]);
   const researchVerdicts = new Set(["observed", "insufficient_data", "blocked"]);
-  const researchLanes = { "crypto-intelligence": "Crypto Intelligence", "base-token-profile": "Base Token Profile", "authorized-security": "Authorized Security" };
+  const researchLanes = { "crypto-intelligence": "Crypto Intelligence", "base-token-profile": "Base Token Profile", "pump-fun-mint-profile": "Pump.fun Mint Profile", "authorized-security": "Authorized Security" };
   const researchPolicyVerdicts = { allow_local_research: "Allow local research", skip: "Skip" };
-  const researchActionLabels = { collect_crypto_reference: "Crypto reference", profile_base_token: "Base token profile", review_local_source: "Local source review" };
+  const researchActionLabels = { collect_crypto_reference: "Crypto reference", profile_base_token: "Base token profile", profile_pump_fun_mint: "Exact Pump.fun mint profile", review_local_source: "Local source review" };
   const shortHash = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value) ? value.slice(0, 12) : null;
   const countValue = value => Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 1_000_000) : null;
   const ageLabel = value => Number.isSafeInteger(value) && value >= 0 && value <= 31_536_000 ? `${value.toLocaleString()}s at collection` : "Not recorded";
@@ -239,6 +239,7 @@
     if (status === "skipped") return "Policy or unit state prevented this lane from running.";
     if (lane === "crypto-intelligence") return "Fixed BTC, ETH, and SOL reference observations; descriptive context only, not a trading signal.";
     if (lane === "base-token-profile") return "Exact-address, read-only Base token metadata at one pinned block; not a safety or investment assessment.";
+    if (lane === "pump-fun-mint-profile") return "Owner-supplied exact Solana mint and derived Pump curve at one finalized slot; no market feed, score, yield, or trade recommendation.";
     if (lane === "authorized-security") return "Local TypeScript source heuristics only; findings are leads, not proof of exploitability or an audit.";
     return "Lane details are unavailable.";
   }
@@ -275,7 +276,7 @@
       if (!Array.isArray(run.lanes) || !run.lanes.length) {
         card.append(element("p", "muted", "No lane result recorded."));
       } else {
-        for (const lane of run.lanes.slice(0, 3)) {
+        for (const lane of run.lanes.slice(0, 4)) {
           if (!lane || typeof lane !== "object") continue;
           const laneName = researchLanes[lane.lane] || "Unknown lane";
           const laneStatus = researchStatuses.has(lane.status) ? lane.status : "unknown";

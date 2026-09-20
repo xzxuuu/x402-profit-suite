@@ -4,6 +4,7 @@ const ALLOWED_HOSTS = new Set([
   "api.dexscreener.com",
   "www.task-bounty.com",
   "mainnet.base.org",
+  "api.mainnet.solana.com",
   "api.mainnet-beta.solana.com",
   "api.devnet.solana.com",
 ]);

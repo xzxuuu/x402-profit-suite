@@ -161,6 +161,70 @@ function convertFixtureToBaseTokenProfile(fixture: ReturnType<typeof makeFixture
   } finally { db.close(); }
 }
 
+function convertFixtureToPumpFunMintProfile(
+  fixture: ReturnType<typeof makeFixture>,
+  complete = false,
+  curveStatus = "observed",
+  completeObserved = true,
+) {
+  const mint = "So11111111111111111111111111111111111111112";
+  const sourceLane = fixture.run.lanes[0]!;
+  const document = {
+    schemaVersion: "pumpfun-mint-profile-v1",
+    runId: fixture.runId,
+    sourceSnapshotId: sourceLane.sourceSnapshotId,
+    sourceSnapshotSha256: sourceLane.sourceSnapshotSha256,
+    chain: "solana-mainnet",
+    source: "Solana mainnet JSON-RPC getMultipleAccounts",
+    sourceUrl: "https://api.mainnet.solana.com",
+    commitment: "finalized",
+    observedAt: now,
+    contextSlot: 123456,
+    mint,
+    pumpProgramId: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+    bondingCurveAddress: "Vote111111111111111111111111111111111111111",
+    pumpStatus: complete ? "confirmed_complete_curve" : "confirmed_open_curve",
+    mintAccount: {
+      status: "observed", ownerProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", tokenProgram: "spl-token", dataLength: 82, sha256: "c".repeat(64),
+      fields: { initialized: { status: "observed", value: true }, decimals: { status: "observed", value: 6 }, supplyAtomic: { status: "observed", value: "123456" }, mintAuthority: { status: "observed", value: null }, freezeAuthority: { status: "observed", value: null } },
+      extensions: "none", reason: null,
+    },
+    bondingCurve: {
+      status: curveStatus, ownerProgram: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", dataLength: 125, sha256: "d".repeat(64),
+      complete: { status: completeObserved ? "observed" : "unknown", value: complete }, quoteMint: { status: "observed", value: null },
+      reservesAtomic: complete ? null : { status: "observed", value: { virtualToken: "1", virtualQuote: "2", realToken: "3", realQuote: "4", tokenSupply: "5" } },
+      reason: complete ? "Migration was not checked." : "Raw reserves only.",
+    },
+    decoder: { version: "pump-bonding-curve-stable-prefix-v1", officialIdlAccountDiscriminator: "17b7f83760d8ac60", officialProgramDocumentation: "https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_PROGRAM_README.md", limitations: ["trailing fields unknown"] },
+    limitations: ["Descriptive evidence only.", "\u001b[31m\u202e hostile display string should be escaped."],
+  };
+  const content = JSON.stringify(document, null, 2);
+  writeFileSync(fixture.artifactPath, content);
+  const artifactHash = sha256(content);
+  const pumpLane = {
+    ...fixture.run.lanes[0]!,
+    lane: "pump-fun-mint-profile",
+    observedCount: 9,
+    missingCount: 0,
+    artifact: { ...fixture.run.lanes[0]!.artifact!, kind: "pump_fun_mint_profile", schemaVersion: "pumpfun-mint-profile-v1", sha256: artifactHash },
+  };
+  const pumpRun = {
+    ...fixture.run,
+    policyVersion: "local-research-v3",
+    selectedActions: ["profile_pump_fun_mint"],
+    pumpMintSha256: sha256(mint),
+    lanes: [pumpLane],
+  };
+  const db = openDatabase(fixture.dbFile, false);
+  try {
+    db.prepare("UPDATE artifacts SET kind='pump_fun_mint_profile', schema_version='pumpfun-mint-profile-v1', sha256=? WHERE id=?")
+      .run(artifactHash, fixture.artifactId);
+    db.prepare("UPDATE research_agent_runs SET policy_version='local-research-v3', payload_json=? WHERE id=?")
+      .run(JSON.stringify(pumpRun), fixture.runId);
+  } finally { db.close(); }
+  return { content, mint };
+}
+
 test("EIP-1967 interpretation requires an empty implementation slot before recognizing a beacon candidate", () => {
   const empty = { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } };
   const beaconAddress = "0x4444444444444444444444444444444444444444";
@@ -201,6 +265,37 @@ test("research show verifies new v3, prior v2 and legacy v1 Base profile receipt
         assert.match(report.lanes[0].evidence.proxySlotInterpretation, /incomplete or invalid/);
         assert.deepEqual(report.lanes[0].evidence.fields.eip1967Admin, { status: "unknown", reason: null });
       }
+    } finally { rmSync(fixture.root, { recursive: true, force: true }); }
+  }
+});
+
+test("research show verifies and safely curates an exact Pump.fun mint artifact", () => {
+  for (const scenario of [
+    { complete: false, curveStatus: "observed", completeObserved: true, expectReserves: true },
+    { complete: true, curveStatus: "observed", completeObserved: true, expectReserves: false },
+    { complete: false, curveStatus: "unrecognized", completeObserved: true, expectReserves: false },
+    { complete: false, curveStatus: "observed", completeObserved: false, expectReserves: false },
+  ]) {
+    const fixture = makeFixture();
+    try {
+      const pump = convertFixtureToPumpFunMintProfile(fixture, scenario.complete, scenario.curveStatus, scenario.completeObserved);
+      const before = sha256(readFileSync(fixture.dbFile));
+      const result = runResearchCli(fixture.dbFile, fixture.artifactRoot, ["show", fixture.runId]);
+      assert.equal(result.status, 0, result.stderr);
+      const report = JSON.parse(result.stdout) as any;
+      assert.deepEqual(report.run.selectedActions, ["profile_pump_fun_mint"]);
+      assert.equal(report.lanes[0].artifact.schemaVersion, "pumpfun-mint-profile-v1");
+      assert.equal(report.lanes[0].evidence.pumpStatus, scenario.complete ? "confirmed_complete_curve" : "confirmed_open_curve");
+      assert.equal(report.lanes[0].evidence.contextSlot, 123456);
+      assert.equal(report.lanes[0].evidence.mint, pump.mint);
+      assert.equal(report.lanes[0].evidence.bondingCurve.reservesAtomic !== null, scenario.expectReserves);
+      assert.equal(report.lanes[0].evidence.bondingCurve.status, scenario.curveStatus);
+      assert.equal(report.lanes[0].evidence.decoder.version, "pump-bonding-curve-stable-prefix-v1");
+      assert.equal(report.lanes[0].evidence.interpretation.includes("not a safety assessment"), true);
+      assert.equal(result.stdout.includes("\u001b"), false);
+      assert.equal(result.stdout.includes("\u202e"), false);
+      assert.equal(result.stdout.includes(fixture.artifactPath), false);
+      assert.equal(sha256(readFileSync(fixture.dbFile)), before, "show remains read-only");
     } finally { rmSync(fixture.root, { recursive: true, force: true }); }
   }
 });
@@ -301,9 +396,10 @@ test("research list is also read-only and show requires exactly one run id", () 
   const dbFile = path.join(root, "missing.sqlite");
   const artifactRoot = path.join(root, "artifacts");
   try {
-    for (const args of [["show"], ["show", "one", "two"], ["other"]]) {
+    for (const args of [["show"], ["show", "one", "two"], ["other"], ["once", "--pump-mint", "not-an-address"]]) {
       const invalid = runResearchCli(dbFile, artifactRoot, args);
       assert.equal(invalid.status, 1);
+      if (args.includes("--pump-mint")) assert.match(invalid.stderr, /--pump-mint requires one non-zero 32-byte Solana address/);
       assert.equal(existsSync(dbFile), false, "invalid read commands must not create a database");
     }
 

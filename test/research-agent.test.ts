@@ -8,10 +8,12 @@ import { getUnitState, setUnitStatus } from "../src/kernel/unit-state.js";
 import { workspaceOverview } from "../src/control/overview.js";
 import type { CryptoReferenceBrief } from "../src/research/crypto-reference.js";
 import type { BaseReadMethod, BaseTokenProfile } from "../src/research/base-token-profile.js";
+import type { PumpFunMintProfile } from "../src/research/pump-fun-mint-profile.js";
 import type { LocalSecurityReview } from "../src/research/local-security-review.js";
 
 const observedAt = "2026-09-20T12:00:00.000Z";
 const tokenAddress = "0x1111111111111111111111111111111111111111";
+const pumpMint = "So11111111111111111111111111111111111111112";
 
 const referenceBrief = {
   schemaVersion: "crypto-reference-v1",
@@ -47,6 +49,23 @@ const tokenProfile = {
   eip1967Admin: { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } },
   limitations: ["fixture"],
 } as BaseTokenProfile;
+
+const pumpMintProfile: PumpFunMintProfile = {
+  schemaVersion: "pumpfun-mint-profile-v1", chain: "solana-mainnet",
+  source: "Solana mainnet JSON-RPC getMultipleAccounts", sourceUrl: "https://api.mainnet.solana.com",
+  commitment: "finalized", observedAt, contextSlot: 123456, mint: pumpMint,
+  pumpProgramId: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", bondingCurveAddress: "11111111111111111111111111111111",
+  pumpStatus: "confirmed_open_curve",
+  mintAccount: { status: "observed", ownerProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", tokenProgram: "spl-token", dataLength: 82, sha256: "1".repeat(64), fields: {
+    initialized: { status: "observed", value: true }, decimals: { status: "observed", value: 6 }, supplyAtomic: { status: "observed", value: "1000000" },
+    mintAuthority: { status: "observed", value: null }, freezeAuthority: { status: "observed", value: null },
+  }, extensions: "none", reason: null },
+  bondingCurve: { status: "observed", ownerProgram: "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P", dataLength: 125, sha256: "2".repeat(64),
+    complete: { status: "observed", value: false }, quoteMint: { status: "observed", value: null },
+    reservesAtomic: { status: "observed", value: { virtualToken: "1000", virtualQuote: "2000", realToken: "3000", realQuote: "4000", tokenSupply: "5000000" } }, reason: "raw reserves" },
+  decoder: { version: "pump-bonding-curve-stable-prefix-v1", officialIdlAccountDiscriminator: "17b7f83760d8ac60", officialProgramDocumentation: "https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_PROGRAM_README.md", limitations: [] },
+  limitations: ["Fixture only."],
+};
 
 const localReview: LocalSecurityReview = {
   schemaVersion: "local-security-review-v1",
@@ -163,12 +182,12 @@ test("paused or archived units block their lane before collection and artifact c
   activateFocusedUnits();
   setUnitStatus("data", "paused", "fixture pause");
   setUnitStatus("security", "archived", "fixture archive");
-  const { deps, writes, counts } = baseDependencies();
+  const { deps, writes, counts } = baseDependencies({ pumpMint, pumpProfile: async () => { throw new Error("paused lane must not query Solana"); } });
   const run = await runResearchAgent("fixture-run-paused", deps);
   assert.equal(run.status, "skipped");
   assert.equal(run.policyVerdict, "skip");
   assert.deepEqual(run.selectedActions, []);
-  assert.deepEqual(run.lanes.map((lane) => lane.status), ["skipped", "skipped", "skipped"]);
+  assert.deepEqual(run.lanes.map((lane) => lane.status), ["skipped", "skipped", "skipped", "skipped"]);
   assert.equal(run.externalEffects.publicReadRequests, 0);
   assert.equal(writes.length, 0);
   assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 0, profileReads: 0 });
@@ -184,6 +203,81 @@ test("Base token profiling is never selected without one owner-supplied address"
   assert.deepEqual(run.lanes.map((lane) => lane.lane), ["crypto-intelligence", "authorized-security"]);
   assert.deepEqual(counts(), { cryptoReads: 1, securityReads: 1, profileReads: 0 });
   assert.deepEqual(writes.map((item) => item.kind), ["crypto_reference_brief", "local_security_review"]);
+});
+
+test("Pump.fun profile is one exact owner-supplied read, locally receipted, and idempotent", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps, writes } = baseDependencies({ tokenAddress: undefined, pumpMint });
+  let reads = 0;
+  deps.pumpProfile = async (mint, onRpcRequest) => {
+    assert.equal(mint, pumpMint);
+    reads++;
+    onRpcRequest("getMultipleAccounts");
+    return pumpMintProfile;
+  };
+  const db = getDatabase();
+  const before = {
+    trades: db.prepare("SELECT COUNT(*) AS n FROM trades").get(),
+    spends: db.prepare("SELECT COUNT(*) AS n FROM spends").get(),
+    earns: db.prepare("SELECT COUNT(*) AS n FROM earns").get(),
+    journal: db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get(),
+  };
+
+  const run = await runResearchAgent("fixture-pump-mint", deps);
+  assert.equal(run.status, "completed");
+  assert.equal(run.policyVersion, "local-research-v3");
+  assert.deepEqual(run.selectedActions, ["collect_crypto_reference", "profile_pump_fun_mint", "review_local_source"]);
+  assert.equal(run.pumpMintSha256, createHash("sha256").update(pumpMint).digest("hex"));
+  assert.equal(JSON.stringify(run).includes(pumpMint), false, "raw mint must not appear in the run record");
+  const lane = run.lanes.find((item) => item.lane === "pump-fun-mint-profile");
+  assert.equal(lane?.verdict, "observed");
+  assert.equal(lane?.artifact?.kind, "pump_fun_mint_profile");
+  assert.equal(lane?.artifact?.schemaVersion, "pumpfun-mint-profile-v1");
+  assert.equal(run.externalEffects.publicReadRequests, 1);
+  assert.equal(run.externalEffects.targetRequests, 0);
+  assert.equal(run.externalEffects.walletSigning, false);
+  assert.equal(run.externalEffects.tradeOrDeposit, false);
+  assert.equal(run.externalEffects.publicContentChanged, false);
+  assert.equal(run.externalEffects.accountingEntry, false);
+  assert.deepEqual(writes.map((item) => item.kind), ["crypto_reference_brief", "pump_fun_mint_profile", "local_security_review"]);
+  assert.deepEqual({
+    trades: db.prepare("SELECT COUNT(*) AS n FROM trades").get(),
+    spends: db.prepare("SELECT COUNT(*) AS n FROM spends").get(),
+    earns: db.prepare("SELECT COUNT(*) AS n FROM earns").get(),
+    journal: db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get(),
+  }, before);
+
+  const duplicate = await runResearchAgent("fixture-pump-mint", { ...deps, pumpProfile: async () => { throw new Error("duplicate must not call RPC"); } });
+  assert.deepEqual(duplicate, run);
+  assert.equal(reads, 1);
+});
+
+test("public RPC request attempts are durably recorded before waiting for the response", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps } = baseDependencies({ tokenAddress: undefined, pumpMint });
+  deps.pumpProfile = async (_mint, onRpcRequest) => {
+    onRpcRequest("getMultipleAccounts");
+    const stored = getDatabase().prepare("SELECT payload_json FROM research_agent_runs WHERE run_key=?").get("fixture-pump-interrupted") as { payload_json: string };
+    const inFlightRun = JSON.parse(stored.payload_json) as { externalEffects: { publicReadRequests: number } };
+    assert.equal(inFlightRun.externalEffects.publicReadRequests, 1, "attempt must be committed before the injected RPC waits or fails");
+    throw new Error("fixture response timeout after request attempt");
+  };
+
+  const run = await runResearchAgent("fixture-pump-interrupted", deps);
+  assert.equal(run.status, "failed");
+  assert.equal(run.externalEffects.publicReadRequests, 1);
+  assert.equal(getResearchAgentRun(run.id)?.externalEffects.publicReadRequests, 1);
+});
+
+test("Pump input rejects mismatched idempotency keys instead of returning another mint's run", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps } = baseDependencies({ tokenAddress: undefined, pumpMint, pumpProfile: async () => pumpMintProfile });
+  await runResearchAgent("fixture-pump-idempotency", deps);
+  const otherMint = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  await assert.rejects(runResearchAgent("fixture-pump-idempotency", { ...deps, pumpMint: otherMint }), /different inputs.*new --key/);
 });
 
 test("input snapshot hash commits to the supplied address without storing it in the run record", async () => {
