@@ -9,6 +9,14 @@ export type BuildNote = {
 
 const BUILD_NOTES: readonly BuildNote[] = [
   {
+    id: "2026-09-20-production-dependency-hardening",
+    shippedAt: "2026-09-20",
+    title: "Production dependency boundary tightened",
+    summary: "Updated Express within v4, limited the hosted payment page to its supported Base wallet flow, and moved legacy Solana wallet packages out of the runtime dependency set. Production dependency audit is clear; the full developer audit still has documented Solana tooling findings.",
+    commit: "267152b",
+    areas: ["security", "operations", "payments"],
+  },
+  {
     id: "2026-09-20-portfolio-effort-logging",
     shippedAt: "2026-09-20",
     title: "Owner time visible across portfolio units",
