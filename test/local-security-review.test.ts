@@ -128,4 +128,6 @@ test("repository mode only reports the checkout src tree", () => {
   assert.equal(report.scope, "repository-src-typescript-only");
   assert.ok(report.filesAnalyzed > 0);
   assert.ok(report.findings.every((finding) => finding.evidence.file.startsWith("src/")));
+  assert.ok(report.filesAnalyzed <= LOCAL_REVIEW_LIMITS.files);
+  assert.ok(report.totalBytes <= LOCAL_REVIEW_LIMITS.totalBytes);
 });

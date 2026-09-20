@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, opendirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
@@ -8,6 +8,9 @@ export const LOCAL_REVIEW_LIMITS = Object.freeze({
   files: 200,
   fileBytes: 128 * 1024,
   totalBytes: 1024 * 1024,
+  entries: 2048,
+  directories: 512,
+  depth: 32,
 });
 
 export interface LocalSourceFile {
@@ -233,26 +236,49 @@ export function reviewLocalTypeScript(files: readonly LocalSourceFile[]): LocalS
   };
 }
 
-function collectCurrentSourceFiles(directory: string, state: { files: LocalSourceFile[]; totalBytes: number }, relativeDirectory = ""): void {
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
-    const absolute = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      collectCurrentSourceFiles(absolute, state, relative);
-    } else if (entry.isFile() && /\.tsx?$/.test(entry.name)) {
-      const stat = statSync(absolute);
-      if (stat.size > LOCAL_REVIEW_LIMITS.fileBytes) throw new Error(`repository source file exceeds per-file byte limit: src/${relative}`);
-      if (state.totalBytes + stat.size > LOCAL_REVIEW_LIMITS.totalBytes) throw new Error(`repository src exceeds total byte limit of ${LOCAL_REVIEW_LIMITS.totalBytes}`);
-      const content = readFileSync(absolute, "utf8");
-      const actualBytes = Buffer.byteLength(content, "utf8");
-      if (actualBytes > LOCAL_REVIEW_LIMITS.fileBytes || state.totalBytes + actualBytes > LOCAL_REVIEW_LIMITS.totalBytes) {
-        throw new Error(`repository src changed while reading and exceeds a byte limit: src/${relative}`);
+function collectCurrentSourceFiles(directory: string, state: { files: LocalSourceFile[]; totalBytes: number; entries: number; directories: number }, relativeDirectory = "", depth = 0): void {
+  if (depth > LOCAL_REVIEW_LIMITS.depth) throw new Error(`repository src exceeds directory depth limit of ${LOCAL_REVIEW_LIMITS.depth}`);
+  state.directories += 1;
+  if (state.directories > LOCAL_REVIEW_LIMITS.directories) throw new Error(`repository src exceeds directory limit of ${LOCAL_REVIEW_LIMITS.directories}`);
+  const listing = opendirSync(directory);
+  try {
+    let entry;
+    while ((entry = listing.readSync()) !== null) {
+      state.entries += 1;
+      if (state.entries > LOCAL_REVIEW_LIMITS.entries) throw new Error(`repository src exceeds entry limit of ${LOCAL_REVIEW_LIMITS.entries}`);
+      const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        // Re-check the directory entry before descending. Symlinks are never intentionally followed.
+        const current = lstatSync(absolute);
+        if (current.isDirectory() && !current.isSymbolicLink()) collectCurrentSourceFiles(absolute, state, relative, depth + 1);
+      } else if (entry.isFile() && /\.tsx?$/.test(entry.name)) {
+        const before = lstatSync(absolute);
+        if (!before.isFile() || before.isSymbolicLink()) continue;
+        if (before.size > LOCAL_REVIEW_LIMITS.fileBytes) throw new Error(`repository source file exceeds per-file byte limit: src/${relative}`);
+        if (state.totalBytes + before.size > LOCAL_REVIEW_LIMITS.totalBytes) throw new Error(`repository src exceeds total byte limit of ${LOCAL_REVIEW_LIMITS.totalBytes}`);
+        const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+        const descriptor = openSync(absolute, flags);
+        let content: string;
+        try {
+          const opened = fstatSync(descriptor);
+          if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) throw new Error(`repository source file changed while opening: src/${relative}`);
+          content = readFileSync(descriptor, "utf8");
+        } finally {
+          closeSync(descriptor);
+        }
+        const actualBytes = Buffer.byteLength(content, "utf8");
+        if (actualBytes > LOCAL_REVIEW_LIMITS.fileBytes || state.totalBytes + actualBytes > LOCAL_REVIEW_LIMITS.totalBytes) {
+          throw new Error(`repository src changed while reading and exceeds a byte limit: src/${relative}`);
+        }
+        state.totalBytes += actualBytes;
+        state.files.push({ path: `src/${relative}`, content });
+        if (state.files.length > LOCAL_REVIEW_LIMITS.files) throw new Error(`repository src exceeds file limit of ${LOCAL_REVIEW_LIMITS.files}`);
       }
-      state.totalBytes += actualBytes;
-      state.files.push({ path: `src/${relative}`, content });
+      // Symlinks and non-regular entries are intentionally ignored.
     }
-    // Symlinks and non-regular entries are intentionally ignored; traversal never follows them.
-    if (state.files.length > LOCAL_REVIEW_LIMITS.files) throw new Error(`repository src exceeds file limit of ${LOCAL_REVIEW_LIMITS.files}`);
+  } finally {
+    listing.closeSync();
   }
 }
 
@@ -261,7 +287,7 @@ export function reviewCurrentRepositorySource(): LocalSecurityReview {
   const repository = realpathSync(process.cwd());
   const sourceRoot = path.join(repository, "src");
   if (realpathSync(sourceRoot) !== sourceRoot) throw new Error("repository src directory must not be a symlink");
-  const state: { files: LocalSourceFile[]; totalBytes: number } = { files: [], totalBytes: 0 };
+  const state: { files: LocalSourceFile[]; totalBytes: number; entries: number; directories: number } = { files: [], totalBytes: 0, entries: 0, directories: 0 };
   collectCurrentSourceFiles(sourceRoot, state);
   const review = reviewLocalTypeScript(state.files);
   return { ...review, scope: "repository-src-typescript-only" };

@@ -54,6 +54,8 @@ behavior. The EIP-1967 slot is reported but the implementation is not fetched or
 verified. A runtime bytecode hash does not verify source code, compiler
 settings, or an audit. An address is normalized to lowercase and must be exactly
 one non-zero 20-byte hexadecimal address; no address-discovery process runs.
+The run record stores only a SHA-256 digest of that address, so a failed or
+interrupted lookup remains attributable without persisting the raw input.
 
 Paused, archived, or otherwise inactive units are skipped. The run records its
 policy version, input hash, lane verdicts, source-snapshot identifiers, artifact
@@ -62,6 +64,9 @@ lanes can each create one local artifact with a SHA-256 receipt: the crypto
 reference, the optional single token profile, and the local source review. A
 run can therefore create at most three artifacts. These files and records stay
 in the local checkout; the command does not publish or upload them.
+Local scanning is bounded by file, byte, directory, depth, and entry-count
+limits. It ignores symlinks and opens regular source files without following a
+final-component symlink.
 
 ## Explicitly out of scope
 

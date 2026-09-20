@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import type { Artifact } from "../src/kernel/types.js";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
 import { listResearchAgentRuns, runResearchAgent, type ResearchAgentDependencies } from "../src/kernel/research-agent.js";
@@ -112,6 +113,7 @@ test("one-shot research records three bounded lanes, hashes evidence, and is ide
   assert.equal(run.model, null);
   assert.equal(run.policyVerdict, "allow_local_research");
   assert.deepEqual(run.selectedActions, ["collect_crypto_reference", "profile_base_token", "review_local_source"]);
+  assert.equal(run.tokenAddressSha256, createHash("sha256").update(tokenAddress).digest("hex"));
   assert.match(run.inputSha256 ?? "", /^[a-f0-9]{64}$/);
   assert.deepEqual(run.lanes.map((lane) => lane.lane), ["crypto-intelligence", "base-token-profile", "authorized-security"]);
   assert.equal(run.lanes[0]?.verdict, "observed");
@@ -209,7 +211,7 @@ test("an interrupted idempotency key is audited and never replays collectors", a
   activateFocusedUnits();
   const db = getDatabase();
   const interrupted = {
-    id: "research-interrupted-fixture", runKey: "fixture-run-interrupted", policyVersion: "local-research-v2", policyVerdict: "allow_local_research", selectedActions: ["collect_crypto_reference"], inputSha256: null,
+    id: "research-interrupted-fixture", runKey: "fixture-run-interrupted", policyVersion: "local-research-v2", policyVerdict: "allow_local_research", selectedActions: ["collect_crypto_reference"], tokenAddressSha256: createHash("sha256").update(tokenAddress).digest("hex"), inputSha256: null,
     status: "running", startedAt: observedAt, completedAt: null, lanes: [], model: null,
     externalEffects: { publicReadRequests: 0, targetRequests: 0, walletSigning: false, tradeOrDeposit: false, messageOrSubmission: false, publicContentChanged: false, accountingEntry: false },
     reason: "started",
@@ -220,6 +222,7 @@ test("an interrupted idempotency key is audited and never replays collectors", a
   const run = await runResearchAgent(interrupted.runKey, deps);
   assert.equal(run.status, "failed");
   assert.equal(run.reason.includes("without retrying side effects"), true);
+  assert.equal(run.tokenAddressSha256, createHash("sha256").update(tokenAddress).digest("hex"));
   assert.equal(run.completedAt, observedAt);
   assert.equal(writes.length, 0);
   assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 0, profileReads: 0 });

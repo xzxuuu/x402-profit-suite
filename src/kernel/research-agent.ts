@@ -47,6 +47,8 @@ export interface ResearchAgentRun {
   policyVersion: typeof POLICY_VERSION;
   policyVerdict: "allow_local_research" | "skip";
   selectedActions: ResearchAction[];
+  /** Digest of the one optional owner-supplied Base address; the address itself is never stored. */
+  tokenAddressSha256: string | null;
   inputSha256: string | null;
   status: ResearchStatus;
   startedAt: string;
@@ -86,6 +88,7 @@ function parseRun(value: string): ResearchAgentRun {
   const run = JSON.parse(value) as ResearchAgentRun;
   if (!run || typeof run !== "object" || run.policyVersion !== POLICY_VERSION || !Array.isArray(run.lanes) ||
     !Array.isArray(run.selectedActions) || run.selectedActions.some((action) => !["collect_crypto_reference", "profile_base_token", "review_local_source"].includes(action)) ||
+    !(run.tokenAddressSha256 === null || (typeof run.tokenAddressSha256 === "string" && /^[a-f0-9]{64}$/.test(run.tokenAddressSha256))) ||
     !["allow_local_research", "skip"].includes(run.policyVerdict) || !["running", "completed", "skipped", "failed"].includes(run.status)) {
     throw new Error("stored research-agent run is invalid");
   }
@@ -155,6 +158,7 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
     const run: ResearchAgentRun = {
       id, runKey, policyVersion: POLICY_VERSION,
       policyVerdict: selectedActions.length ? "allow_local_research" : "skip", selectedActions,
+      tokenAddressSha256: tokenAddress ? sha256(tokenAddress) : null,
       inputSha256: null, status: "running",
       startedAt: started.toISOString(), completedAt: null, lanes: [], model: null,
       externalEffects: { publicReadRequests: 0, targetRequests: 0, walletSigning: false, tradeOrDeposit: false, messageOrSubmission: false, publicContentChanged: false, accountingEntry: false },
@@ -269,6 +273,7 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
       startedAt: run.startedAt,
       policyVerdict: run.policyVerdict,
       selectedActions: run.selectedActions,
+      tokenAddressSha256: run.tokenAddressSha256,
       refs: inputRefs,
       laneDecisions: run.lanes.map(({ lane, status, verdict, sourceSnapshotId, sourceSnapshotSha256 }) => ({ lane, status, verdict, sourceSnapshotId, sourceSnapshotSha256 })),
     }));
