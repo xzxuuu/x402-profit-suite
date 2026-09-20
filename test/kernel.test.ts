@@ -59,6 +59,8 @@ test("SQLite migration is balanced, hashed, archived, and idempotent", () => {
     assert.equal(statSync(path.join(archive, "ledger.json")).mode & 0o777, 0o444);
     const db = openDatabase(dbFile, false);
     assert.equal(databaseReadiness(db).ready, true);
+    assert.equal((db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get() as { version: number }).version, 9);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM research_agent_runs").get() as { n: number }).n, 0);
     assert.equal(journalIsBalanced(db), true);
     const ledger = loadLedgerFromDatabase(db);
     assert.equal(ledger.startingCapital, 100);
@@ -237,6 +239,27 @@ test("unit lifecycle state persists and paused or killed units do not cycle", as
   assert.equal(setUnitStatus("data", "killed").status, "killed");
   assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
   assert.throws(() => createProposal({ unitId: "data", actionType: "read_snapshot", riskClass: "read_only", target: {}, payload: {}, expectedResult: "must not be created", evidenceRefs: [], idempotencyKey: "proposal-killed-unit" }), /unit data is killed/);
+});
+
+test("crypto and security evidence never enters the legacy model-assisted cycle", async () => {
+  resetDatabaseForTests();
+  if (getUnitState("security").status !== "active") setUnitStatus("security", "active", "fixture activates local security review");
+  const target = registerSecurityTarget({
+    id: "model-boundary-fixture", program: "synthetic-program", owner: "synthetic-owner",
+    inScope: ["repo:owned/project"], outOfScope: [], allowedMethods: ["code-review"],
+    rateLimitPerMinute: 1, disclosureChannel: "https://example.test/disclose",
+    authorizationEvidence: "private authorization packet must never reach the model",
+    authorizationExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  });
+  assert.equal(target.status, "active");
+  const beforeModels = getDatabase().prepare("SELECT COUNT(*) AS n FROM model_runs").get();
+  const beforeProposals = getDatabase().prepare("SELECT COUNT(*) AS n FROM proposals").get();
+
+  assert.deepEqual(await runUnitCycle("data"), { unitId: "data", status: "skipped" });
+  assert.deepEqual(await runUnitCycle("security"), { unitId: "security", status: "skipped" });
+  assert.deepEqual(getDatabase().prepare("SELECT COUNT(*) AS n FROM model_runs").get(), beforeModels);
+  assert.deepEqual(getDatabase().prepare("SELECT COUNT(*) AS n FROM proposals").get(), beforeProposals);
+  assert.equal((getDatabase().prepare("SELECT authorization_evidence FROM security_targets WHERE id=?").get(target.id) as { authorization_evidence: string }).authorization_evidence, "private authorization packet must never reach the model");
 });
 
 test("paused or killed units cannot start approved proposals and can resume after reactivation", async () => {

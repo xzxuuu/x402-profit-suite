@@ -5,7 +5,7 @@ import { importLegacyLedger, type LegacyLedger } from "./legacy.js";
 import { UNIT_MANIFESTS } from "./units.js";
 import type { UnitId } from "./types.js";
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 const DEFAULT_DB = path.resolve(process.cwd(), "data", "holdco.sqlite");
 const TEST_DB = ":memory:";
 let singleton: Database.Database | undefined;
@@ -374,6 +374,22 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       WHERE id IN ('freelance','growth','labs','treasury') AND status IN ('active','incubating');
     `,
   },
+  {
+    version: 9,
+    sql: `
+      CREATE TABLE research_agent_runs (
+        id TEXT PRIMARY KEY,
+        run_key TEXT NOT NULL UNIQUE,
+        policy_version TEXT NOT NULL,
+        input_sha256 TEXT CHECK (input_sha256 IS NULL OR (length(input_sha256) = 64 AND input_sha256 NOT GLOB '*[^a-f0-9]*')),
+        status TEXT NOT NULL CHECK (status IN ('running', 'completed', 'skipped', 'failed')),
+        started_at TEXT NOT NULL,
+        completed_at TEXT,
+        payload_json TEXT NOT NULL
+      );
+      CREATE INDEX research_agent_runs_recent_idx ON research_agent_runs(started_at DESC, id DESC);
+    `,
+  },
 ];
 
 function dbPath(): string {
@@ -533,6 +549,7 @@ export function resetDatabaseForTests(): void {
     DELETE FROM source_snapshots;
     DELETE FROM model_runs;
     DELETE FROM product_catalog;
+    DELETE FROM research_agent_runs;
     DELETE FROM paper_positions;
     DELETE FROM import_runs;
     DELETE FROM import_records;

@@ -1,0 +1,93 @@
+# Research Agent v1
+
+The Research Agent is a local, owner-started, deterministic one-shot process for
+crypto reference collection, an optional exact-address Base token profile, and
+defensive source review. It is intentionally a small evidence-gathering tool,
+not an autonomous financial or offensive agent. It does not use an LLM: policy
+and result selection are deterministic, and the recorded model field is `null`.
+
+## Run it
+
+Use the repository checkout with Node 22 and development dependencies installed
+(`npm ci`). It uses the same local SQLite database and artifact directory as
+the rest of this checkout. In production mode, the existing database readiness
+check must pass before a run starts.
+
+The one-shot form is `npm run research -- once [--key KEY] [--token 0x<40 hex
+digits>]`. The token option accepts one non-zero 20-byte hexadecimal address;
+input is validated and normalized to lowercase before any database access.
+
+```bash
+# One owner-started run. The default idempotency key is research:<UTC date>.
+npm run research -- once
+
+# Choose a stable key explicitly when needed.
+npm run research -- once --key crypto-review:2026-09-20
+
+# Optionally profile exactly one Base contract address (read-only).
+npm run research -- once --key token-review:2026-09-20 --token 0x1111111111111111111111111111111111111111
+
+# Inspect recent local run summaries without starting a run.
+npm run research -- list
+```
+
+A key can be used only once: repeating it returns the originally recorded run
+instead of fetching data or creating artifacts again. Concurrent runs are
+serialized by a database lock. There is no scheduler, background runner, or
+HTTP endpoint for starting a run. The `list` command shows at most the 20 most
+recent records. If today's default key has already been used, provide a new
+explicit `--key` to run the optional profile.
+
+## Lanes and evidence
+
+| Lane | Input | Result and limits |
+|---|---|---|
+| Crypto Intelligence | One GET to the code-fixed CoinGecko simple-price URL for BTC, ETH, and SOL, when the `data` unit is active. | Records returned USD prices and any supplied 24-hour changes, retrieval time, source snapshot, and prior local observation for context. The provider response has no per-quote timestamp; “fresh” means retrieved now, not independently verified market-data age. The admin age shows time since local retrieval, not upstream quote age. One source is not corroboration. The comparison is not a score, signal, forecast, edge estimate, or trade recommendation. |
+| Base Token Profile | Only when `--token` is explicitly supplied and `data` is active: the one normalized, non-zero 20-byte address is queried through fixed `https://mainnet.base.org` JSON-RPC on Base mainnet (chain ID 8453). | Captures runtime bytecode hash/size and selected ERC-20 metadata, optional `owner()`, and the EIP-1967 implementation-slot value at one block number. Reads are pinned to that block; its hash is checked before and after. This is 1 initial request plus up to 10 additional read-only RPC POSTs (11 total maximum): chain ID, head, two block-header reads, code, five metadata/owner calls, and one storage-slot read. Fewer may occur if an earlier read fails. No arbitrary URL or caller-provided RPC endpoint is accepted. |
+| Authorized Security | The local checkout's `src/` TypeScript and TSX files, when the `security` unit is active. | Bounded deterministic AST heuristics look for selected dynamic-code, shell-execution, and DOM HTML-sink patterns. Findings contain source-relative locations and file digests, not source excerpts. Only source files are reviewed; data flow, runtime behavior, dependencies, non-TypeScript code, and exploitability are not established. A finding is a lead, not proof or a security audit. |
+
+The token profile is descriptive evidence, not a token-safety or investment
+verdict. It does not establish sellability, transfer taxes, liquidity-pool
+custody or locks, holder distribution, or market depth; it does not enumerate
+all privileged roles, hidden controls, upgrade paths, or implementation
+behavior. The EIP-1967 slot is reported but the implementation is not fetched or
+verified. A runtime bytecode hash does not verify source code, compiler
+settings, or an audit. An address is normalized to lowercase and must be exactly
+one non-zero 20-byte hexadecimal address; no address-discovery process runs.
+
+Paused, archived, or otherwise inactive units are skipped. The run records its
+policy version, input hash, lane verdicts, source-snapshot identifiers, artifact
+receipts, timestamps, and bounded failure reasons in SQLite. Successful active
+lanes can each create one local artifact with a SHA-256 receipt: the crypto
+reference, the optional single token profile, and the local source review. A
+run can therefore create at most three artifacts. These files and records stay
+in the local checkout; the command does not publish or upload them.
+
+## Explicitly out of scope
+
+This version does not:
+
+- place an order, create a real or paper position, deposit, lend, custody,
+  grant an allowance, or sign a wallet transaction;
+- send requests to security-program targets, scan arbitrary hosts, exploit
+  vulnerabilities, or infer authorization from public bounty listings;
+- submit a report, disclose a finding, contact a buyer, send a message, or
+  publish to bh.dev or another website;
+- change API routes or prices, create accounting earnings, or spend on a model,
+  data provider subscription, or external service.
+
+Public network activity is limited to the fixed CoinGecko GET in the Crypto
+Intelligence lane and, only when `--token` is explicitly supplied, read-only
+JSON-RPC POSTs to the fixed Base mainnet endpoint. No user-supplied URL is
+fetched. Local SQLite state and local artifact files are written as the durable
+audit trail. If a lane's evidence is missing, invalid, or unavailable, the
+result remains missing/insufficient or failed; the agent does not fill gaps
+with a model guess.
+
+## Rollout boundary
+
+Keep this command local and owner-triggered. Adding a scheduler, model provider,
+new data source, remote control, target testing, external submission, public
+publishing, or financial execution requires a separate design, policy gates,
+tests, and explicit authorization. Nothing in the existing portfolio or
+revenue-pipeline permissions grants that authority.

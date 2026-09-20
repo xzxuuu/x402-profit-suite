@@ -15,7 +15,7 @@
   const activityView = globalThis.BHActivity?.create({ byId, element, human });
   const systemView = globalThis.BHSystem?.create({ byId, element, human, day });
   let refreshing = false;
-  const viewNames = { overview: "Overview", crypto: "Crypto Intelligence", security: "Authorized Security", archive: "Archive", portfolio: "Portfolio · Archive", revenue: "Revenue History", work: "Workflows · Archive", activity: "Activity · Archive", evidence: "Evidence · Archive", system: "System · Archive" };
+  const viewNames = { overview: "Overview", crypto: "Crypto Intelligence", security: "Authorized Security", "research-agent": "Research Agent", archive: "Archive", portfolio: "Portfolio · Archive", revenue: "Revenue History", work: "Workflows · Archive", activity: "Activity · Archive", evidence: "Evidence · Archive", system: "System · Archive" };
   const archiveViews = new Set(["portfolio", "revenue", "work", "activity", "evidence", "system"]);
   const resolveView = view => view === "governance" ? "activity" : Object.hasOwn(viewNames, view) ? view : "overview";
 
@@ -53,7 +53,7 @@
   const datasetPaths = { overview: "/workspace-api/overview", proposals: "/workspace-api/proposals" };
   let sessionLost = false;
   let actionsFresh = false;
-  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "crypto-opportunity-mode", "crypto-opportunity-summary", "crypto-opportunity-cards", "crypto-opportunity-runs", "security-opportunity-mode", "security-opportunity-summary", "security-opportunity-cards", "security-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
+  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "crypto-opportunity-mode", "crypto-opportunity-summary", "crypto-opportunity-cards", "crypto-opportunity-runs", "security-opportunity-mode", "security-opportunity-summary", "security-opportunity-cards", "security-opportunity-runs", "research-agent-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
   function unavailable(dataset, message) {
     workView?.setAvailable(dataset, false);
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
@@ -103,7 +103,7 @@
       if (!Array.isArray(value) || value.some(row => !row || typeof row !== "object" || typeof row.status !== "string")) throw new Error("Invalid proposal data");
     } else {
       if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.writeMode !== "boolean" || !value.revenue || typeof value.revenue !== "object" || !value.revenuePipeline || typeof value.revenuePipeline !== "object" || !Array.isArray(value.revenuePipeline.opportunities) || !Array.isArray(value.revenuePipeline.recentRuns)) throw new Error("Invalid company data");
-      for (const key of ["units", "paymentMetrics", "freelanceNext", "recentEvents", "artifactSummaries", "buildNotes", "autonomyRuns", "workspaceBoundaries"]) {
+      for (const key of ["units", "paymentMetrics", "freelanceNext", "recentEvents", "artifactSummaries", "buildNotes", "autonomyRuns", "researchAgentRuns", "workspaceBoundaries"]) {
         if (value[key] !== undefined && (!Array.isArray(value[key]) || value[key].some(row => !row || typeof row !== "object"))) throw new Error("Invalid company data");
       }
     }
@@ -141,6 +141,7 @@
       }
     }
     systemView?.update(value);
+    renderResearchAgentRuns(value.researchAgentRuns);
     revenueView?.update(value.revenue, value.paymentMetrics, value.revenuePipeline);
     revenueView?.updateFocus?.(value.revenuePipeline);
     const work = byId("work-list");
@@ -216,6 +217,89 @@
       }
     }
     portfolioView?.update(portfolio);
+  }
+
+  const researchStatuses = new Set(["running", "completed", "skipped", "failed"]);
+  const researchVerdicts = new Set(["observed", "insufficient_data", "blocked"]);
+  const researchLanes = { "crypto-intelligence": "Crypto Intelligence", "base-token-profile": "Base Token Profile", "authorized-security": "Authorized Security" };
+  const researchPolicyVerdicts = { allow_local_research: "Allow local research", skip: "Skip" };
+  const researchActionLabels = { collect_crypto_reference: "Crypto reference", profile_base_token: "Base token profile", review_local_source: "Local source review" };
+  const shortHash = value => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value) ? value.slice(0, 12) : null;
+  const countValue = value => Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 1_000_000) : null;
+  const ageLabel = value => Number.isSafeInteger(value) && value >= 0 && value <= 31_536_000 ? `${value.toLocaleString()}s at collection` : "Not recorded";
+  function runSummary(status) {
+    if (status === "completed") return "Local evidence collection finished; only recorded local artifacts may have been created.";
+    if (status === "skipped") return "No active focused lane was eligible for local research.";
+    if (status === "failed") return "A lane failed; underlying error details are intentionally omitted from this overview.";
+    if (status === "running") return "This one-shot run has not recorded completion yet.";
+    return "Run details are unavailable.";
+  }
+  function laneSummary(lane, status) {
+    if (status === "failed") return "Lane failed; raw error details are intentionally omitted.";
+    if (status === "skipped") return "Policy or unit state prevented this lane from running.";
+    if (lane === "crypto-intelligence") return "Fixed BTC, ETH, and SOL reference observations; descriptive context only, not a trading signal.";
+    if (lane === "base-token-profile") return "Exact-address, read-only Base token metadata at one pinned block; not a safety or investment assessment.";
+    if (lane === "authorized-security") return "Local TypeScript source heuristics only; findings are leads, not proof of exploitability or an audit.";
+    return "Lane details are unavailable.";
+  }
+  function renderResearchAgentRuns(runs) {
+    const target = byId("research-agent-runs");
+    if (!target) return;
+    target.replaceChildren();
+    if (!Array.isArray(runs) || runs.length === 0) {
+      target.append(element("p", "empty", "No local research runs recorded yet."));
+      return;
+    }
+    for (const run of runs.slice(0, 10)) {
+      if (!run || typeof run !== "object") continue;
+      const status = researchStatuses.has(run.status) ? run.status : "unknown";
+      const card = element("article", "proposal research-run");
+      const title = element("div", "proposal-head");
+      title.append(element("strong", "proposal-title", `${human(status)} · ${date(run.startedAt)}`));
+      const reads = countValue(run.externalEffects?.publicReadRequests) ?? 0;
+      const targetRequests = countValue(run.externalEffects?.targetRequests);
+      title.append(element("span", "proposal-meta", `Policy ${typeof run.policyVersion === "string" && /^[a-z0-9-]{1,40}$/i.test(run.policyVersion) ? run.policyVersion : "version unrecorded"} · Model not used · ${reads} public read request${reads === 1 ? "" : "s"}${targetRequests === null ? "" : ` · ${targetRequests} target requests`}`));
+      const policyVerdict = Object.hasOwn(researchPolicyVerdicts, run.policyVerdict) ? researchPolicyVerdicts[run.policyVerdict] : "Not recorded";
+      const selectedActions = Array.isArray(run.selectedActions)
+        ? run.selectedActions.filter(action => typeof action === "string" && Object.hasOwn(researchActionLabels, action)).map(action => researchActionLabels[action])
+        : [];
+      card.append(title,
+        element("p", "proposal-meta", `Policy verdict · ${policyVerdict}`),
+        element("p", "proposal-meta", `Selected local actions · ${selectedActions.length ? selectedActions.join(", ") : "None"}`),
+        element("p", "muted", runSummary(status)));
+      const inputHash = shortHash(run.inputSha256);
+      if (inputHash) card.append(element("small", "evidence-hash", `Input snapshot SHA-256 · ${inputHash}…`));
+      if (!Array.isArray(run.lanes) || !run.lanes.length) {
+        card.append(element("p", "muted", "No lane result recorded."));
+      } else {
+        for (const lane of run.lanes.slice(0, 3)) {
+          if (!lane || typeof lane !== "object") continue;
+          const laneName = researchLanes[lane.lane] || "Unknown lane";
+          const laneStatus = researchStatuses.has(lane.status) ? lane.status : "unknown";
+          const verdict = researchVerdicts.has(lane.verdict) ? human(lane.verdict) : "Unknown";
+          const section = element("section", "shadow-lane");
+          section.append(element("h3", "", laneName));
+          const fields = element("dl", "shadow-fields");
+          const addField = (label, value) => fields.append(element("dt", "", label), element("dd", "", value));
+          addField("Result", `${human(laneStatus)} · ${verdict}`);
+          addField("Evidence age", ageLabel(lane.evidenceAgeSeconds));
+          addField("Observed / missing / findings", `${countValue(lane.observedCount) ?? "—"} / ${countValue(lane.missingCount) ?? "—"} / ${countValue(lane.findingCount) ?? "—"}`);
+          const sourceHash = shortHash(lane.sourceSnapshotSha256);
+          if (sourceHash) addField("Source snapshot SHA-256", `${sourceHash}…`);
+          section.append(fields, element("p", "muted", laneSummary(lane.lane, laneStatus)));
+          if (lane.artifact && typeof lane.artifact === "object") {
+            const artifactKind = typeof lane.artifact.kind === "string" && /^[a-z0-9_-]{1,60}$/i.test(lane.artifact.kind) ? human(lane.artifact.kind) : "Local artifact";
+            const artifactHash = shortHash(lane.artifact.sha256);
+            section.append(element("p", "muted", `Artifact receipt · ${artifactKind} · ${date(lane.artifact.createdAt)}${artifactHash ? ` · SHA-256 ${artifactHash}…` : ""}`));
+          } else {
+            section.append(element("p", "muted", "No local artifact receipt."));
+          }
+          card.append(section);
+        }
+      }
+      target.append(card);
+    }
+    if (!target.children.length) target.append(element("p", "empty", "No readable local research runs are available."));
   }
 
   async function refresh() {

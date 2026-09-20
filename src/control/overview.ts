@@ -15,6 +15,7 @@ import { governanceDebtSnapshot } from "../kernel/governance-debt.js";
 import { attentionQueue } from "./attention.js";
 import { listUnitReviews } from "../kernel/portfolio-reviews.js";
 import { revenuePipelineOverview } from "../kernel/revenue-pipeline.js";
+import { listResearchAgentRuns } from "../kernel/research-agent.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -101,6 +102,34 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
         outcome: listUnitReviews(run.unitId ?? undefined).find(review => review.id === run.experiment?.reviewId)?.outcome?.outcome ?? null,
       } : null,
       shadow: run.shadow.map(({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates }) => ({ lane, verdict, reason, proposedSizeUsdc, source, quotedAt, ageSeconds, costs, gates })),
+    })),
+    researchAgentRuns: listResearchAgentRuns(getDatabase(), 10).map((run) => ({
+      status: run.status,
+      policyVersion: run.policyVersion,
+      policyVerdict: run.policyVerdict,
+      selectedActions: run.selectedActions,
+      inputSha256: run.inputSha256,
+      startedAt: run.startedAt,
+      completedAt: run.completedAt,
+      externalEffects: { publicReadRequests: run.externalEffects.publicReadRequests, targetRequests: run.externalEffects.targetRequests },
+      lanes: run.lanes.map((lane) => {
+        const observedAt = lane.observedAt ? Date.parse(lane.observedAt) : Number.NaN;
+        const evidenceAgeSeconds = Number.isFinite(observedAt) && observedAt <= now.getTime()
+          ? Math.floor((now.getTime() - observedAt) / 1_000)
+          : null;
+        return {
+          lane: lane.lane,
+          status: lane.status,
+          verdict: lane.verdict,
+          source: lane.source,
+          evidenceAgeSeconds,
+          observedCount: lane.observedCount,
+          missingCount: lane.missingCount,
+          findingCount: lane.findingCount,
+          sourceSnapshotSha256: lane.sourceSnapshotSha256,
+          artifact: lane.artifact ? { kind: lane.artifact.kind, sha256: lane.artifact.sha256, createdAt: lane.artifact.createdAt } : null,
+        };
+      }),
     })),
     workspaceBoundaries: boundaries,
   };

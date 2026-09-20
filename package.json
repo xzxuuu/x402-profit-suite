@@ -1,7 +1,7 @@
 {
   "name": "x402-profit-suite",
   "version": "0.1.0",
-  "description": "Balanced profit suite: x402 seller services + buyer agent + bounty hunter + rule-bound trader + ledger",
+  "description": "Evidence-bounded crypto intelligence and authorized security research agent",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -31,6 +31,7 @@
     "notes": "tsx src/cli-notes.ts",
     "portfolio": "tsx src/cli-portfolio.ts",
     "autonomy": "tsx src/cli-autonomy.ts",
+    "research": "tsx src/cli-research.ts",
     "pipeline": "tsx src/cli-revenue-pipeline.ts",
     "receipts": "tsx src/cli-receipts.ts",
     "effort": "tsx src/cli-effort.ts",

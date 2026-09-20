@@ -25,7 +25,7 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
   const before = db.prepare("SELECT total_changes() AS count").get();
   const value = workspaceOverview({ remote: true });
 
-  assert.deepEqual(Object.keys(value).sort(), ["workSummary", "attention", "artifactSummaries", "autonomyRuns", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "revenue", "revenuePipeline", "units", "workspaceBoundaries", "writeMode"].sort());
+  assert.deepEqual(Object.keys(value).sort(), ["workSummary", "attention", "artifactSummaries", "autonomyRuns", "buildNotes", "freelanceNext", "paymentMetrics", "portfolio", "proposalCounts", "recentEvents", "researchAgentRuns", "revenue", "revenuePipeline", "units", "workspaceBoundaries", "writeMode"].sort());
   assert.deepEqual(Object.keys(value.units[0]).sort(), ["defaultRisk", "id", "mandate", "name", "status"].sort());
   assert.deepEqual(Object.keys(value.freelanceNext[0]).sort(), ["action", "dueAt", "id", "overdue", "status"].sort());
   assert.deepEqual(Object.keys(value.paymentMetrics[0]).sort(), ["calls", "completionPct", "meteredValueUsdc", "price", "productName", "route", "successes"].sort());
@@ -36,6 +36,7 @@ test("workspace overview is read-only and exposes only the homepage DTO", () => 
   assert.deepEqual(value.revenuePipeline.opportunities, []);
   assert.deepEqual(value.revenuePipeline.recentRuns, []);
   assert.equal(value.revenuePipeline.enabled, false);
+  assert.deepEqual(value.researchAgentRuns, []);
   assert.match(value.revenuePipeline.accountingSeparation, /recognized revenue/);
   assert.equal(value.portfolio.capital.totalPlanningEnvelopeUsdc, "100.000000");
   assert.equal(value.portfolio.scorecards.find(row => row.unitId === "freelance")?.signal, "hold");

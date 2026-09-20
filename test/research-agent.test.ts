@@ -1,0 +1,250 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Artifact } from "../src/kernel/types.js";
+import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
+import { listResearchAgentRuns, runResearchAgent, type ResearchAgentDependencies } from "../src/kernel/research-agent.js";
+import { getUnitState, setUnitStatus } from "../src/kernel/unit-state.js";
+import { workspaceOverview } from "../src/control/overview.js";
+import type { CryptoReferenceBrief } from "../src/research/crypto-reference.js";
+import type { BaseReadMethod, BaseTokenProfile } from "../src/research/base-token-profile.js";
+import type { LocalSecurityReview } from "../src/research/local-security-review.js";
+
+const observedAt = "2026-09-20T12:00:00.000Z";
+const tokenAddress = "0x1111111111111111111111111111111111111111";
+
+const referenceBrief = {
+  schemaVersion: "crypto-reference-v1",
+  source: "CoinGecko public simple-price endpoint",
+  sourceUrl: "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin%2Cethereum%2Csolana&vs_currencies=usd&include_24hr_change=true",
+  retrievedAt: observedAt,
+  upstreamTimestamp: null,
+  freshness: { state: "fresh_at_retrieval", ageSeconds: 0, maxObservationAgeSeconds: 900, basis: "local retrieval time" },
+  sourceSnapshotId: "snapshot-crypto",
+  sourceSnapshotSha256: "a".repeat(64),
+  assets: [
+    { id: "bitcoin", symbol: "BTC", state: "observed", usd: 100, change24hPct: null, change24hState: "not_provided", note: "observed" },
+    { id: "ethereum", symbol: "ETH", state: "observed", usd: 20, change24hPct: 1, change24hState: "observed", note: "observed" },
+    { id: "solana", symbol: "SOL", state: "missing", usd: null, change24hPct: null, change24hState: "not_provided", note: "missing" },
+  ],
+  priorObservation: { state: "unavailable", snapshotId: null, retrievedAt: null, ageSeconds: null, comparisons: [], label: "context only" },
+  limitations: ["fixture"],
+} as unknown as CryptoReferenceBrief;
+
+const tokenProfile = {
+  chainId: 8453,
+  address: tokenAddress,
+  observedAt,
+  block: { number: 123, hash: `0x${"1".repeat(64)}`, timestamp: observedAt },
+  runtimeCode: { byteLength: 42, sha256: "b".repeat(64) },
+  name: { status: "known", value: "Fixture Token" },
+  symbol: { status: "known", value: "FIX" },
+  decimals: { status: "known", value: 18 },
+  totalSupplyAtomic: { status: "known", value: "1000000" },
+  owner: { status: "unknown", reason: "unsupported_or_empty" },
+  eip1967Implementation: { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } },
+  limitations: ["fixture"],
+} as BaseTokenProfile;
+
+const localReview: LocalSecurityReview = {
+  schemaVersion: "local-security-review-v1",
+  scope: "supplied-local-typescript",
+  filesAnalyzed: 3,
+  totalBytes: 512,
+  findings: [],
+  limitations: ["heuristic only"],
+};
+
+function makeArtifactWriter(writes: Array<{ unit: string; kind: string; content: string }>, fail = false): typeof import("../src/kernel/artifacts.js").createArtifact {
+  return ((unitId: string, kind: string, content: string, schemaVersion: string, metadata: Record<string, unknown>) => {
+    writes.push({ unit: unitId, kind, content });
+    if (fail) throw new Error("fixture artifact failure");
+    return {
+      id: `artifact-${writes.length}`, unitId, kind, path: "private/local/path.json", sha256: "c".repeat(64),
+      schemaVersion, createdAt: observedAt, retention: "active", metadata,
+    } as Artifact;
+  }) as typeof import("../src/kernel/artifacts.js").createArtifact;
+}
+
+function baseDependencies(overrides: Partial<ResearchAgentDependencies> = {}) {
+  const writes: Array<{ unit: string; kind: string; content: string }> = [];
+  let cryptoReads = 0;
+  let securityReads = 0;
+  let profileReads = 0;
+  const deps: ResearchAgentDependencies = {
+    now: () => new Date(observedAt),
+    crypto: async () => { cryptoReads++; return referenceBrief; },
+    tokenAddress,
+    tokenProfile: async (address, onRpcRequest) => {
+      assert.equal(address, tokenAddress);
+      profileReads++;
+      onRpcRequest("eth_chainId");
+      onRpcRequest("eth_getCode");
+      return tokenProfile;
+    },
+    security: () => { securityReads++; return localReview; },
+    artifact: makeArtifactWriter(writes),
+    ...overrides,
+  };
+  return { deps, writes, counts: () => ({ cryptoReads, securityReads, profileReads }) };
+}
+
+function activateFocusedUnits() {
+  for (const unit of ["data", "security"] as const) {
+    if (getUnitState(unit).status !== "active") setUnitStatus(unit, "active", "fixture enables the focused research lane");
+  }
+}
+
+test("one-shot research records three bounded lanes, hashes evidence, and is idempotent", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const db = getDatabase();
+  const { deps, writes, counts } = baseDependencies();
+  const before = {
+    trades: db.prepare("SELECT COUNT(*) AS n FROM trades").get(),
+    spends: db.prepare("SELECT COUNT(*) AS n FROM spends").get(),
+    earns: db.prepare("SELECT COUNT(*) AS n FROM earns").get(),
+    journal: db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get(),
+    proposals: db.prepare("SELECT COUNT(*) AS n FROM proposals").get(),
+  };
+
+  const run = await runResearchAgent("fixture-run-1", deps);
+  assert.equal(run.status, "completed");
+  assert.equal(run.model, null);
+  assert.equal(run.policyVerdict, "allow_local_research");
+  assert.deepEqual(run.selectedActions, ["collect_crypto_reference", "profile_base_token", "review_local_source"]);
+  assert.match(run.inputSha256 ?? "", /^[a-f0-9]{64}$/);
+  assert.deepEqual(run.lanes.map((lane) => lane.lane), ["crypto-intelligence", "base-token-profile", "authorized-security"]);
+  assert.equal(run.lanes[0]?.verdict, "observed");
+  assert.equal(run.lanes[0]?.missingCount, 1);
+  assert.equal(run.lanes[1]?.observedCount, 7);
+  assert.equal(run.lanes[1]?.missingCount, 1);
+  assert.equal(run.lanes[2]?.findingCount, 0);
+  assert.equal(run.externalEffects.publicReadRequests, 2);
+  assert.equal(run.externalEffects.targetRequests, 0);
+  assert.equal(run.externalEffects.walletSigning, false);
+  assert.equal(run.externalEffects.tradeOrDeposit, false);
+  assert.equal(run.externalEffects.messageOrSubmission, false);
+  assert.equal(run.externalEffects.publicContentChanged, false);
+  assert.equal(run.externalEffects.accountingEntry, false);
+  assert.deepEqual(writes.map((item) => item.kind), ["crypto_reference_brief", "base_token_profile", "local_security_review"]);
+  assert.ok(writes.every((item) => item.content.length < 512 * 1024));
+  assert.deepEqual(await runResearchAgent("fixture-run-1", deps), run);
+  assert.equal(writes.length, 3);
+  assert.deepEqual(counts(), { cryptoReads: 1, securityReads: 1, profileReads: 1 });
+  assert.equal(listResearchAgentRuns(db)[0]?.runKey, "fixture-run-1");
+  assert.equal(JSON.stringify(listResearchAgentRuns(db)).includes("private/local/path"), false);
+  const totalChangesBeforeOverview = db.prepare("SELECT total_changes() AS n").get();
+  const overview = workspaceOverview({ remote: true });
+  assert.equal(overview.researchAgentRuns.length, 1);
+  assert.deepEqual(Object.keys(overview.researchAgentRuns[0]!).sort(), ["status", "policyVersion", "policyVerdict", "selectedActions", "inputSha256", "startedAt", "completedAt", "externalEffects", "lanes"].sort());
+  assert.equal(overview.researchAgentRuns[0]?.lanes.length, 3);
+  assert.equal(overview.researchAgentRuns[0]?.lanes[1]?.sourceSnapshotSha256, run.lanes[1]?.sourceSnapshotSha256);
+  assert.equal(overview.researchAgentRuns[0]?.lanes[1]?.artifact?.kind, "base_token_profile");
+  assert.equal(JSON.stringify(overview.researchAgentRuns).includes("private/local/path"), false);
+  assert.equal(JSON.stringify(overview.researchAgentRuns).includes("fixture-run-1"), false);
+  assert.equal(JSON.stringify(overview.researchAgentRuns).includes("local_checkout"), false);
+  assert.deepEqual(db.prepare("SELECT total_changes() AS n").get(), totalChangesBeforeOverview);
+  assert.deepEqual({
+    trades: db.prepare("SELECT COUNT(*) AS n FROM trades").get(),
+    spends: db.prepare("SELECT COUNT(*) AS n FROM spends").get(),
+    earns: db.prepare("SELECT COUNT(*) AS n FROM earns").get(),
+    journal: db.prepare("SELECT COUNT(*) AS n FROM journal_lines").get(),
+    proposals: db.prepare("SELECT COUNT(*) AS n FROM proposals").get(),
+  }, before);
+});
+
+test("paused or archived units block their lane before collection and artifact creation", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  setUnitStatus("data", "paused", "fixture pause");
+  setUnitStatus("security", "archived", "fixture archive");
+  const { deps, writes, counts } = baseDependencies();
+  const run = await runResearchAgent("fixture-run-paused", deps);
+  assert.equal(run.status, "skipped");
+  assert.equal(run.policyVerdict, "skip");
+  assert.deepEqual(run.selectedActions, []);
+  assert.deepEqual(run.lanes.map((lane) => lane.status), ["skipped", "skipped", "skipped"]);
+  assert.equal(run.externalEffects.publicReadRequests, 0);
+  assert.equal(writes.length, 0);
+  assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 0, profileReads: 0 });
+});
+
+test("Base token profiling is never selected without one owner-supplied address", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps, writes, counts } = baseDependencies({ tokenAddress: undefined });
+  const run = await runResearchAgent("fixture-no-token-input", deps);
+  assert.equal(run.policyVerdict, "allow_local_research");
+  assert.deepEqual(run.selectedActions, ["collect_crypto_reference", "review_local_source"]);
+  assert.deepEqual(run.lanes.map((lane) => lane.lane), ["crypto-intelligence", "authorized-security"]);
+  assert.deepEqual(counts(), { cryptoReads: 1, securityReads: 1, profileReads: 0 });
+  assert.deepEqual(writes.map((item) => item.kind), ["crypto_reference_brief", "local_security_review"]);
+});
+
+test("missing market observations stay insufficient and artifact failures are closed without retry", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps, counts } = baseDependencies();
+  let missingReads = 0;
+  deps.crypto = async () => {
+    missingReads++;
+    return { ...referenceBrief, assets: referenceBrief.assets.map((asset) => ({ ...asset, state: "missing" as const, usd: null })) };
+  };
+  const failedWrites: Array<{ unit: string; kind: string; content: string }> = [];
+  deps.artifact = makeArtifactWriter(failedWrites, true);
+  const failed = await runResearchAgent("fixture-run-artifact-failure", deps);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.lanes[0]?.verdict, "insufficient_data");
+  assert.equal(failed.lanes.every((lane) => lane.status === "failed"), true);
+  assert.equal(failedWrites.length, 3);
+  assert.equal(missingReads, 1);
+  assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 1, profileReads: 1 });
+  assert.deepEqual(await runResearchAgent("fixture-run-artifact-failure", deps), failed);
+  assert.equal(missingReads, 1);
+  assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 1, profileReads: 1 });
+});
+
+test("an interrupted idempotency key is audited and never replays collectors", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const db = getDatabase();
+  const interrupted = {
+    id: "research-interrupted-fixture", runKey: "fixture-run-interrupted", policyVersion: "local-research-v2", policyVerdict: "allow_local_research", selectedActions: ["collect_crypto_reference"], inputSha256: null,
+    status: "running", startedAt: observedAt, completedAt: null, lanes: [], model: null,
+    externalEffects: { publicReadRequests: 0, targetRequests: 0, walletSigning: false, tradeOrDeposit: false, messageOrSubmission: false, publicContentChanged: false, accountingEntry: false },
+    reason: "started",
+  };
+  db.prepare("INSERT INTO research_agent_runs(id,run_key,policy_version,input_sha256,status,started_at,completed_at,payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(interrupted.id, interrupted.runKey, interrupted.policyVersion, interrupted.inputSha256, interrupted.status, interrupted.startedAt, interrupted.completedAt, JSON.stringify(interrupted));
+  const { deps, writes, counts } = baseDependencies();
+  const run = await runResearchAgent(interrupted.runKey, deps);
+  assert.equal(run.status, "failed");
+  assert.equal(run.reason.includes("without retrying side effects"), true);
+  assert.equal(run.completedAt, observedAt);
+  assert.equal(writes.length, 0);
+  assert.deepEqual(counts(), { cryptoReads: 0, securityReads: 0, profileReads: 0 });
+  assert.equal((db.prepare("SELECT action FROM events WHERE id=?").get(`event-${interrupted.id}-interrupted`) as { action: string }).action, "research_agent_interrupted");
+});
+
+test("invalid idempotency keys are rejected", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  await assert.rejects(runResearchAgent("bad key"), /idempotency key is invalid/);
+  let called = false;
+  await assert.rejects(runResearchAgent("invalid-contract", { tokenAddress: "https://attacker.example", tokenProfile: async () => { called = true; return tokenProfile; } }), /non-zero 20-byte contract address/);
+  assert.equal(called, false);
+});
+
+test("token profile callback records exactly the pinned-profile RPC attempts", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const { deps } = baseDependencies({ tokenProfile: async (_address, onRpcRequest) => {
+    for (const method of ["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber"] as BaseReadMethod[]) onRpcRequest(method);
+    return tokenProfile;
+  } });
+  const run = await runResearchAgent("fixture-rpc-count", deps);
+  assert.equal(run.externalEffects.publicReadRequests, 3);
+  assert.equal(run.lanes.find((lane) => lane.lane === "base-token-profile")?.verdict, "observed");
+});
+
+test.after(() => closeDatabaseForTests());

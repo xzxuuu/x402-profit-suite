@@ -18,6 +18,12 @@ markets remain bounded crypto research and are not an operating-revenue lane.
 See [the current portfolio focus](docs/PORTFOLIO-FOCUS.md) and
 [archive index](docs/ARCHIVE-INDEX.md).
 
+The local Research Agent is an owner-started, deterministic, one-shot collector
+for a small public crypto reference and a bounded static review of this
+repository's TypeScript source. It can save source-linked local artifacts; it
+does not trade, sign, test third-party targets, submit reports, publish, message,
+or spend on model services. See [Research Agent v1](docs/RESEARCH-AGENT.md).
+
 The operating rule is:
 
 > Read → score → propose → human approval → narrowly execute → record evidence.
@@ -136,6 +142,9 @@ npm run effort -- log data 45 2026-09-20 research --key data-review-2026-09-20 -
 npm run effort -- void <effort-entry-id> --key correction-1 --write-mode --confirm
 npm run autonomy -- once # owner-triggered, duplicate-safe local assessment + shadow decisions
 npm run autonomy -- list # recent audited runs; no remote write endpoint
+npm run research -- once # one-shot local crypto reference + repository source review
+npm run research -- once --key review:2026-09-20 # explicit idempotency key; repeats return the saved run
+npm run research -- list # recent run summaries
 # Advisory owner review; does not change budget or unit status
 npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "Small paid APIs can become repeatable distribution." --milestone "Three reconciled customer payments." --rationale "Repeatability still needs proof." --next-review 2026-12-15 --write-mode --confirm
 # Close the milestone without changing the unit's status or budget
@@ -217,6 +226,10 @@ Model providers are optional and provider-neutral. The default deterministic
 mock is sufficient for local tests. Provider credentials come from the host
 environment or secret manager and are never committed, persisted in prompts,
 printed, or bundled.
+
+The Research Agent v1 does not call a model provider; its run records model
+metadata as `null`. It is local CLI functionality only and is not exposed as a
+server mutation endpoint or scheduled job.
 
 ## Existing compatibility commands
 
