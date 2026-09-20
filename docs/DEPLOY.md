@@ -18,7 +18,9 @@ separately configured and verified.
 
 Do not set `SOL_PAY_TO` as a way to enable public payments. Solana is disabled
 on the public route catalog in this release; its read-only/testnet tooling is
-separate.
+separate. The hosted payment page also contains only the supported Base/EVM
+wallet flow; the previous experimental Phantom flow remains out of the public
+bundle.
 
 ## Volume migration
 

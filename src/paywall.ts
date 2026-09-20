@@ -1,5 +1,5 @@
 import type { PaywallProvider, PaymentRequired } from "@x402/express";
-import { PAY_TO, SOL_PAY_TO } from "./config.js";
+import { PAY_TO } from "./config.js";
 
 function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -23,12 +23,12 @@ function formatUsdc(amount: unknown): string {
 export const beingHumanPaywall: PaywallProvider = {
   generateHtml(paymentRequired: PaymentRequired): string {
     const accepts = (paymentRequired as any).accepts ?? [];
-    const evm = accepts.find((accept: any) => accept.scheme === "exact" && String(accept.network).startsWith("eip155:")) ?? accepts[0] ?? {};
+    const evm = accepts.find((accept: any) => accept.scheme === "exact" && String(accept.network).startsWith("eip155:")) ?? {};
     const amount = formatUsdc(evm.amount);
     const description = String((paymentRequired as any)?.resource?.description ?? "This resource is protected by the x402 payment protocol.");
     const embedded = escapeEmbeddedJson({
       paymentRequired,
-      expectedRecipients: { evm: PAY_TO, solana: SOL_PAY_TO },
+      expectedRecipients: { evm: PAY_TO },
     });
     return `<!DOCTYPE html>
 <html lang="en"><head><title>Payment Required — Being Human ⊙</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">

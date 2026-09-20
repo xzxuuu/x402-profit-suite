@@ -4,13 +4,6 @@
     "@x402/core": "2.25.0",
     "@x402/evm": "2.25.0",
     "@x402/fetch": "2.25.0",
-    "@x402/svm": "2.25.0",
-    "@solana-program/compute-budget": "0.11.0",
-    "@solana-program/token": "0.9.0",
-    "@solana-program/token-2022": "0.6.1",
-    "@solana/kit": "5.5.1",
-    "@solana/spl-token": "0.4.15",
-    "@solana/web3.js": "1.99.0",
     "viem": "2.56.3",
     "zod": "3.25.76"
   },
@@ -20,8 +13,8 @@
       "bytes": 29
     },
     "paywall.js": {
-      "sha256": "cf7bf6ef1af57b77fe945197a0198e625415dbd16e8a278055109899b0e99211",
-      "bytes": 2298789
+      "sha256": "ea7c24e9c9d04cfb2cacc6ca12e08847548e5f1391d73a956d55df4d55a9667b",
+      "bytes": 1007170
     }
   }
 }

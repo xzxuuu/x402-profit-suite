@@ -91,8 +91,9 @@ check. Deployment SUCCESS alone does not establish that owner sign-in works or
 resolve the historical redirect-loop report.
 
 Cleanup release `61fbe5c15953d3936aa9a3eb7d12c46a9e7185c5` is deployed: Railway
-`bfef4663-e97e-4526-92ae-3f8e268d65e4` reports SUCCESS. The build log also reported
-11 dependency audit findings (8 moderate, 3 high) and a future Railway config-file
-deprecation. These were not introduced or triaged by the UI cleanup; dependency
-remediation and hosting-config migration are separate maintenance follow-ups, not
-covered by this UI acceptance report. No automatic dependency upgrades were run.
+`bfef4663-e97e-4526-92ae-3f8e268d65e4` reports SUCCESS. Its build log also
+reported 11 dependency audit findings (8 moderate, 3 high). That audit was later
+triaged and the production dependency graph hardened; see
+`docs/DEPENDENCY-REVIEW.md` for the current counts and remaining development-only
+findings. The Railway config-file deprecation remains a separate hosting
+maintenance item.

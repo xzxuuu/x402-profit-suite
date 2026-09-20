@@ -16,13 +16,6 @@ const packages = [
   "@x402/core",
   "@x402/evm",
   "@x402/fetch",
-  "@x402/svm",
-  "@solana-program/compute-budget",
-  "@solana-program/token",
-  "@solana-program/token-2022",
-  "@solana/kit",
-  "@solana/spl-token",
-  "@solana/web3.js",
   "viem",
   "zod",
 ];

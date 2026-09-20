@@ -614,21 +614,15 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(paywallSource, /decodePaymentResponseHeader/);
   assert.match(paywallSource, /safePaymentFailureReason/);
   assert.match(paywallSource, /protocolCode/);
-  assert.match(paywallSource, /readMintDecimals/);
-  assert.match(paywallSource, /readTokenAccount/);
-  assert.match(paywallSource, /readU64Le/);
-  assert.doesNotMatch(paywallSource, /unpackMint|unpackAccount|getTokenAccountBalance/);
-  assert.doesNotMatch(paywallSource, /getTokenAccountBalance/);
-  assert.match(paywallSource, /modifyAndSignTransactions: async/);
-  assert.match(paywallSource, /getTransactionDecoder\(\)\.decode/);
-  assert.match(paywallSource, /assertSafePhantomModification/);
-  assert.doesNotMatch(paywallSource, /signTransactions:/);
-  assert.doesNotMatch(paywallSource, /signedTransaction\.message\.staticAccountKeys\.findIndex/);
+  assert.doesNotMatch(paywallSource, /solana|phantom|ExactSvmScheme|@x402\/svm|@solana\//i);
+  assert.doesNotMatch(paywallBundle, /SOLANA_MAINNET|solana-rpc\.publicnode\.com|ExactSvmScheme|Phantom/);
   assert.match(paywallSource, /facilitator_verify_failed/);
   assert.doesNotMatch(paywallSource, /encodePaymentSignatureHeader|retryOptions\(/);
   assert.match(paywallSource, /payment failed without a protocol reason/);
   assert.match(paywallServerSource, /expectedRecipients/);
   assert.match(serverSource, /script-src 'self';/);
+  assert.match(serverSource, /connect-src 'self'; object-src 'none'/);
+  assert.doesNotMatch(serverSource, /connect-src[^;]*solana/i);
   assert.match(serverSource, /Access-Control-Expose-Headers.*PAYMENT-RESPONSE/);
   assert.match(serverSource, /onSettleFailure/);
   assert.match(serverSource, /onVerifyFailure/);
@@ -636,16 +630,12 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(serverSource, /protocolCode/);
   assert.ok(serverSource.indexOf('app.use("/api/", (req, res, next) =>') < serverSource.indexOf("await armX402();"));
   assert.ok(serverSource.indexOf('app.use("/api/", apiLimiter);') < serverSource.indexOf("await armX402();"));
-  assert.match(paywallSource, /\[SOLANA_MAINNET\]: "https:\/\/solana-rpc\.publicnode\.com"/);
-  assert.match(paywallSource, /ExactSvmScheme\(phantomSigner\(provider, payer\), \{ rpcUrl: solanaRpcUrl\(req\.network\) \}\)/);
-  assert.match(paywallSource, /window\.phantom\?\.solana \?\? window\.solana/);
-  assert.match(serverSource, /connect-src 'self' https:\/\/solana-rpc\.publicnode\.com https:\/\/api\.devnet\.solana\.com/);
-  assert.doesNotMatch(serverSource, /connect-src[^;]*api\.mainnet-beta\.solana\.com/);
   assert.doesNotMatch(serverSource, /script-src[^\n]*cdn\.jsdelivr/);
   assert.doesNotMatch(serverSource, /script-src\s+[^;]*unsafe-inline/);
   assert.match(dockerfile, /COPY scripts \.\/scripts/);
   assert.match(dockerfile, /COPY data\/ledger\.json \.\/data-seed\/ledger\.json/);
   assert.doesNotMatch(dockerfile, /COPY data \.\/data-seed/);
+  assert.match(dockerfile, /npm prune --omit=dev/);
   assert.match(dockerfile, /if \[ -f \/app\/data\/holdco\.sqlite \]; then :;/);
   assert.match(dockerfile, /elif \[ -f \/app\/data\/ledger\.json \]; then/);
   assert.match(gitignore, /^\.env\.\*$/m);
@@ -654,6 +644,12 @@ test("shipped browser assets have no runtime CDN, inline executable script, or u
   assert.match(dockerignore, /^!\.env\.example$/m);
 
   const manifest = JSON.parse(readFileSync(path.join(root, "public/wallet-bundles.json"), "utf8"));
+  assert.doesNotMatch(JSON.stringify(manifest.dependencies), /solana|svm/i);
+  const packageJson = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  for (const name of ["@solana/spl-token", "@solana/web3.js"]) {
+    assert.equal(packageJson.dependencies[name], undefined);
+    assert.ok(packageJson.devDependencies[name]);
+  }
   for (const [name, metadata] of Object.entries(manifest.assets as Record<string, { sha256: string; bytes: number }>)) {
     const bytes = readFileSync(path.join(root, "public", name));
     assert.equal(bytes.byteLength, metadata.bytes);

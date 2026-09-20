@@ -61,10 +61,11 @@ app.use((_req, res, next) => {
   res.setHeader("Access-Control-Expose-Headers", "PAYMENT-RESPONSE, X-PAYMENT-RESPONSE");
   // Browser wallet code is built into same-origin assets; executable scripts
   // have no CDN or inline-script allowance. The payment object is inert JSON.
-  // Exfiltration targets remain limited to self + the browser wallet RPCs.
+  // Hosted payment-page network access stays same-origin; wallet RPC requests
+  // are mediated by the injected provider rather than page fetches.
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://solana-rpc.publicnode.com https://api.devnet.solana.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });
