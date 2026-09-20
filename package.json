@@ -41,6 +41,7 @@
     "security": "tsx src/cli-security.ts",
     "paytest": "tsx scripts/pay-official.ts",
     "paysol": "tsx scripts/pay-solana.ts",
+    "readme-demo": "tsx src/challenge/demo.ts",
     "contest": "tsx src/contest.ts",
     "recon": "tsx src/recon.ts",
     "desk": "tsx src/markets.ts",

@@ -5,7 +5,7 @@ export interface ReadmeSnapshot {
   revision: string;
   retrievedAt: string;
   readme: string;
-  hasRepositoryLicense: boolean;
+  hasRepositoryLicense: boolean | null;
 }
 
 const rules = [
@@ -22,7 +22,7 @@ export function buildReadmeProduct(snapshot: ReadmeSnapshot) {
   if (!/^[a-f0-9]{40}$/.test(snapshot.revision)) throw new Error("revision must be a full lowercase commit SHA");
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(snapshot.retrievedAt) || !Number.isFinite(Date.parse(snapshot.retrievedAt)) || new Date(snapshot.retrievedAt).toISOString() !== snapshot.retrievedAt) throw new Error("retrievedAt must be a canonical UTC timestamp");
   if (typeof snapshot.readme !== "string" || Buffer.byteLength(snapshot.readme, "utf8") > 262_144) throw new Error("README exceeds the 256 KiB input limit");
-  if (typeof snapshot.hasRepositoryLicense !== "boolean") throw new Error("license evidence must be boolean");
+  if (snapshot.hasRepositoryLicense !== null && typeof snapshot.hasRepositoryLicense !== "boolean") throw new Error("license evidence must be boolean or unknown");
   // Ignore fenced examples and HTML comments: headings inside them are not documentation sections.
   let fence: string | undefined;
   const visible = snapshot.readme.replace(/<!--[\s\S]*?(?:-->|$)/g, "").split(/\r?\n/).filter(line => {
@@ -35,8 +35,14 @@ export function buildReadmeProduct(snapshot: ReadmeSnapshot) {
     return true;
   }).join("\n");
   const findings = rules.map(rule => {
-    const present = rule.pattern.test(visible) || (rule.id === "license" && snapshot.hasRepositoryLicense);
-    return { id: rule.id, status: present ? "signal_found" : "needs_review", action: present ? "Verify that this section is accurate and usable." : rule.action };
+    const sectionPresent = rule.pattern.test(visible);
+    const present = sectionPresent || (rule.id === "license" && snapshot.hasRepositoryLicense === true);
+    const action = present
+      ? "Verify that this section is accurate and usable."
+      : rule.id === "license" && snapshot.hasRepositoryLicense === null
+        ? "Check repository license metadata and document the result."
+        : rule.action;
+    return { id: rule.id, status: present ? "signal_found" : "needs_review", action };
   });
   return {
     schemaVersion: "bh-readme-report-v1",
@@ -48,6 +54,6 @@ export function buildReadmeProduct(snapshot: ReadmeSnapshot) {
       evidenceStatus: "caller-supplied-unverified",
     },
     findings,
-    limitations: "Heuristic section detection, not a security audit or correctness certification. Source identity and retrieval time are supplied by the caller; no freshness or chain settlement is verified. Setext headings are not detected.",
+    limitations: "Heuristic section detection, not a security audit or correctness certification. Source identity and retrieval time are supplied by the caller; README source and license metadata are not independently verified. Setext headings are not detected.",
   };
 }

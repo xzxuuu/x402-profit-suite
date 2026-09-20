@@ -53,7 +53,7 @@ export async function githubReadmeReport(repo: string, revision: string, fetcher
   if (bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))) readme = "\ufeff" + readme;
   signal.throwIfAborted();
   const retrievedAt = new Date().toISOString();
-  const report = buildReadmeProduct({ repo, revision, retrievedAt, readme, hasRepositoryLicense: false });
+  const report = buildReadmeProduct({ repo, revision, retrievedAt, readme, hasRepositoryLicense: null });
   return {
     ...report,
     acquisition: { sourceUrl, retrievedAt, revision, blobSha, readmeSha256: createHash("sha256").update(bytes).digest("hex"), evidenceStatus: "github-api-observed-blob-checked", licenseMetadataChecked: false },

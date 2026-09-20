@@ -17,11 +17,10 @@ heuristic triage report, not a security audit or certification. It does not
 verify that commands work. The pure builder labels supplied provenance as
 unverified; the GitHub adapter adds separately identified acquisition evidence.
 
-Run the synthetic demo without a server, wallet, database, or network:
-
-```sh
-npx tsx src/challenge/demo.ts
-```
+The product and its independent synthetic demonstration are documented in
+[`README-REPORTS.md`](README-REPORTS.md). This prototype is separate from the
+challenge's payment integration and does not need a server, wallet, database, or
+network to demonstrate report behavior.
 
 The read-only acquisition command can now produce a report from a public GitHub
 repository at an exact commit:
@@ -103,3 +102,8 @@ test calls. Outreach remains human-approved; no contact has been made.
 
 No prize probability or revenue is assumed. Repeated self-payments and artificial
 volume are not an acquisition strategy. The proposed $200 remains unspent.
+
+The paired local demonstration now makes the before/after behavior reproducible.
+It demonstrates how three documentation section signals change; it does not
+show that the commands or license terms are correct or that maintainers find the
+report useful. Feedback and any live customer evidence remain outstanding.
