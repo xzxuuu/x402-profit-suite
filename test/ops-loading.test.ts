@@ -13,7 +13,7 @@ class Node {
   get childElementCount() { return this.children.length; }
 }
 const content = (n: Node): string => n.textContent + n.children.map(content).join(" ");
-const overview = { writeMode: false, revenue: { traffic: { requests: 17, successful: 4 } }, attention: { counts: { overdue: 17, reviews: 0, decisions: 0, next: 0 }, items: [], total: 17 } };
+const overview = { writeMode: false, revenue: { traffic: { requests: 17, successful: 4 } }, revenuePipeline: { enabled: false, schedule: "daily local-only", latestRun: null, opportunities: [], recentRuns: [], accountingSeparation: "not earnings", externalEffects: {} }, attention: { counts: { overdue: 17, reviews: 0, decisions: 0, next: 0 }, items: [], total: 17 } };
 const json = (value: unknown, status = 200, type = "application/json") => ({ status, ok: status === 200, headers: { get: () => type }, json: async () => value });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 

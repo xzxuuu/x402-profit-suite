@@ -24,6 +24,7 @@ import { safeErrorMessage } from "./kernel/log-safe.js";
 import { createOpsApp } from "./control/app.js";
 import { ensureProductCatalog } from "./kernel/catalog.js";
 import { accessVerifier, isPrivateWorkspaceHost, isPrivateWorkspacePath, privateAccessGate } from "./control/private-access.js";
+import { startRevenuePipelineScheduler } from "./kernel/revenue-pipeline.js";
 const globalLimiter = createLimiter(180, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 
@@ -262,4 +263,8 @@ await armX402();
 assertRuntimeDatabaseReady();
 applyReviewedReceiptBundle(getDatabase());
 ensureProductCatalog();
-app.listen(PORT, () => console.log(`profit-suite on :${PORT} env=${ENV}`));
+app.listen(PORT, () => {
+  console.log(`profit-suite on :${PORT} env=${ENV}`);
+  const scheduler = startRevenuePipelineScheduler();
+  console.log(`[revenue-pipeline] daily scheduler ${scheduler.enabled ? "enabled" : "disabled"}`);
+});

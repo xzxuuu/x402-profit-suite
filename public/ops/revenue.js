@@ -108,17 +108,90 @@
           queue.append(element("p", "muted", "Inspect the local queue with npm run receipts -- list. Classification is local, explicitly confirmed, and does not create a payment or accounting entry. This page has no approval action."));
         }
       }
+      function opportunityPipeline(value) {
+        const mode = byId("revenue-opportunity-mode");
+        const summary = byId("revenue-opportunity-summary");
+        const cards = byId("revenue-opportunity-cards");
+        const history = byId("revenue-opportunity-runs");
+        if (mode) mode.textContent = String(value?.enabled ? "Daily scan enabled" : "Daily scan disabled");
+        if (summary) {
+          summary.replaceChildren();
+          if (!value) summary.append(element("p", "empty", "Opportunity pipeline unavailable."));
+          else if (!value.latestRun) summary.append(element("p", "empty", "No scan recorded yet. Scheduler is default-off; enable it only after the authenticated view and deployment are verified."));
+          else {
+            const run = value.latestRun;
+            const status = element("span", `status ${run.policyVerdict === "eligible" ? "" : "stopped"}`, `${human(run.status)} · ${human(run.policyVerdict)}`);
+            const detail = element("p", "", `${run.scheduledDay} · ${run.timezone} · ${run.opportunityCount} unit opportunities · ${run.artifactCreated ? "one local artifact created" : "no artifact created"}`);
+            const reason = element("p", "muted", run.reason);
+            const hash = element("small", "muted", run.inputSha256 ? `Input snapshot SHA-256 ${String(run.inputSha256).slice(0, 16)}…` : "Input snapshot hash unavailable");
+            summary.append(status, detail, reason, hash);
+          }
+          summary.append(element("p", "muted", value?.schedule || "Schedule unavailable."));
+        }
+        if (cards) {
+          cards.replaceChildren();
+          if (!value?.opportunities?.length) cards.append(element("p", "empty", "No opportunity snapshots recorded yet."));
+          for (const item of value?.opportunities || []) {
+            const card = element("article", "opportunity-card");
+            const head = element("div", "opportunity-head");
+            const title = element("div", "opportunity-title");
+            title.append(element("small", "eyebrow", `#${item.rank} · ${human(item.unitId)}`), element("h3", "", human(item.offerKey)));
+            const status = element("span", `status ${item.status === "eligible" ? "" : "stopped"}`, human(item.status));
+            head.append(title, status);
+            card.append(head, element("p", "", item.offerHypothesis), element("p", "muted", `Buyer hypothesis: ${item.buyerHypothesis}`));
+            card.append(element("p", "opportunity-verdict", item.statusReason));
+            card.append(element("p", "muted", `Evidence freshness: ${human(item.freshness)} · ${item.artifactAvailable ? "local artifact recorded" : "no local artifact"}`));
+            const pricing = element("p", "muted", `Pricing: ${item.pricingHypothesis}`); card.append(pricing);
+            if (item.evidence?.length) {
+              const evidence = element("details", "opportunity-details"); evidence.append(element("summary", "", `Evidence (${item.evidence.length})`));
+              for (const datum of item.evidence) {
+                const row = element("div", "pipeline-evidence");
+                const age = datum.ageSeconds === null ? "age unknown" : datum.ageSeconds < 3600 ? `${Math.max(0, Math.floor(datum.ageSeconds / 60))}m old` : `${Math.floor(datum.ageSeconds / 3600)}h old`;
+                row.append(element("strong", "", `${datum.label} · ${human(datum.freshness)}`), element("small", "muted", `${datum.source} · ${age}${datum.observedAt ? ` · ${datum.observedAt}` : ""}`), element("p", "", datum.fact));
+                evidence.append(row);
+              }
+              card.append(evidence);
+            }
+            const lists = element("div", "opportunity-columns");
+            const owner = element("div", "opportunity-detail"); owner.append(element("strong", "", "Owner input needed"));
+            for (const note of item.ownerInputNeeded || []) owner.append(element("p", "", note));
+            const costs = element("div", "opportunity-detail"); costs.append(element("strong", "", "Costs"));
+            for (const note of item.knownCosts || []) costs.append(element("p", "", `Known · ${note}`));
+            for (const note of item.unknownCosts || []) costs.append(element("p", "muted", `Unknown · ${note}`));
+            lists.append(owner, costs); card.append(lists);
+            if (item.policyGates?.length) {
+              const gates = element("details", "opportunity-details"); gates.append(element("summary", "", `Policy gates (${item.policyGates.length})`));
+              for (const gate of item.policyGates) gates.append(element("p", "", `${human(gate.state)} · ${gate.label}: ${gate.reason}`));
+              card.append(gates);
+            }
+            cards.append(card);
+          }
+        }
+        if (history) {
+          history.replaceChildren();
+          if (!value?.recentRuns?.length) history.append(element("p", "empty", "No scan history."));
+          for (const run of value?.recentRuns || []) {
+            const row = element("article", "pipeline-run");
+            row.append(element("strong", "", `${run.scheduledDay} · ${human(run.status)} · ${human(run.policyVerdict)}`), element("p", "", `${run.opportunityCount} opportunities · ${run.artifactCreated ? "local artifact created" : "no artifact"} · model ${run.modelUsed ? "used" : "not used"}`), element("p", "muted", run.reason));
+            if (run.inputSha256) row.append(element("small", "muted", `Input SHA-256 ${run.inputSha256}`));
+            history.append(row);
+          }
+        }
+      }
       return {
-        update(revenue, metrics) {
+        update(revenue, metrics, pipeline) {
           snapshot = { products: metrics || [] };
           books("revenue", revenue?.earnings || [], "source", "accounting records");
           books("workflow-values", revenue?.freelance || [], "status", "jobs");
           products();
           receipts(revenue);
+          opportunityPipeline(pipeline);
         },
         clear(message) {
           snapshot = null;
           for (const id of ["revenue", "workflow-values", "product-performance", "receipt-classifications", "reviewed-evidence", "receipt-review-queue"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          if (byId("revenue-opportunity-mode")) byId("revenue-opportunity-mode").textContent = "";
+          for (const id of ["revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs"]) byId(id)?.replaceChildren(element("p", "empty", message));
         },
       };
     },

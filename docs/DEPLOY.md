@@ -111,17 +111,28 @@ idempotency keys. Markets and treasury remain paper/read-only, and external
 freelance, social, and bounty connectors are disabled until individually
 allowlisted and approved.
 
+The Revenue Pipeline is a separate deterministic local-evidence scan. Its
+09:00 Europe/Amsterdam in-process timer is default-off. Deploy and verify the
+read-only Revenue view before setting `REVENUE_PIPELINE_SCHEDULE_ENABLED=1`;
+keep the Railway app at one replica while SQLite provides the daily key and
+lock. See [REVENUE-PIPELINE.md](./REVENUE-PIPELINE.md). Enabling this flag does
+not enable external writes, bounty submissions, publishing, spending, signing,
+trading, or deposits.
+
 ## Rollout gates
 
 1. Back up the volume read-only.
 2. Migrate a copy and compare equity, seller earnings, unit totals, trading P&L,
    meter totals, and route outcomes with the legacy summary.
 3. Confirm source hashes and the retained archive.
-4. Deploy with no scheduled agent loop.
+4. Deploy with the Revenue Pipeline timer disabled.
 5. Recheck `/health`, `/pricing`, `/stats`, and the existing Base 402 flow.
-6. Observe accounting and failed-write metrics.
-7. Enable read → propose cycles only after compatibility remains stable.
-8. Enable any future external connector separately, with an exact destination
+6. Verify the Cloudflare-protected `/admin/#revenue` view and its read-only
+   pipeline projection; confirm no balances, meters, routes, or prices changed.
+7. Enable the daily local-artifact scan only after those checks pass; confirm
+   the service remains a single replica and inspect the first run record.
+8. Observe accounting and failed-write metrics. Enable any future external
+   connector separately, with an exact destination
    allowlist and a manual approval test.
 
 No market order, yield deposit, bridge, withdrawal, wallet signing, or Solana

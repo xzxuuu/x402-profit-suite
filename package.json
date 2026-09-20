@@ -31,6 +31,7 @@
     "notes": "tsx src/cli-notes.ts",
     "portfolio": "tsx src/cli-portfolio.ts",
     "autonomy": "tsx src/cli-autonomy.ts",
+    "pipeline": "tsx src/cli-revenue-pipeline.ts",
     "receipts": "tsx src/cli-receipts.ts",
     "effort": "tsx src/cli-effort.ts",
     "audit": "tsx src/cli-audit.ts",

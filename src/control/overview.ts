@@ -14,6 +14,7 @@ import { listAutonomyRuns } from "../kernel/autonomy.js";
 import { governanceDebtSnapshot } from "../kernel/governance-debt.js";
 import { attentionQueue } from "./attention.js";
 import { listUnitReviews } from "../kernel/portfolio-reviews.js";
+import { revenuePipelineOverview } from "../kernel/revenue-pipeline.js";
 
 export interface WorkspaceBoundary {
   id: string;
@@ -73,6 +74,7 @@ export function workspaceOverview({ writeMode = false, remote = false } = {}) {
     attention,
     workSummary: { totalOpen: work.length, loaded: visibleWork.length },
     revenue: revenueOverview(getDatabase()),
+    revenuePipeline: revenuePipelineOverview(getDatabase(), now),
     paymentMetrics: paymentMetrics().map(({ route, productName, price, calls, successes, completionPct, meteredValueUsdc }) => ({ route, productName, price, calls, successes, completionPct, meteredValueUsdc })),
     units: units.map(({ id, name, mandate, status, defaultRisk }) => ({ id, name, mandate, status, defaultRisk })),
     proposalCounts: proposals.reduce<Record<string, number>>((counts, proposal) => { counts[proposal.status] = (counts[proposal.status] ?? 0) + 1; return counts; }, {}),

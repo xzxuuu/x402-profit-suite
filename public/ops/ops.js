@@ -52,7 +52,7 @@
   const datasetPaths = { overview: "/workspace-api/overview", proposals: "/workspace-api/proposals" };
   let sessionLost = false;
   let actionsFresh = false;
-  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
+  const overviewIds = ["summary", "workspace-boundaries", "revenue", "units", "work-list", "product-performance", "revenue-opportunity-mode", "revenue-opportunity-summary", "revenue-opportunity-cards", "revenue-opportunity-runs", "audit-events", "artifact-summaries", "build-notes", "capital-books", "revenue-concentration", "capital-envelopes", "capital-doctrine", "portfolio-scorecards", "decision-briefs", "autonomy-runs", "governance-debt-counts", "governance-debt-items"];
   function unavailable(dataset, message) {
     workView?.setAvailable(dataset, false);
     const ids = dataset === "overview" ? overviewIds : ["proposals", "approved"];
@@ -101,7 +101,7 @@
     if (name === "proposals") {
       if (!Array.isArray(value) || value.some(row => !row || typeof row !== "object" || typeof row.status !== "string")) throw new Error("Invalid proposal data");
     } else {
-      if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.writeMode !== "boolean" || !value.revenue || typeof value.revenue !== "object") throw new Error("Invalid company data");
+      if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.writeMode !== "boolean" || !value.revenue || typeof value.revenue !== "object" || !value.revenuePipeline || typeof value.revenuePipeline !== "object" || !Array.isArray(value.revenuePipeline.opportunities) || !Array.isArray(value.revenuePipeline.recentRuns)) throw new Error("Invalid company data");
       for (const key of ["units", "paymentMetrics", "freelanceNext", "recentEvents", "artifactSummaries", "buildNotes", "autonomyRuns", "workspaceBoundaries"]) {
         if (value[key] !== undefined && (!Array.isArray(value[key]) || value[key].some(row => !row || typeof row !== "object"))) throw new Error("Invalid company data");
       }
@@ -140,7 +140,7 @@
       }
     }
     systemView?.update(value);
-    revenueView?.update(value.revenue, value.paymentMetrics);
+    revenueView?.update(value.revenue, value.paymentMetrics, value.revenuePipeline);
     const work = byId("work-list");
     if (work) {
       work.replaceChildren();
