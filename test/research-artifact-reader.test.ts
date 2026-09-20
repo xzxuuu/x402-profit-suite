@@ -18,6 +18,7 @@ const artifactCases = [
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v1" },
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v2" },
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v3" },
+  { unitId: "data", kind: "pump_fun_mint_profile", schemaVersion: "pumpfun-mint-profile-v1" },
   { unitId: "security", kind: "local_security_review", schemaVersion: "local-security-review-v1" },
 ] as const;
 

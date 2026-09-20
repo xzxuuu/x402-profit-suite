@@ -9,13 +9,15 @@ import type { UnitId } from "./types.js";
 import { cryptoReferenceBrief, type CryptoReferenceBrief } from "../research/crypto-reference.js";
 import { reviewCurrentRepositorySource, type LocalSecurityReview } from "../research/local-security-review.js";
 import { baseTokenProfileRpc, profileBaseErc20, type BaseReadMethod, type BaseTokenProfile } from "../research/base-token-profile.js";
+import { profilePumpFunMint, type PumpFunMintProfile, type SolanaReadMethod } from "../research/pump-fun-mint-profile.js";
 import { putSourceSnapshot } from "./snapshots.js";
 
-const POLICY_VERSION = "local-research-v2";
+const POLICY_VERSION = "local-research-v3" as const;
 const LOCK_NAME = "research-agent:once";
 
-export type ResearchLane = "crypto-intelligence" | "base-token-profile" | "authorized-security";
-export type ResearchAction = "collect_crypto_reference" | "profile_base_token" | "review_local_source";
+export type ResearchPolicyVersion = "local-research-v2" | typeof POLICY_VERSION;
+export type ResearchLane = "crypto-intelligence" | "base-token-profile" | "pump-fun-mint-profile" | "authorized-security";
+export type ResearchAction = "collect_crypto_reference" | "profile_base_token" | "profile_pump_fun_mint" | "review_local_source";
 export type ResearchStatus = "running" | "completed" | "skipped" | "failed";
 
 export interface ResearchArtifactReceipt {
@@ -46,11 +48,13 @@ export interface ResearchLaneResult {
 export interface ResearchAgentRun {
   id: string;
   runKey: string;
-  policyVersion: typeof POLICY_VERSION;
+  policyVersion: ResearchPolicyVersion;
   policyVerdict: "allow_local_research" | "skip";
   selectedActions: ResearchAction[];
   /** Digest of the one optional owner-supplied Base address; the address itself is never stored. */
   tokenAddressSha256: string | null;
+  /** Digest of the optional owner-supplied Solana mint; the mint itself is not stored in the run record. */
+  pumpMintSha256?: string | null;
   inputSha256: string | null;
   status: ResearchStatus;
   startedAt: string;
@@ -74,6 +78,8 @@ export interface ResearchAgentDependencies {
   crypto?: () => Promise<CryptoReferenceBrief>;
   tokenAddress?: string;
   tokenProfile?: (address: string, onRpcRequest: (method: BaseReadMethod) => void) => Promise<BaseTokenProfile>;
+  pumpMint?: string;
+  pumpProfile?: (mint: string, onRpcRequest: (method: SolanaReadMethod) => void) => Promise<PumpFunMintProfile>;
   security?: () => LocalSecurityReview;
   artifact?: typeof createArtifact;
 }
@@ -89,9 +95,11 @@ function clockNow(now: (() => Date) | undefined, label: string): Date {
 const LANE_DEFINITIONS = {
   "crypto-intelligence": { unitId: "data", artifactKind: "crypto_reference_brief" },
   "base-token-profile": { unitId: "data", artifactKind: "base_token_profile" },
+  "pump-fun-mint-profile": { unitId: "data", artifactKind: "pump_fun_mint_profile" },
   "authorized-security": { unitId: "security", artifactKind: "local_security_review" },
 } as const;
-const ACTIONS = ["collect_crypto_reference", "profile_base_token", "review_local_source"] as const;
+const LEGACY_ACTIONS = ["collect_crypto_reference", "profile_base_token", "review_local_source"] as const;
+const ACTIONS = [...LEGACY_ACTIONS, "profile_pump_fun_mint"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -109,6 +117,7 @@ function validArtifactSchema(lane: ResearchLane, value: unknown): boolean {
   if (value === undefined) return true;
   if (lane === "crypto-intelligence") return value === "crypto-reference-v1";
   if (lane === "base-token-profile") return value === "base-token-profile-v1" || value === "base-token-profile-v2" || value === "base-token-profile-v3";
+  if (lane === "pump-fun-mint-profile") return value === "pumpfun-mint-profile-v1";
   return value === "local-security-review-v1";
 }
 
@@ -142,11 +151,14 @@ function validateLane(value: unknown): value is ResearchLaneResult {
 
 function parseRun(value: string): ResearchAgentRun {
   const run = JSON.parse(value) as ResearchAgentRun;
-  if (!isRecord(run) || run.policyVersion !== POLICY_VERSION || typeof run.id !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(run.id) ||
+  const legacyPolicy = isRecord(run) && run.policyVersion === "local-research-v2";
+  const allowedActions: readonly string[] = legacyPolicy ? LEGACY_ACTIONS : ACTIONS;
+  if (!isRecord(run) || (run.policyVersion !== POLICY_VERSION && !legacyPolicy) || typeof run.id !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(run.id) ||
     typeof run.runKey !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(run.runKey) ||
-    !Array.isArray(run.lanes) || run.lanes.length > 3 || !run.lanes.every(validateLane) || new Set(run.lanes.map((lane) => lane.lane)).size !== run.lanes.length ||
-    !Array.isArray(run.selectedActions) || run.selectedActions.some((action) => !ACTIONS.includes(action as typeof ACTIONS[number])) || new Set(run.selectedActions).size !== run.selectedActions.length ||
+    !Array.isArray(run.lanes) || run.lanes.length > (legacyPolicy ? 3 : 4) || !run.lanes.every(validateLane) || (legacyPolicy && run.lanes.some((lane) => lane.lane === "pump-fun-mint-profile")) || new Set(run.lanes.map((lane) => lane.lane)).size !== run.lanes.length ||
+    !Array.isArray(run.selectedActions) || run.selectedActions.some((action) => typeof action !== "string" || !allowedActions.includes(action)) || new Set(run.selectedActions).size !== run.selectedActions.length ||
     !(run.tokenAddressSha256 === null || (typeof run.tokenAddressSha256 === "string" && /^[a-f0-9]{64}$/.test(run.tokenAddressSha256))) ||
+    !(legacyPolicy ? run.pumpMintSha256 === undefined : run.pumpMintSha256 === null || (typeof run.pumpMintSha256 === "string" && /^[a-f0-9]{64}$/.test(run.pumpMintSha256))) ||
     !(run.inputSha256 === null || (typeof run.inputSha256 === "string" && /^[a-f0-9]{64}$/.test(run.inputSha256))) ||
     !["allow_local_research", "skip"].includes(String(run.policyVerdict)) || !["running", "completed", "skipped", "failed"].includes(String(run.status)) ||
     !validTimestamp(run.startedAt) || !(run.completedAt === null || validTimestamp(run.completedAt)) ||
@@ -223,11 +235,26 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
   if (tokenAddress !== undefined && (!/^0x[0-9a-f]{40}$/.test(tokenAddress) || /^0x0{40}$/.test(tokenAddress))) {
     throw new Error("Base token profile requires one non-zero 20-byte contract address");
   }
+  const pumpMint = deps.pumpMint;
+  if (pumpMint !== undefined) {
+    // Reuse the package's base58 validator/encoder without accepting caller-controlled RPC input.
+    try {
+      const { address, getAddressEncoder } = await import("@solana/kit");
+      const normalized = address(pumpMint);
+      if (getAddressEncoder().encode(normalized).byteLength !== 32 || getAddressEncoder().encode(normalized).every((byte) => byte === 0)) throw new Error();
+    } catch {
+      throw new Error("Pump mint must be one non-zero 32-byte Solana address");
+    }
+  }
   return withJobLock(LOCK_NAME, async () => {
     const db = getDatabase();
     const prior = db.prepare("SELECT payload_json FROM research_agent_runs WHERE run_key=?").get(runKey) as { payload_json: string } | undefined;
     if (prior) {
       const previous = parseRun(prior.payload_json);
+      if (previous.tokenAddressSha256 !== (tokenAddress ? sha256(tokenAddress) : null) ||
+        (previous.pumpMintSha256 ?? null) !== (pumpMint ? sha256(pumpMint) : null)) {
+        throw new Error("research-agent idempotency key was already used with different inputs; choose a new --key");
+      }
       // A process may have stopped after reserving the idempotency key. Never
       // repeat its external read or local artifact work; close it as interrupted.
       if (previous.status === "running") {
@@ -249,16 +276,18 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
     const selectedActions: ResearchAction[] = [
       ...(unitActive("data") ? ["collect_crypto_reference" as const] : []),
       ...(tokenAddress && unitActive("data") ? ["profile_base_token" as const] : []),
+      ...(pumpMint && unitActive("data") ? ["profile_pump_fun_mint" as const] : []),
       ...(unitActive("security") ? ["review_local_source" as const] : []),
     ];
     const run: ResearchAgentRun = {
       id, runKey, policyVersion: POLICY_VERSION,
       policyVerdict: selectedActions.length ? "allow_local_research" : "skip", selectedActions,
       tokenAddressSha256: tokenAddress ? sha256(tokenAddress) : null,
+      pumpMintSha256: pumpMint ? sha256(pumpMint) : null,
       inputSha256: null, status: "running",
       startedAt: started.toISOString(), completedAt: null, lanes: [], model: null,
       externalEffects: { publicReadRequests: 0, targetRequests: 0, walletSigning: false, tradeOrDeposit: false, messageOrSubmission: false, publicContentChanged: false, accountingEntry: false },
-      reason: "One local research pass; deterministic policy selected both fixed lanes.",
+      reason: "One local research pass; deterministic policy selected only fixed, owner-supplied eligible lanes.",
     };
     withWriteTransaction((tx) => {
       tx.prepare("INSERT INTO research_agent_runs(id,run_key,policy_version,input_sha256,status,started_at,completed_at,payload_json) VALUES (?,?,?,?,?,?,?,?)")
@@ -274,13 +303,20 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
       if (result.sourceSnapshotId && result.sourceSnapshotSha256) inputRefs.push({ lane, snapshotId: result.sourceSnapshotId, sha256: result.sourceSnapshotSha256 });
       withWriteTransaction((tx) => storeRun(tx, run));
     };
+    const recordPublicReadRequest = () => {
+      // Persist the attempted read before it leaves this process. If the
+      // process is interrupted while awaiting a public response, recovery
+      // must not report zero reads for a request that may already have landed.
+      run.externalEffects.publicReadRequests += 1;
+      withWriteTransaction((tx) => storeRun(tx, run));
+    };
 
     if (!unitActive("data")) {
       addLane("crypto-intelligence", skippedLane("crypto-intelligence", "data", `Crypto Intelligence is ${getUnitState("data").status}.`));
     } else {
       try {
         const trackedFetch: typeof fetch = async (input, init) => {
-          run.externalEffects.publicReadRequests += 1;
+          recordPublicReadRequest();
           return globalThis.fetch(input, init);
         };
         const brief = await (deps.crypto ?? (() => cryptoReferenceBrief({ now: deps.now, fetch: trackedFetch })))();
@@ -310,7 +346,7 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
         addLane("base-token-profile", skippedLane("base-token-profile", "data", `Crypto Intelligence is ${getUnitState("data").status}; the supplied Base token was not queried.`));
       } else {
         try {
-          const onRpcRequest = (_method: BaseReadMethod) => { run.externalEffects.publicReadRequests += 1; };
+          const onRpcRequest = (_method: BaseReadMethod) => { recordPublicReadRequest(); };
           const profile = await (deps.tokenProfile ?? ((address, onRequest) => profileBaseErc20(address, {
             rpc: (method, params) => {
               onRequest(method);
@@ -337,6 +373,47 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
           }
         } catch (error) {
           addLane("base-token-profile", { ...skippedLane("base-token-profile", "data", safeErrorMessage(error)), status: "failed", verdict: "insufficient_data" });
+        }
+      }
+    }
+
+    if (pumpMint) {
+      if (!unitActive("data")) {
+        addLane("pump-fun-mint-profile", skippedLane("pump-fun-mint-profile", "data", `Crypto Intelligence is ${getUnitState("data").status}; the supplied Solana mint was not queried.`));
+      } else {
+        try {
+          const onRpcRequest = (_method: SolanaReadMethod) => { recordPublicReadRequest(); };
+          const profile = await (deps.pumpProfile ?? ((mint, onRequest) => profilePumpFunMint(mint, {
+            now: deps.now,
+            rpc: async (method, params) => {
+              onRequest(method);
+              const { pumpFunMintProfileRpc } = await import("../research/pump-fun-mint-profile.js");
+              return pumpFunMintProfileRpc(method, params);
+            },
+          })))(pumpMint, onRpcRequest);
+          if (!unitActive("data")) {
+            addLane("pump-fun-mint-profile", skippedLane("pump-fun-mint-profile", "data", `Crypto Intelligence became ${getUnitState("data").status} during the finalized reads; no artifact was created.`));
+          } else {
+            const profileSchemaVersion = "pumpfun-mint-profile-v1";
+            const snapshot = putSourceSnapshot("crypto:pumpfun-mint-profile", profile as unknown as Record<string, unknown>, profileSchemaVersion);
+            const artifact = artifactWriter("data", "pump_fun_mint_profile", JSON.stringify({ ...profile, sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256, runId: id }, null, 2), profileSchemaVersion, { runId: id, snapshotId: snapshot.id, snapshotSha256: snapshot.sha256 });
+            const knownMintFields = Object.values(profile.mintAccount.fields).filter((field) => field.status === "observed").length;
+            const knownCurveFields = [profile.bondingCurve.complete, profile.bondingCurve.quoteMint].filter((field) => field.status === "observed").length;
+            addLane("pump-fun-mint-profile", {
+              lane: "pump-fun-mint-profile", unitId: "data", status: "completed",
+              verdict: profile.pumpStatus === "not_confirmed" ? "insufficient_data" : "observed",
+              reason: profile.pumpStatus === "not_confirmed" ? "The exact mint and derived address were observed, but Pump.fun curve provenance could not be confirmed." : "One exact mint and derived Pump curve were read together at a finalized Solana context slot; descriptive evidence only.",
+              source: "Solana mainnet JSON-RPC · finalized context",
+              observedAt: profile.observedAt,
+              sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256,
+              observedCount: knownMintFields + knownCurveFields + (profile.mintAccount.status === "observed" ? 1 : 0) + (profile.bondingCurve.status === "observed" ? 1 : 0),
+              missingCount: 7 - knownMintFields - knownCurveFields + (profile.mintAccount.status !== "observed" ? 1 : 0) + (profile.bondingCurve.status !== "observed" ? 1 : 0),
+              findingCount: 0,
+              artifact: { id: artifact.id, kind: artifact.kind, schemaVersion: profileSchemaVersion, sha256: artifact.sha256, createdAt: artifact.createdAt },
+            });
+          }
+        } catch (error) {
+          addLane("pump-fun-mint-profile", { ...skippedLane("pump-fun-mint-profile", "data", safeErrorMessage(error)), status: "failed", verdict: "insufficient_data" });
         }
       }
     }
@@ -371,6 +448,7 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
       policyVerdict: run.policyVerdict,
       selectedActions: run.selectedActions,
       tokenAddressSha256: run.tokenAddressSha256,
+      pumpMintSha256: run.pumpMintSha256 ?? null,
       refs: inputRefs,
       laneDecisions: run.lanes.map(({ lane, status, verdict, sourceSnapshotId, sourceSnapshotSha256 }) => ({ lane, status, verdict, sourceSnapshotId, sourceSnapshotSha256 })),
     }));

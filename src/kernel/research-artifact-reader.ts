@@ -15,7 +15,7 @@ const MAX_ARTIFACT_BYTES = 512 * 1024;
 const ARTIFACT_ID = /^artifact-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const RUN_ID = /^research-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-type ResearchArtifactKind = "crypto_reference_brief" | "base_token_profile" | "local_security_review";
+type ResearchArtifactKind = "crypto_reference_brief" | "base_token_profile" | "pump_fun_mint_profile" | "local_security_review";
 type ResearchArtifactUnit = "data" | "security";
 
 export interface ExpectedResearchArtifact {
@@ -53,6 +53,7 @@ const ALLOWED_ARTIFACTS: Record<ResearchArtifactKind, { unitId: ResearchArtifact
   crypto_reference_brief: { unitId: "data", schemaVersions: ["crypto-reference-v1"] },
   // v1/v2 reports remain readable; v3 adds the raw admin-slot observation.
   base_token_profile: { unitId: "data", schemaVersions: ["base-token-profile-v1", "base-token-profile-v2", "base-token-profile-v3"] },
+  pump_fun_mint_profile: { unitId: "data", schemaVersions: ["pumpfun-mint-profile-v1"] },
   local_security_review: { unitId: "security", schemaVersions: ["local-security-review-v1"] },
 };
 
