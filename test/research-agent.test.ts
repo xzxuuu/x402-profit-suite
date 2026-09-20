@@ -43,6 +43,7 @@ const tokenProfile = {
   totalSupplyAtomic: { status: "known", value: "1000000" },
   owner: { status: "unknown", reason: "unsupported_or_empty" },
   eip1967Implementation: { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } },
+  eip1967Beacon: { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } },
   limitations: ["fixture"],
 } as BaseTokenProfile;
 
@@ -118,8 +119,9 @@ test("one-shot research records three bounded lanes, hashes evidence, and is ide
   assert.deepEqual(run.lanes.map((lane) => lane.lane), ["crypto-intelligence", "base-token-profile", "authorized-security"]);
   assert.equal(run.lanes[0]?.verdict, "observed");
   assert.equal(run.lanes[0]?.missingCount, 1);
-  assert.equal(run.lanes[1]?.observedCount, 7);
+  assert.equal(run.lanes[1]?.observedCount, 8);
   assert.equal(run.lanes[1]?.missingCount, 1);
+  assert.equal(run.lanes[1]?.artifact?.schemaVersion, "base-token-profile-v2");
   assert.equal(run.lanes[2]?.findingCount, 0);
   assert.equal(run.externalEffects.publicReadRequests, 2);
   assert.equal(run.externalEffects.targetRequests, 0);

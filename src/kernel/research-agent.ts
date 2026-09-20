@@ -21,6 +21,8 @@ export type ResearchStatus = "running" | "completed" | "skipped" | "failed";
 export interface ResearchArtifactReceipt {
   id: string;
   kind: string;
+  /** Optional for compatibility with receipts written before schema versions were recorded. */
+  schemaVersion?: string;
   sha256: string;
   createdAt: string;
 }
@@ -103,6 +105,13 @@ function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+function validArtifactSchema(lane: ResearchLane, value: unknown): boolean {
+  if (value === undefined) return true;
+  if (lane === "crypto-intelligence") return value === "crypto-reference-v1";
+  if (lane === "base-token-profile") return value === "base-token-profile-v1" || value === "base-token-profile-v2";
+  return value === "local-security-review-v1";
+}
+
 function validateLane(value: unknown): value is ResearchLaneResult {
   if (!isRecord(value) || !Object.hasOwn(LANE_DEFINITIONS, String(value.lane))) return false;
   const lane = value.lane as ResearchLane;
@@ -125,6 +134,7 @@ function validateLane(value: unknown): value is ResearchLaneResult {
   const expectedKind = definition.artifactKind;
   return value.status === "completed" && hasSnapshotId &&
     value.artifact.kind === expectedKind &&
+    validArtifactSchema(lane, value.artifact.schemaVersion) &&
     typeof value.artifact.id === "string" && /^artifact-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value.artifact.id) &&
     typeof value.artifact.sha256 === "string" && /^[a-f0-9]{64}$/.test(value.artifact.sha256) &&
     validTimestamp(value.artifact.createdAt);
@@ -311,9 +321,10 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
           if (!unitActive("data")) {
             addLane("base-token-profile", skippedLane("base-token-profile", "data", `Crypto Intelligence became ${getUnitState("data").status} during the pinned-block reads; no artifact was created.`));
           } else {
-            const snapshot = putSourceSnapshot("crypto:base-token-profile", profile as unknown as Record<string, unknown>, "base-token-profile-v1");
-            const artifact = artifactWriter("data", "base_token_profile", JSON.stringify({ ...profile, sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256, runId: id }, null, 2), "base-token-profile-v1", { runId: id, snapshotId: snapshot.id, snapshotSha256: snapshot.sha256 });
-            const optionalFields = [profile.name, profile.symbol, profile.decimals, profile.totalSupplyAtomic, profile.owner, profile.eip1967Implementation];
+            const profileSchemaVersion = "base-token-profile-v2";
+            const snapshot = putSourceSnapshot("crypto:base-token-profile", profile as unknown as Record<string, unknown>, profileSchemaVersion);
+            const artifact = artifactWriter("data", "base_token_profile", JSON.stringify({ ...profile, schemaVersion: profileSchemaVersion, sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256, runId: id }, null, 2), profileSchemaVersion, { runId: id, snapshotId: snapshot.id, snapshotSha256: snapshot.sha256 });
+            const optionalFields = [profile.name, profile.symbol, profile.decimals, profile.totalSupplyAtomic, profile.owner, profile.eip1967Implementation, profile.eip1967Beacon];
             const knownFields = optionalFields.filter((field) => field.status === "known").length;
             addLane("base-token-profile", {
               lane: "base-token-profile", unitId: "data", status: "completed", verdict: "observed",
@@ -321,7 +332,7 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
               source: "Base mainnet JSON-RPC", observedAt: profile.observedAt,
               sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256,
               observedCount: 2 + knownFields, missingCount: optionalFields.length - knownFields, findingCount: 0,
-              artifact: { id: artifact.id, kind: artifact.kind, sha256: artifact.sha256, createdAt: artifact.createdAt },
+              artifact: { id: artifact.id, kind: artifact.kind, schemaVersion: profileSchemaVersion, sha256: artifact.sha256, createdAt: artifact.createdAt },
             });
           }
         } catch (error) {

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDatabase, openDatabaseReadOnly } from "../src/kernel/database.js";
-import { formatResearchRunReport } from "../src/cli-research.js";
+import { formatResearchRunReport, interpretEip1967Slots } from "../src/cli-research.js";
 
 const now = "2026-09-20T12:00:00.000Z";
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -104,6 +104,95 @@ function runResearchCli(dbFile: string, artifactRoot: string, args: string[]) {
     encoding: "utf8",
   });
 }
+
+function convertFixtureToBaseTokenProfile(fixture: ReturnType<typeof makeFixture>, schemaVersion: string, receiptSchemaVersion?: string) {
+  const implementation = { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } };
+  const beaconAddress = "0x4444444444444444444444444444444444444444";
+  const beacon = { status: "known", value: { slotValue: `0x${"0".repeat(24)}${beaconAddress.slice(2)}`, address: beaconAddress } };
+  const document = {
+    ...(schemaVersion === "base-token-profile-v2" ? { schemaVersion } : {}),
+    runId: fixture.runId,
+    sourceSnapshotId: fixture.run.lanes[0]!.sourceSnapshotId,
+    sourceSnapshotSha256: fixture.run.lanes[0]!.sourceSnapshotSha256,
+    chainId: 8453,
+    address: "0x1111111111111111111111111111111111111111",
+    observedAt: now,
+    block: { number: 123, hash: `0x${"1".repeat(64)}`, timestamp: now },
+    runtimeCode: { byteLength: 4, sha256: "c".repeat(64) },
+    name: { status: "known", value: "Fixture Token" },
+    symbol: { status: "known", value: "FIX" },
+    decimals: { status: "known", value: 18 },
+    totalSupplyAtomic: { status: "known", value: "1000" },
+    owner: { status: "unknown", reason: "unsupported_or_empty" },
+    eip1967Implementation: implementation,
+    ...(schemaVersion === "base-token-profile-v2" ? { eip1967Beacon: beacon } : {}),
+    limitations: ["Raw storage observations only."],
+  };
+  const content = JSON.stringify(document, null, 2);
+  writeFileSync(fixture.artifactPath, content);
+  const artifactHash = sha256(content);
+  const baseLane = {
+    ...fixture.run.lanes[0]!,
+    lane: "base-token-profile",
+    observedCount: 8,
+    missingCount: 1,
+    artifact: {
+      ...fixture.run.lanes[0]!.artifact!,
+      kind: "base_token_profile",
+      sha256: artifactHash,
+      ...(receiptSchemaVersion ? { schemaVersion: receiptSchemaVersion } : {}),
+    },
+  };
+  const baseRun = {
+    ...fixture.run,
+    selectedActions: ["profile_base_token"],
+    tokenAddressSha256: "d".repeat(64),
+    lanes: [baseLane],
+    externalEffects: { ...fixture.run.externalEffects, publicReadRequests: 12 },
+  };
+  const db = openDatabase(fixture.dbFile, false);
+  try {
+    db.prepare(`UPDATE artifacts SET kind='base_token_profile', sha256=?, schema_version=? WHERE id=?`)
+      .run(artifactHash, schemaVersion, fixture.artifactId);
+    db.prepare("UPDATE research_agent_runs SET payload_json=? WHERE id=?").run(JSON.stringify(baseRun), fixture.runId);
+  } finally { db.close(); }
+}
+
+test("EIP-1967 interpretation requires an empty implementation slot before recognizing a beacon candidate", () => {
+  const empty = { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } };
+  const beaconAddress = "0x4444444444444444444444444444444444444444";
+  const beacon = { status: "known", value: { slotValue: `0x${"0".repeat(24)}${beaconAddress.slice(2)}`, address: beaconAddress } };
+  const implementationAddress = "0x3333333333333333333333333333333333333333";
+  const implementation = { status: "known", value: { slotValue: `0x${"0".repeat(24)}${implementationAddress.slice(2)}`, address: implementationAddress } };
+
+  assert.match(interpretEip1967Slots(empty, beacon), /beacon candidate/);
+  assert.match(interpretEip1967Slots(implementation, beacon), /ambiguous or nonstandard/);
+  assert.match(interpretEip1967Slots({ status: "unknown", reason: "rpc_error" }, beacon), /incomplete or invalid/);
+  assert.match(interpretEip1967Slots(empty, empty), /not proof/);
+  const malformedBeacon = { status: "known", value: { slotValue: `0x1${"0".repeat(23)}${beaconAddress.slice(2)}`, address: beaconAddress } };
+  assert.match(interpretEip1967Slots(empty, malformedBeacon), /incomplete or invalid/);
+});
+
+test("research show verifies new v2 and legacy v1 Base profile receipts", () => {
+  for (const [schemaVersion, receiptSchemaVersion] of [["base-token-profile-v2", "base-token-profile-v2"], ["base-token-profile-v1", undefined]] as const) {
+    const fixture = makeFixture();
+    try {
+      convertFixtureToBaseTokenProfile(fixture, schemaVersion, receiptSchemaVersion);
+      const result = runResearchCli(fixture.dbFile, fixture.artifactRoot, ["show", fixture.runId]);
+      assert.equal(result.status, 0, result.stderr);
+      const report = JSON.parse(result.stdout) as any;
+      assert.equal(report.lanes[0].artifact.schemaVersion, schemaVersion);
+      if (schemaVersion === "base-token-profile-v2") {
+        assert.equal(report.lanes[0].evidence.fields.eip1967Beacon.address, "0x4444444444444444444444444444444444444444");
+        assert.match(report.lanes[0].evidence.proxySlotInterpretation, /beacon candidate/);
+        assert.match(report.lanes[0].evidence.proxySlotInterpretation, /was not queried/);
+      } else {
+        assert.deepEqual(report.lanes[0].evidence.fields.eip1967Beacon, { status: "unknown", reason: null });
+        assert.match(report.lanes[0].evidence.proxySlotInterpretation, /incomplete or invalid/);
+      }
+    } finally { rmSync(fixture.root, { recursive: true, force: true }); }
+  }
+});
 
 test("research show verifies and renders a bounded artifact report through a truly read-only database", () => {
   const fixture = makeFixture();

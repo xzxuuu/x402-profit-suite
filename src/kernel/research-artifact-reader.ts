@@ -49,10 +49,11 @@ interface ArtifactRow {
   metadata_json: string;
 }
 
-const ALLOWED_ARTIFACTS: Record<ResearchArtifactKind, { unitId: ResearchArtifactUnit; schemaVersion: string }> = {
-  crypto_reference_brief: { unitId: "data", schemaVersion: "crypto-reference-v1" },
-  base_token_profile: { unitId: "data", schemaVersion: "base-token-profile-v1" },
-  local_security_review: { unitId: "security", schemaVersion: "local-security-review-v1" },
+const ALLOWED_ARTIFACTS: Record<ResearchArtifactKind, { unitId: ResearchArtifactUnit; schemaVersions: readonly string[] }> = {
+  crypto_reference_brief: { unitId: "data", schemaVersions: ["crypto-reference-v1"] },
+  // v1 reports remain readable; new profiles use v2 for the beacon-slot field.
+  base_token_profile: { unitId: "data", schemaVersions: ["base-token-profile-v1", "base-token-profile-v2"] },
+  local_security_review: { unitId: "security", schemaVersions: ["local-security-review-v1"] },
 };
 
 function fail(message: string): never {
@@ -69,7 +70,7 @@ function validateExpected(expected: ExpectedResearchArtifact): void {
   if (!RUN_ID.test(expected.runId)) fail("run id is invalid");
   if (!Object.hasOwn(ALLOWED_ARTIFACTS, expected.kind)) fail("research artifact kind, unit, or schema is not allowlisted");
   const allowed = ALLOWED_ARTIFACTS[expected.kind];
-  if (!allowed || expected.unitId !== allowed.unitId || expected.schemaVersion !== allowed.schemaVersion) {
+  if (!allowed || expected.unitId !== allowed.unitId || !allowed.schemaVersions.includes(expected.schemaVersion)) {
     fail("research artifact kind, unit, or schema is not allowlisted");
   }
   if (!/^[a-f0-9]{64}$/.test(expected.sha256) || !/^[a-f0-9]{64}$/.test(expected.snapshotSha256)) {
@@ -200,7 +201,9 @@ export function readResearchArtifact(
   } catch {
     fail("artifact is not valid UTF-8 JSON");
   }
-  if (!isPlainRecord(document) || document.schemaVersion !== expected.schemaVersion ||
+  const legacyBaseV1WithoutEmbeddedVersion = expected.kind === "base_token_profile" && expected.schemaVersion === "base-token-profile-v1" &&
+    isPlainRecord(document) && !Object.hasOwn(document, "schemaVersion");
+  if (!isPlainRecord(document) || (!legacyBaseV1WithoutEmbeddedVersion && document.schemaVersion !== expected.schemaVersion) ||
     document.sourceSnapshotId !== expected.snapshotId || document.sourceSnapshotSha256 !== expected.snapshotSha256) {
     fail("artifact JSON schema or snapshot provenance does not match the receipt");
   }

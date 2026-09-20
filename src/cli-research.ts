@@ -13,6 +13,11 @@ const ARTIFACT_SCHEMAS = {
   base_token_profile: "base-token-profile-v1",
   local_security_review: "local-security-review-v1",
 } as const;
+const ARTIFACT_SCHEMA_VERSIONS: Record<keyof typeof ARTIFACT_SCHEMAS, readonly string[]> = {
+  crypto_reference_brief: ["crypto-reference-v1"],
+  base_token_profile: ["base-token-profile-v1", "base-token-profile-v2"],
+  local_security_review: ["local-security-review-v1"],
+};
 const MAX_REPORT_BYTES = 512 * 1024;
 const MAX_DISPLAY_FINDINGS = 200;
 
@@ -41,6 +46,44 @@ function summarizeProfileField(value: unknown): Record<string, unknown> {
   }
   if (value.status === "unknown") return { status: "unknown", reason: boundedText(value.reason, 120) };
   return { status: "unknown" };
+}
+
+type SlotSummary =
+  | { status: "known"; slotValue: string; address: string | null }
+  | { status: "unknown"; reason: string | null };
+
+function summarizeEip1967Slot(value: unknown): SlotSummary {
+  if (!isRecord(value)) return { status: "unknown", reason: null };
+  if (value.status === "unknown") return { status: "unknown", reason: boundedText(value.reason, 120) };
+  if (value.status !== "known" || !isRecord(value.value)) return { status: "unknown", reason: null };
+  const slotValue = value.value.slotValue;
+  const address = value.value.address;
+  if (typeof slotValue !== "string" || !/^0x[0-9a-f]{64}$/i.test(slotValue) || !/^0{24}$/i.test(slotValue.slice(2, 26)) ||
+    !(address === null || (typeof address === "string" && /^0x[0-9a-f]{40}$/i.test(address) && !/^0x0{40}$/i.test(address)))) {
+    return { status: "unknown", reason: "invalid_slot_observation" };
+  }
+  const slotAddress = slotValue.slice(-40);
+  const expectedAddress = /^0{40}$/.test(slotAddress) ? null : `0x${slotAddress}`;
+  if ((address?.toLowerCase() ?? null) !== expectedAddress) return { status: "unknown", reason: "invalid_slot_observation" };
+  return { status: "known", slotValue: slotValue.toLowerCase(), address: expectedAddress };
+}
+
+export function interpretEip1967Slots(implementationValue: unknown, beaconValue: unknown): string {
+  const implementation = summarizeEip1967Slot(implementationValue);
+  const beacon = summarizeEip1967Slot(beaconValue);
+  if (implementation.status === "known" && implementation.address !== null) {
+    if (beacon.status === "known" && beacon.address !== null) {
+      return "Both implementation and beacon slots are populated. EIP-1967 considers the beacon slot only when the implementation slot is empty, so this is ambiguous or nonstandard; neither active proxy type nor implementation behavior is verified.";
+    }
+    return "The implementation slot contains a non-zero address. The beacon slot is not used for EIP-1967 interpretation when this slot is populated; target code and active behavior are not verified.";
+  }
+  if (implementation.status === "known" && beacon.status === "known") {
+    if (beacon.address !== null) {
+      return "The implementation slot is empty and the beacon slot contains a non-zero address, an EIP-1967 beacon candidate. The beacon's implementation() was not queried, so active logic is not verified.";
+    }
+    return "Both observed slots contain no non-zero address. This is not proof that the contract is not a proxy or has no other upgrade path.";
+  }
+  return "Proxy-slot evidence is incomplete or invalid; no proxy type is inferred.";
 }
 
 function summarizeArtifact(kind: keyof typeof ARTIFACT_SCHEMAS, document: unknown): Record<string, unknown> {
@@ -104,8 +147,10 @@ function summarizeArtifact(kind: keyof typeof ARTIFACT_SCHEMAS, document: unknow
         decimals: summarizeProfileField(document.decimals),
         totalSupplyAtomic: summarizeProfileField(document.totalSupplyAtomic),
         owner: summarizeProfileField(document.owner),
-        eip1967Implementation: summarizeProfileField(document.eip1967Implementation),
+        eip1967Implementation: summarizeEip1967Slot(document.eip1967Implementation),
+        eip1967Beacon: summarizeEip1967Slot(document.eip1967Beacon),
       },
+      proxySlotInterpretation: interpretEip1967Slots(document.eip1967Implementation, document.eip1967Beacon),
       limitations: Array.isArray(document.limitations) ? document.limitations.slice(0, 8).flatMap((item) => {
         const text = boundedText(item, 200);
         return text === null ? [] : [text];
@@ -174,12 +219,14 @@ export function formatResearchRunReport(
     if (!Object.hasOwn(ARTIFACT_SCHEMAS, artifact.kind)) throw new Error("research artifact receipt uses an unsupported kind");
     if (!lane.sourceSnapshotId || !lane.sourceSnapshotSha256) throw new Error("research artifact receipt is missing snapshot provenance");
     const kind = artifact.kind as keyof typeof ARTIFACT_SCHEMAS;
+    const schemaVersion = artifact.schemaVersion ?? ARTIFACT_SCHEMAS[kind];
+    if (!ARTIFACT_SCHEMA_VERSIONS[kind].includes(schemaVersion)) throw new Error("research artifact receipt uses an unsupported schema version");
     const expected: ExpectedResearchArtifact = {
       id: artifact.id,
       runId: run.id,
       unitId: lane.unitId,
       kind,
-      schemaVersion: ARTIFACT_SCHEMAS[kind],
+      schemaVersion,
       sha256: artifact.sha256,
       createdAt: artifact.createdAt,
       snapshotId: lane.sourceSnapshotId,
@@ -201,7 +248,7 @@ export function formatResearchRunReport(
       observedCount: lane.observedCount,
       missingCount: lane.missingCount,
       findingCount: lane.findingCount,
-      artifact: { kind, sha256: artifact.sha256, createdAt: boundedText(artifact.createdAt, 40), verification: "verified" },
+      artifact: { kind, schemaVersion, sha256: artifact.sha256, createdAt: boundedText(artifact.createdAt, 40), verification: "verified" },
       evidence: summarizeArtifact(kind, document),
     };
   });

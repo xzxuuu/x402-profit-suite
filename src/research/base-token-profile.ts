@@ -17,6 +17,7 @@ export const BASE_TOKEN_PROFILE = {
     owner: "0x8da5cb5b",
   },
   eip1967ImplementationSlot: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+  eip1967BeaconSlot: "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50",
 } as const;
 
 export const BASE_READ_METHODS = [
@@ -48,6 +49,7 @@ export interface BaseTokenProfile {
   totalSupplyAtomic: Observed<string>;
   owner: Observed<string>;
   eip1967Implementation: Observed<{ slotValue: string; address: string | null }>;
+  eip1967Beacon: Observed<{ slotValue: string; address: string | null }>;
   limitations: readonly string[];
 }
 
@@ -62,7 +64,8 @@ const LIMITATIONS = [
   "This is a point-in-time, read-only chain observation, not an audit or safety verdict.",
   "It does not establish sellability, transfer taxes, liquidity-pool custody or locks, holder distribution, or market depth.",
   "It does not enumerate all privileged roles, hidden controls, upgrade paths, or implementation behavior.",
-  "A reported EIP-1967 slot is only the value at that slot; the implementation is not fetched or verified.",
+  "EIP-1967 implementation and beacon slots are raw values at one block; neither target is fetched or verified, and populated slots do not establish active logic or safety.",
+  "Under EIP-1967, the beacon slot is only relevant when the implementation slot is empty; this profile does not call implementation() on a beacon.",
   "Runtime bytecode identity does not verify source code, compiler settings, or an audit.",
 ] as const;
 
@@ -107,7 +110,7 @@ function assertReadRequest(method: unknown, params: unknown): asserts method is 
   if ((method === "eth_chainId" || method === "eth_blockNumber") && params.length !== 0) throw new Error("Base RPC read parameters are invalid");
   if (method === "eth_getBlockByNumber" && !(params.length === 2 && blockTag(params[0]) && params[1] === false)) throw new Error("Base RPC read parameters are invalid");
   if (method === "eth_getCode" && !(params.length === 2 && validAddress(params[0]) && blockTag(params[1]))) throw new Error("Base RPC read parameters are invalid");
-  if (method === "eth_getStorageAt" && !(params.length === 3 && validAddress(params[0]) && params[1] === BASE_TOKEN_PROFILE.eip1967ImplementationSlot && blockTag(params[2]))) throw new Error("Base RPC read parameters are invalid");
+  if (method === "eth_getStorageAt" && !(params.length === 3 && validAddress(params[0]) && (params[1] === BASE_TOKEN_PROFILE.eip1967ImplementationSlot || params[1] === BASE_TOKEN_PROFILE.eip1967BeaconSlot) && blockTag(params[2]))) throw new Error("Base RPC read parameters are invalid");
   if (method === "eth_call") {
     const call = params[0];
     const allowedSelectors = Object.values(BASE_TOKEN_PROFILE.selectors) as readonly string[];
@@ -299,7 +302,7 @@ export async function profileBaseErc20(rawAddress: string, options: BaseTokenPro
   const runtimeBytes = Buffer.from(code, "hex");
   if (runtimeBytes.length === 0) throw new Error("Base token address has no runtime code at the pinned block");
 
-  const [name, symbol, decimals, totalSupply, owner, implementation] = await Promise.all([
+  const [name, symbol, decimals, totalSupply, owner, implementation, beacon] = await Promise.all([
     optionalRead(rpc, "eth_call", [{ to: address, data: BASE_TOKEN_PROFILE.selectors.name }, pinnedTag], timeoutMs, (value) => decodeString(value)),
     optionalRead(rpc, "eth_call", [{ to: address, data: BASE_TOKEN_PROFILE.selectors.symbol }, pinnedTag], timeoutMs, (value) => decodeString(value, 64)),
     optionalRead(rpc, "eth_call", [{ to: address, data: BASE_TOKEN_PROFILE.selectors.decimals }, pinnedTag], timeoutMs, (value) => {
@@ -325,6 +328,13 @@ export async function profileBaseErc20(rawAddress: string, options: BaseTokenPro
       const implementationAddress = word.slice(24);
       return { slotValue: `0x${word}`, address: /^0{40}$/.test(implementationAddress) ? null : `0x${implementationAddress}` };
     }),
+    optionalRead(rpc, "eth_getStorageAt", [address, BASE_TOKEN_PROFILE.eip1967BeaconSlot, pinnedTag], timeoutMs, (value) => {
+      const word = decodeWord(value);
+      if (word === null) return null;
+      if (!/^0{24}[0-9a-f]{40}$/.test(word)) throw new RpcProtocolError();
+      const beaconAddress = word.slice(24);
+      return { slotValue: `0x${word}`, address: /^0{40}$/.test(beaconAddress) ? null : `0x${beaconAddress}` };
+    }),
   ]);
 
   const finalHeader = parseBlock(await boundedRead(rpc, "eth_getBlockByNumber", [pinnedTag, false], timeoutMs), head);
@@ -343,6 +353,7 @@ export async function profileBaseErc20(rawAddress: string, options: BaseTokenPro
     totalSupplyAtomic: totalSupply,
     owner,
     eip1967Implementation: implementation,
+    eip1967Beacon: beacon,
     limitations: LIMITATIONS,
   };
 }

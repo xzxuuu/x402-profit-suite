@@ -16,6 +16,7 @@ const snapshotSha256 = "a".repeat(64);
 const artifactCases = [
   { unitId: "data", kind: "crypto_reference_brief", schemaVersion: "crypto-reference-v1" },
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v1" },
+  { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v2" },
   { unitId: "security", kind: "local_security_review", schemaVersion: "local-security-review-v1" },
 ] as const;
 
@@ -28,11 +29,13 @@ function createFixture(t: TestContext, artifactCase: ArtifactCase = artifactCase
   mkdirSync(artifactRoot, { recursive: true });
   const file = path.join(artifactRoot, `${artifactId}.json`);
   const runBoundContent: Record<string, unknown> = {
-    schemaVersion: artifactCase.schemaVersion,
     sourceSnapshotId: snapshotId,
     sourceSnapshotSha256: snapshotSha256,
     report: "verified fixture",
   };
+  if (!(artifactCase.kind === "base_token_profile" && artifactCase.schemaVersion === "base-token-profile-v1")) {
+    runBoundContent.schemaVersion = artifactCase.schemaVersion;
+  }
   if (artifactCase.kind !== "crypto_reference_brief") runBoundContent.runId = runId;
   const content = contentOverride ?? JSON.stringify(runBoundContent, null, 2);
   const contentBuffer = typeof content === "string" ? Buffer.from(content, "utf8") : content;
@@ -79,14 +82,19 @@ function assertVerificationFailure(fn: () => unknown, pattern: RegExp) {
     error.message.startsWith("research artifact verification failed:") && pattern.test(error.message));
 }
 
-test("reads verified JSON for each of the three allowed research artifact kinds", async (t) => {
+test("reads verified JSON for each allowlisted research artifact schema version", async (t) => {
   for (const artifactCase of artifactCases) {
     await t.test(artifactCase.kind, (subtest) => {
       const fixture = createFixture(subtest, artifactCase);
       const beforeChanges = fixture.db.prepare("SELECT total_changes() AS n").get() as { n: number };
       const content = readResearchArtifact(fixture.db, fixture.record, { artifactRoot: fixture.artifactRoot, cwd: fixture.cwd });
       assert.equal(content, fixture.content.toString("utf8"));
-      assert.equal(JSON.parse(content).schemaVersion, artifactCase.schemaVersion);
+      const embeddedSchemaVersion = JSON.parse(content).schemaVersion;
+      if (artifactCase.kind === "base_token_profile" && artifactCase.schemaVersion === "base-token-profile-v1") {
+        assert.equal(embeddedSchemaVersion, undefined, "legacy Base v1 artifacts predate embedded schemaVersion");
+      } else {
+        assert.equal(embeddedSchemaVersion, artifactCase.schemaVersion);
+      }
       assert.deepEqual(fixture.db.prepare("SELECT total_changes() AS n").get(), beforeChanges);
     });
   }

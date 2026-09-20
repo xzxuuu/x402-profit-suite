@@ -57,19 +57,15 @@ contents through bh.dev.
 | Lane | Input | Result and limits |
 |---|---|---|
 | Crypto Intelligence | One GET to the code-fixed CoinGecko simple-price URL for BTC, ETH, and SOL, when the `data` unit is active. | Records returned USD prices and any supplied 24-hour changes, retrieval time, source snapshot, and prior local observation for context. The provider response has no per-quote timestamp; “fresh” means retrieved now, not independently verified market-data age. The admin age shows time since local retrieval, not upstream quote age. One source is not corroboration. The comparison is not a score, signal, forecast, edge estimate, or trade recommendation. |
-| Base Token Profile | Only when `--token` is explicitly supplied and `data` is active: the one normalized, non-zero 20-byte address is queried through fixed `https://mainnet.base.org` JSON-RPC on Base mainnet (chain ID 8453). | Captures runtime bytecode hash/size and selected ERC-20 metadata, optional `owner()`, and the EIP-1967 implementation-slot value at one block number. Reads are pinned to that block; its hash is checked before and after. This is 1 initial request plus up to 10 additional read-only RPC POSTs (11 total maximum): chain ID, head, two block-header reads, code, five metadata/owner calls, and one storage-slot read. Fewer may occur if an earlier read fails. No arbitrary URL or caller-provided RPC endpoint is accepted. |
+| Base Token Profile | Only when `--token` is explicitly supplied and `data` is active: the one normalized, non-zero 20-byte address is queried through fixed `https://mainnet.base.org` JSON-RPC on Base mainnet (chain ID 8453). | Captures runtime bytecode hash/size, selected ERC-20 metadata, optional `owner()`, and raw EIP-1967 implementation and beacon slot values. All state reads use one pinned block number; its hash is checked before and after. This is 1 initial request plus up to 11 additional read-only RPC POSTs (12 total maximum): chain ID, head, two block-header reads, code, five metadata/owner calls, and two storage-slot reads. Fewer may occur if an earlier read fails. No arbitrary URL or caller-provided RPC endpoint is accepted. |
 | Authorized Security | The local checkout's `src/` TypeScript and TSX files, when the `security` unit is active. | Bounded deterministic AST heuristics look for selected dynamic-code, shell-execution, and DOM HTML-sink patterns. Findings contain source-relative locations and file digests, not source excerpts. Only source files are reviewed; data flow, runtime behavior, dependencies, non-TypeScript code, and exploitability are not established. A finding is a lead, not proof or a security audit. |
 
 The token profile is descriptive evidence, not a token-safety or investment
 verdict. It does not establish sellability, transfer taxes, liquidity-pool
 custody or locks, holder distribution, or market depth; it does not enumerate
 all privileged roles, hidden controls, upgrade paths, or implementation
-behavior. The EIP-1967 slot is reported but the implementation is not fetched or
-verified. A runtime bytecode hash does not verify source code, compiler
-settings, or an audit. An address is normalized to lowercase and must be exactly
-one non-zero 20-byte hexadecimal address; no address-discovery process runs.
-The run record stores only a SHA-256 digest of that address, so a failed or
-interrupted lookup remains attributable without persisting the raw input.
+behavior. The implementation and beacon slots are reported as raw values but
+their targets are not fetched or verified. Under [EIP-1967](https://eips.ethereum.org/EIPS/eip-1967), the beacon slot is only relevant when the implementation slot is empty; this profile reports both slots but does not call `implementation()` on a beacon. If both slots are populated, the report marks the state ambiguous/nonstandard and selects neither as verified active logic. A runtime bytecode hash does not verify source code, compiler settings, or an audit. An address is normalized to lowercase and must be exactly one non-zero 20-byte hexadecimal address; no address-discovery process runs. The run record stores only a SHA-256 digest of that address, so a failed or interrupted lookup remains attributable without persisting the raw input.
 
 Paused, archived, or otherwise inactive units are skipped. The run records its
 policy version, input hash, lane verdicts, source-snapshot identifiers, artifact
