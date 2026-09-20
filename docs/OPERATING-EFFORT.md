@@ -22,8 +22,8 @@ needed. Repeating the same key and input is idempotent. Reusing a key for
 different data fails.
 
 The remote Portfolio view shows only each unit's active entry count and minutes
-for the latest 30 UTC calendar days. It omits entry identifiers, exact dates,
-and categories. A zero means no entries exist in that window, not that no work
+for the latest 30 UTC calendar days, plus the window's start and end dates. It
+omits entry identifiers, per-entry dates, and categories. A zero means no entries exist in that window, not that no work
 occurred. Default storage is the local `data/holdco.sqlite`; those records do
 not appear at bh.dev because production uses a separate database. The remote
 workspace remains read-only.
