@@ -84,12 +84,69 @@ function clockNow(now: (() => Date) | undefined, label: string): Date {
   return value;
 }
 
+const LANE_DEFINITIONS = {
+  "crypto-intelligence": { unitId: "data", artifactKind: "crypto_reference_brief" },
+  "base-token-profile": { unitId: "data", artifactKind: "base_token_profile" },
+  "authorized-security": { unitId: "security", artifactKind: "local_security_review" },
+} as const;
+const ACTIONS = ["collect_crypto_reference", "profile_base_token", "review_local_source"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function validCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function validateLane(value: unknown): value is ResearchLaneResult {
+  if (!isRecord(value) || !Object.hasOwn(LANE_DEFINITIONS, String(value.lane))) return false;
+  const lane = value.lane as ResearchLane;
+  const definition = LANE_DEFINITIONS[lane];
+  if (value.unitId !== definition.unitId || !["completed", "skipped", "failed"].includes(String(value.status)) ||
+    !["observed", "insufficient_data", "blocked"].includes(String(value.verdict)) ||
+    typeof value.reason !== "string" || value.reason.length > 1000 ||
+    !(value.source === null || (typeof value.source === "string" && value.source.length <= 300)) ||
+    !(value.observedAt === null || validTimestamp(value.observedAt)) ||
+    !(value.sourceSnapshotId === null || (typeof value.sourceSnapshotId === "string" && value.sourceSnapshotId.length > 0 && value.sourceSnapshotId.length <= 200)) ||
+    !(value.sourceSnapshotSha256 === null || (typeof value.sourceSnapshotSha256 === "string" && /^[a-f0-9]{64}$/.test(value.sourceSnapshotSha256))) ||
+    !validCount(value.observedCount) || !validCount(value.missingCount) || !validCount(value.findingCount)) return false;
+
+  const hasSnapshotId = value.sourceSnapshotId !== null;
+  const hasSnapshotHash = value.sourceSnapshotSha256 !== null;
+  if (hasSnapshotId !== hasSnapshotHash) return false;
+
+  if (value.artifact === null) return value.status !== "completed";
+  if (!isRecord(value.artifact)) return false;
+  const expectedKind = definition.artifactKind;
+  return value.status === "completed" && hasSnapshotId &&
+    value.artifact.kind === expectedKind &&
+    typeof value.artifact.id === "string" && /^artifact-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value.artifact.id) &&
+    typeof value.artifact.sha256 === "string" && /^[a-f0-9]{64}$/.test(value.artifact.sha256) &&
+    validTimestamp(value.artifact.createdAt);
+}
+
 function parseRun(value: string): ResearchAgentRun {
   const run = JSON.parse(value) as ResearchAgentRun;
-  if (!run || typeof run !== "object" || run.policyVersion !== POLICY_VERSION || !Array.isArray(run.lanes) ||
-    !Array.isArray(run.selectedActions) || run.selectedActions.some((action) => !["collect_crypto_reference", "profile_base_token", "review_local_source"].includes(action)) ||
+  if (!isRecord(run) || run.policyVersion !== POLICY_VERSION || typeof run.id !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(run.id) ||
+    typeof run.runKey !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(run.runKey) ||
+    !Array.isArray(run.lanes) || run.lanes.length > 3 || !run.lanes.every(validateLane) || new Set(run.lanes.map((lane) => lane.lane)).size !== run.lanes.length ||
+    !Array.isArray(run.selectedActions) || run.selectedActions.some((action) => !ACTIONS.includes(action as typeof ACTIONS[number])) || new Set(run.selectedActions).size !== run.selectedActions.length ||
     !(run.tokenAddressSha256 === null || (typeof run.tokenAddressSha256 === "string" && /^[a-f0-9]{64}$/.test(run.tokenAddressSha256))) ||
-    !["allow_local_research", "skip"].includes(run.policyVerdict) || !["running", "completed", "skipped", "failed"].includes(run.status)) {
+    !(run.inputSha256 === null || (typeof run.inputSha256 === "string" && /^[a-f0-9]{64}$/.test(run.inputSha256))) ||
+    !["allow_local_research", "skip"].includes(String(run.policyVerdict)) || !["running", "completed", "skipped", "failed"].includes(String(run.status)) ||
+    !validTimestamp(run.startedAt) || !(run.completedAt === null || validTimestamp(run.completedAt)) ||
+    (run.status === "running" ? run.completedAt !== null : run.completedAt === null) ||
+    !(run.model === null) || !isRecord(run.externalEffects) || !validCount(run.externalEffects.publicReadRequests) || run.externalEffects.targetRequests !== 0 ||
+    run.externalEffects.walletSigning !== false || run.externalEffects.tradeOrDeposit !== false || run.externalEffects.messageOrSubmission !== false ||
+    run.externalEffects.publicContentChanged !== false || run.externalEffects.accountingEntry !== false ||
+    typeof run.reason !== "string" || run.reason.length > 1000 ||
+    (run.policyVerdict === "skip" && run.selectedActions.length !== 0) ||
+    (run.policyVerdict === "allow_local_research" && run.selectedActions.length === 0)) {
     throw new Error("stored research-agent run is invalid");
   }
   return run;
@@ -100,11 +157,40 @@ function storeRun(db: Database.Database, run: ResearchAgentRun): void {
     .run(run.policyVersion, run.inputSha256, run.status, run.startedAt, run.completedAt, JSON.stringify(run), run.runKey);
 }
 
+interface ResearchAgentRunRow {
+  id: string;
+  run_key: string;
+  policy_version: string;
+  input_sha256: string | null;
+  status: ResearchStatus;
+  started_at: string;
+  completed_at: string | null;
+  payload_json: string;
+}
+
+function parseRunRow(row: ResearchAgentRunRow): ResearchAgentRun {
+  const run = parseRun(row.payload_json);
+  if (run.id !== row.id || run.runKey !== row.run_key || run.policyVersion !== row.policy_version ||
+    run.inputSha256 !== row.input_sha256 || run.status !== row.status || run.startedAt !== row.started_at ||
+    run.completedAt !== row.completed_at) {
+    throw new Error("stored research-agent run columns do not match its payload");
+  }
+  return run;
+}
+
+/** Exact primary-key lookup. Indexed columns must agree with the audited payload. */
+export function getResearchAgentRun(id: string, db: Database.Database = getDatabase()): ResearchAgentRun | undefined {
+  if (typeof id !== "string" || !/^[A-Za-z0-9:_-]{1,160}$/.test(id)) throw new Error("research-agent run id is invalid");
+  const row = db.prepare("SELECT id, run_key, policy_version, input_sha256, status, started_at, completed_at, payload_json FROM research_agent_runs WHERE id=?")
+    .get(id) as ResearchAgentRunRow | undefined;
+  return row ? parseRunRow(row) : undefined;
+}
+
 export function listResearchAgentRuns(db: Database.Database = getDatabase(), limit = 20): ResearchAgentRun[] {
   const bounded = Math.max(1, Math.min(20, Math.trunc(limit)));
-  const rows = db.prepare("SELECT payload_json FROM research_agent_runs ORDER BY started_at DESC, id DESC LIMIT ?")
-    .all(bounded) as { payload_json: string }[];
-  return rows.map((row) => parseRun(row.payload_json));
+  const rows = db.prepare("SELECT id, run_key, policy_version, input_sha256, status, started_at, completed_at, payload_json FROM research_agent_runs ORDER BY started_at DESC, id DESC LIMIT ?")
+    .all(bounded) as ResearchAgentRunRow[];
+  return rows.map(parseRunRow);
 }
 
 function unitActive(unitId: Extract<UnitId, "data" | "security">): boolean {

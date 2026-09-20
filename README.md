@@ -145,6 +145,7 @@ npm run autonomy -- list # recent audited runs; no remote write endpoint
 npm run research -- once # one-shot local crypto reference + repository source review
 npm run research -- once --key review:2026-09-20 # explicit idempotency key; repeats return the saved run
 npm run research -- list # recent run summaries
+npm run research -- show research-11111111-1111-4111-8111-111111111111 # verified, bounded local evidence summary; read-only
 # Advisory owner review; does not change budget or unit status
 npm run portfolio -- review payments increase_attention --period 2026-Q3 --thesis "Small paid APIs can become repeatable distribution." --milestone "Three reconciled customer payments." --rationale "Repeatability still needs proof." --next-review 2026-12-15 --write-mode --confirm
 # Close the milestone without changing the unit's status or budget

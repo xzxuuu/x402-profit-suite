@@ -172,6 +172,12 @@ function assignmentLike(node: ts.BinaryExpression): boolean {
   return node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
 }
 
+function isDirectEvalCall(expression: ts.Expression): boolean {
+  if (ts.isIdentifier(expression) && expression.text === "eval") return true;
+  return ts.isPropertyAccessExpression(expression) && expression.name.text === "eval" &&
+    ts.isIdentifier(expression.expression) && ["globalThis", "window"].includes(expression.expression.text);
+}
+
 /** Analyze already-local source text. This is a deterministic AST heuristic, not an exploitability test. */
 export function reviewLocalTypeScript(files: readonly LocalSourceFile[]): LocalSecurityReview {
   const validated = validateAndSortFiles(files);
@@ -197,7 +203,7 @@ export function reviewLocalTypeScript(files: readonly LocalSourceFile[]): LocalS
     };
 
     const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "eval") {
+      if (ts.isCallExpression(node) && isDirectEvalCall(node.expression)) {
         addFinding(node, "BH-LOCAL-SEC-001-DYNAMIC-CODE", "high", "Direct eval call executes source text dynamically.");
       } else if ((ts.isCallExpression(node) || ts.isNewExpression(node)) &&
         ((ts.isIdentifier(node.expression) && node.expression.text === "Function") ||

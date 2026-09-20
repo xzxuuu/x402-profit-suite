@@ -59,6 +59,38 @@ test("detects dynamic eval and Function constructors with hashed, excerpt-free l
   assert.match(report.limitations[0]!, /not proof of exploitability/);
 });
 
+test("detects only globalThis and window eval calls with deterministic hashed locations", () => {
+  const content = [
+    "globalThis.eval(source);",
+    "window.eval(source);",
+    "sandbox.eval(source);",
+    "// globalThis.eval(source);",
+    'const example = "window.eval(source);";',
+    "const template = `globalThis.eval(source);`;",
+  ].join("\n");
+  const files = [file("qualified-eval.ts", content)];
+  const report = reviewLocalTypeScript(files);
+  const repeated = reviewLocalTypeScript(files);
+
+  assert.deepEqual(report, repeated);
+  assert.equal(report.findings.length, 2);
+  assert.deepEqual(report.findings.map((finding) => finding.ruleId), [
+    "BH-LOCAL-SEC-001-DYNAMIC-CODE",
+    "BH-LOCAL-SEC-001-DYNAMIC-CODE",
+  ]);
+  assert.deepEqual(report.findings.map((finding) => ({
+    file: finding.evidence.file,
+    line: finding.evidence.line,
+    column: finding.evidence.column,
+    sourceSha256: finding.evidence.sourceSha256,
+  })), [
+    { file: "qualified-eval.ts", line: 1, column: 1, sourceSha256: createHash("sha256").update(content).digest("hex") },
+    { file: "qualified-eval.ts", line: 2, column: 1, sourceSha256: createHash("sha256").update(content).digest("hex") },
+  ]);
+  assert.ok(report.findings.every((finding) => finding.heuristic && !finding.proofOfExploitability));
+  assert.ok(report.findings.every((finding) => !("sourceExcerpt" in finding.evidence)));
+});
+
 test("detects imported and namespace child-process shell execution but permits shell false", () => {
   const report = reviewLocalTypeScript([file("process.ts", [
     "import { spawn as run, execFile } from 'node:child_process';",

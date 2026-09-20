@@ -498,6 +498,21 @@ export function openDatabase(file: string, bootstrap = false): Database.Database
   return db;
 }
 
+/** Open an existing database for read-only inspection without schema or seed writes. */
+export function openDatabaseReadOnly(file = dbPath()): Database.Database {
+  if (file === TEST_DB) throw new Error("read-only database inspection requires a persisted database file");
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    db.pragma("busy_timeout = 5000");
+    db.pragma("foreign_keys = ON");
+    db.pragma("query_only = ON");
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
 export function getDatabase(): Database.Database {
   if (singleton) return singleton;
   singleton = openDatabase(dbPath(), true);

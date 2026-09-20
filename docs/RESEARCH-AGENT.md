@@ -29,6 +29,9 @@ npm run research -- once --key token-review:2026-09-20 --token 0x111111111111111
 
 # Inspect recent local run summaries without starting a run.
 npm run research -- list
+
+# Inspect one run's verified artifact summaries and heuristic finding locations.
+npm run research -- show research-11111111-1111-4111-8111-111111111111
 ```
 
 A key can be used only once: repeating it returns the originally recorded run
@@ -37,6 +40,17 @@ serialized by a database lock. There is no scheduler, background runner, or
 HTTP endpoint for starting a run. The `list` command shows at most the 20 most
 recent records. If today's default key has already been used, provide a new
 explicit `--key` to run the optional profile.
+
+`list` and `show` use an existing SQLite database through read-only mode; they
+do not bootstrap or migrate it. `show` requires the exact run ID printed by
+`list`. Before displaying an artifact summary, it verifies the lane's expected
+kind and schema, active artifact row, run/snapshot provenance, ID-derived path,
+file type, size, UTF-8 JSON, and SHA-256 receipt. Output is curated and bounded:
+it omits source excerpts, provider URLs, absolute paths, and raw artifact JSON.
+Security output contains only heuristic rule/severity and source-relative line
+locations plus source hashes; findings are leads, not proof or an audit. This
+command is local and read-only; it neither starts a run nor exposes artifact
+contents through bh.dev.
 
 ## Lanes and evidence
 

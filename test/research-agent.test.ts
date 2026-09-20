@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Artifact } from "../src/kernel/types.js";
 import { closeDatabaseForTests, getDatabase, resetDatabaseForTests } from "../src/kernel/database.js";
-import { listResearchAgentRuns, runResearchAgent, type ResearchAgentDependencies } from "../src/kernel/research-agent.js";
+import { getResearchAgentRun, listResearchAgentRuns, runResearchAgent, type ResearchAgentDependencies } from "../src/kernel/research-agent.js";
 import { getUnitState, setUnitStatus } from "../src/kernel/unit-state.js";
 import { workspaceOverview } from "../src/control/overview.js";
 import type { CryptoReferenceBrief } from "../src/research/crypto-reference.js";
@@ -60,7 +60,7 @@ function makeArtifactWriter(writes: Array<{ unit: string; kind: string; content:
     writes.push({ unit: unitId, kind, content });
     if (fail) throw new Error("fixture artifact failure");
     return {
-      id: `artifact-${writes.length}`, unitId, kind, path: "private/local/path.json", sha256: "c".repeat(64),
+      id: `artifact-${randomUUID()}`, unitId, kind, path: "private/local/path.json", sha256: "c".repeat(64),
       schemaVersion, createdAt: observedAt, retention: "active", metadata,
     } as Artifact;
   }) as typeof import("../src/kernel/artifacts.js").createArtifact;
@@ -273,6 +273,19 @@ test("token profile callback records exactly the pinned-profile RPC attempts", a
   const run = await runResearchAgent("fixture-rpc-count", deps);
   assert.equal(run.externalEffects.publicReadRequests, 3);
   assert.equal(run.lanes.find((lane) => lane.lane === "base-token-profile")?.verdict, "observed");
+});
+
+test("direct research run lookup is exact and rejects indexed columns that disagree with payload", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const db = getDatabase();
+  const run = await runResearchAgent("fixture-index-consistency", baseDependencies({ tokenAddress: undefined }).deps);
+  assert.deepEqual(getResearchAgentRun(run.id, db), run);
+  assert.equal(getResearchAgentRun("research-not-present", db), undefined);
+  assert.throws(() => getResearchAgentRun("bad/run-id", db), /run id is invalid/);
+
+  db.prepare("UPDATE research_agent_runs SET status='failed' WHERE id=?").run(run.id);
+  assert.throws(() => getResearchAgentRun(run.id, db), /columns do not match its payload/);
 });
 
 test.after(() => closeDatabaseForTests());
