@@ -5,7 +5,7 @@ import { importLegacyLedger, type LegacyLedger } from "./legacy.js";
 import { UNIT_MANIFESTS } from "./units.js";
 import type { UnitId } from "./types.js";
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 const DEFAULT_DB = path.resolve(process.cwd(), "data", "holdco.sqlite");
 const TEST_DB = ":memory:";
 let singleton: Database.Database | undefined;
@@ -346,6 +346,22 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX unit_review_outcomes_created_idx ON unit_review_outcomes(created_at, review_id);
     `,
   },
+  {
+    version: 7,
+    sql: `
+      CREATE TABLE unit_effort (
+        id TEXT PRIMARY KEY,
+        unit_id TEXT NOT NULL REFERENCES units(id),
+        work_date TEXT NOT NULL,
+        minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+        category TEXT NOT NULL CHECK (category IN ('build', 'operations', 'research', 'sales', 'governance', 'maintenance')),
+        idempotency_key TEXT NOT NULL UNIQUE,
+        reverses_entry_id TEXT UNIQUE REFERENCES unit_effort(id),
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX unit_effort_date_unit_idx ON unit_effort(work_date, unit_id);
+    `,
+  },
 ];
 
 function dbPath(): string {
@@ -512,6 +528,7 @@ export function resetDatabaseForTests(): void {
     DELETE FROM security_targets;
     DELETE FROM unit_review_outcomes;
     DELETE FROM unit_reviews;
+    DELETE FROM unit_effort;
     DELETE FROM settings;
   `);
   applySchema(db);

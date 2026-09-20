@@ -112,6 +112,16 @@ owner, explicitly labeled as planning data rather than spend authority. Catalog
 metadata is synchronized once at process startup, so private GET handlers do
 not create or update control-plane records.
 
+Portfolio also reports owner-entered operating minutes by unit for the latest
+30 calendar days. The local `effort` command records dated minutes and one of
+six broad categories in an append-only log, with an owner-wide daily cap and
+idempotency. An erroneous entry can be voided by appending a linked audit row;
+history is retained. These totals have no hourly valuation, labor-cost,
+productivity, or completeness claim. The remote Portfolio projection contains
+only per-unit minutes and entry counts, not entry IDs or categories. Local
+entries and the Railway database are separate; logging locally does not sync
+hours to bh.dev.
+
 The Portfolio decision desk adds one advisory brief per unit. It compares
 current bounded proof-point counts with the snapshot captured at the latest
 owner review, shows recorded USDC spend against the planning envelope, carries

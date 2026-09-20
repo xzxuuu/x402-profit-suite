@@ -89,7 +89,22 @@
       byId("unit-attention-filter")?.addEventListener("change", filterChanged);
       function renderDetails(portfolio) {
         const capital = portfolio.capital || {};
-    text(byId("envelope-total"), `${amount(capital.totalPlanningEnvelopeUsdc)} USDC planning total`);
+        const effort = byId("operating-effort");
+        if (effort) {
+          effort.replaceChildren();
+          const snapshot = portfolio.effort;
+          if (!snapshot) effort.append(element("p", "empty", "Operating effort is unavailable."));
+          else {
+            effort.append(element("p", "muted", `${snapshot.totalEntries} recorded entries · ${human(snapshot.since)} through ${human(snapshot.through)} UTC`));
+            if (!snapshot.totalEntries) effort.append(element("p", "empty", "No effort entries were recorded in this window. This does not mean no work took place."));
+            for (const unit of snapshot.units || []) {
+              if (!unit.entries) continue;
+              const hours = Math.floor(unit.minutes / 60), minutes = unit.minutes % 60;
+              effort.append(element("p", "", `${human(unit.name)} · ${hours}h ${minutes}m · ${unit.entries} ${unit.entries === 1 ? "entry" : "entries"}`));
+            }
+          }
+        }
+        text(byId("envelope-total"), `${amount(capital.totalPlanningEnvelopeUsdc)} USDC planning total`);
     const envelopes = byId("capital-envelopes");
     if (envelopes) {
       envelopes.replaceChildren();
@@ -156,6 +171,13 @@
         const delta = change?.delta || {};
         const deltaText = change ? `Since ${human(change.period)} review: ${delta.earnRecords || 0} earnings · ${delta.completedProposals || 0} completions · ${delta.activeArtifacts || 0} active artifacts · ${delta.openWork || 0} open work · ${delta.successfulRequests || 0} successful requests (net count changes)` : "No prior review baseline";
         card.append(element("p", "brief-change", deltaText));
+        const effort = brief.effort;
+        if (effort) {
+          const effortText = effort.entries
+            ? `Recorded owner time: ${Math.floor(effort.minutes / 60)}h ${effort.minutes % 60}m across ${effort.entries} ${effort.entries === 1 ? "entry" : "entries"} · latest ${effort.windowDays} days`
+            : `Recorded owner time: no entries in the latest ${effort.windowDays} days; this does not mean no work took place.`;
+          card.append(element("p", "brief-change", effortText));
+        }
         const milestone = brief.currentMilestone;
         if (!portfolio.scorecards.some(unit => unit.review)) card.append(element("p", "brief-milestone", milestone ? `Next milestone: ${milestone.description} · ${milestone.outcome ? human(milestone.outcome) : "Open"} · review by ${day(milestone.nextReviewAt)}` : "Next milestone: not yet recorded"));
         for (const [label, values, className] of [["Evidence for", brief.proofFor, "brief-for"], ["Cautions", brief.proofAgainst, "brief-against"], ["Missing evidence", brief.missingEvidence, "brief-missing"]]) {
@@ -181,7 +203,7 @@
         syncHash,
         clear(message) {
           snapshot = null; selected = null;
-          for (const id of ["unit-list", "portfolio-scorecards", "capital-envelopes", "decision-briefs", "capital-doctrine"]) byId(id)?.replaceChildren(element("p", "empty", message));
+          for (const id of ["unit-list", "portfolio-scorecards", "capital-envelopes", "decision-briefs", "capital-doctrine", "operating-effort"]) byId(id)?.replaceChildren(element("p", "empty", message));
           if (byId("unit-list-count")) byId("unit-list-count").textContent = "Unavailable";
           if (byId("unit-selection-note")) byId("unit-selection-note").textContent = "";
         },

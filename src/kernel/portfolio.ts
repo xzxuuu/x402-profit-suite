@@ -4,6 +4,7 @@ import { latestUnitReviews } from "./portfolio-reviews.js";
 import { governanceDebt } from "./governance-debt.js";
 import { decisionBriefs } from "./decision-briefs.js";
 import { receiptClassificationSummary } from "./receipt-classifications.js";
+import { effortSnapshot } from "./effort.js";
 
 const MICROS = 1_000_000n;
 
@@ -129,6 +130,8 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
     const successfulRequests = (db.prepare("SELECT COUNT(*) AS count FROM meter_events WHERE ok=1").get() as { count: number }).count;
 
     const latestReviews = latestUnitReviews(db);
+    const effort = effortSnapshot(db, asOf);
+    const effortByUnit = new Map(effort.units.map(row => [row.unitId, row]));
     const externalCounts = receiptClassificationSummary(db).externalCustomerRecordsByUnit;
     const scorecards: PortfolioScorecard[] = units.map((unit) => {
       const latestReview = latestReviews.get(unit.id);
@@ -179,6 +182,14 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
       return { unitId: unit.id, name: unit.name, status: unit.status, role: ROLE_BY_UNIT[unit.id], signal, rationale, evidence, review, externalCustomerRecords: externalCounts[unit.id] ?? 0 };
     });
 
+    const briefs = decisionBriefs(scorecards, envelopes, latestReviews).map(brief => {
+      const logged = effortByUnit.get(brief.unitId);
+      return {
+        ...brief,
+        effort: { minutes: logged?.minutes ?? 0, entries: logged?.entries ?? 0, windowDays: effort.windowDays, since: effort.since, through: effort.through },
+      };
+    });
+
     return {
       capital: {
         cashBooks: cash.map((row) => ({ currency: row.currency, balance: decimal(row.balance) })),
@@ -193,8 +204,9 @@ export function portfolioOverview(db: Database.Database, asOf = new Date()) {
       },
       concentration,
       governanceDebt: governanceDebt(db, asOf),
+      effort,
       scorecards,
-      decisionBriefs: decisionBriefs(scorecards, envelopes, latestReviews),
+      decisionBriefs: briefs,
     };
   }).deferred();
 }

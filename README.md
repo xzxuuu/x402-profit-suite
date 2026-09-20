@@ -135,6 +135,10 @@ npm run notes
 npm run portfolio -- list
 npm run portfolio -- debt # read-only review obligations
 npm run portfolio -- brief payments # read-only evidence-backed decision brief
+npm run effort -- summary # last 30 days, recorded minutes by unit
+npm run effort -- list # local entry history, including voids
+npm run effort -- log data 45 2026-09-20 research --key data-review-2026-09-20 --write-mode --confirm
+npm run effort -- void <effort-entry-id> --key correction-1 --write-mode --confirm
 npm run autonomy -- once # owner-triggered, duplicate-safe local assessment + shadow decisions
 npm run autonomy -- list # recent audited runs; no remote write endpoint
 # Advisory owner review; does not change budget or unit status
