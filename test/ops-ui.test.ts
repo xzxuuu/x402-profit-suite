@@ -35,6 +35,7 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   }, {
     status: "skipped", startedAt: "2026-09-19T12:00:00Z", policyVersion: "local-research-v1", policyVerdict: "skip", selectedActions: ["untrusted_action"], lanes: [], externalEffects: { publicReadRequests: 0, targetRequests: 0 },
   }];
+  const populatedResearchAgentRuns = (overview as any).researchAgentRuns;
   const proposals = [{ unitId: "data", actionType: "create_artifact", riskClass: "low", status: "pending_approval", expectedResult: "<img src=x onerror=alert(1)>", expiresAt: "2026-10-01", proposalHash: "fixture" }];
   Object.assign((overview as any).autonomyRuns[0], {
     candidates: [{ unitId: "payments", verdict: "eligible", selected: true, reason: "Current review" }],
@@ -86,6 +87,12 @@ test("operator UI shows readable data, keeps evidence text-only, and clears stal
   assert.doesNotMatch(content(ids["research-agent-runs"]), /private-run-key|private-run-id|private-source-id|private-artifact-id|secret\.json|private artifact contents|private source snippet|\/Users\/m\/Desktop|Beyond lane limit|not-rendered-lane|publish_live|untrusted_action/);
   assert.doesNotMatch(readFileSync("public/ops/ops.js", "utf8"), /innerHTML|outerHTML/);
   assert.ok(!content(ids.proposals).includes("ApproveReject"));
+  (overview as any).researchAgentRuns = [];
+  await ids.refresh.handlers.click();
+  assert.match(content(ids["research-agent-runs"]), /No local research runs recorded.*npm run research -- once.*read-only.*cannot be started remotely/);
+  (overview as any).researchAgentRuns = populatedResearchAgentRuns;
+  await ids.refresh.handlers.click();
+  assert.match(content(ids["research-agent-runs"]), /Completed.*local-research-v1/);
   fail = true;
   await ids.refresh.handlers.click();
   assert.equal(ids.mode.textContent, "Disconnected");

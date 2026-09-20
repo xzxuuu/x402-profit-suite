@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   LOCAL_REVIEW_LIMITS,
   reviewCurrentRepositorySource,
@@ -10,6 +13,24 @@ import {
 
 function file(path: string, content: string): LocalSourceFile {
   return { path, content };
+}
+
+function withTemporaryRepository(action: (root: string) => void): void {
+  const previousDirectory = process.cwd();
+  const root = mkdtempSync(path.join(os.tmpdir(), "bh-local-review-"));
+  mkdirSync(path.join(root, "src"));
+  try {
+    process.chdir(root);
+    action(root);
+  } finally {
+    process.chdir(previousDirectory);
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function isSymlinkUnavailable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error &&
+    ["EPERM", "EACCES", "ENOTSUP", "EINVAL"].includes(String(error.code));
 }
 
 test("detects dynamic eval and Function constructors with hashed, excerpt-free locations", () => {
@@ -130,4 +151,53 @@ test("repository mode only reports the checkout src tree", () => {
   assert.ok(report.findings.every((finding) => finding.evidence.file.startsWith("src/")));
   assert.ok(report.filesAnalyzed <= LOCAL_REVIEW_LIMITS.files);
   assert.ok(report.totalBytes <= LOCAL_REVIEW_LIMITS.totalBytes);
+});
+
+test("repository mode rejects directory trees deeper than the configured limit", () => {
+  withTemporaryRepository((root) => {
+    let current = path.join(root, "src");
+    for (let depth = 0; depth <= LOCAL_REVIEW_LIMITS.depth; depth++) {
+      current = path.join(current, `nested-${depth}`);
+      mkdirSync(current);
+    }
+
+    assert.throws(() => reviewCurrentRepositorySource(), /directory depth limit/);
+  });
+});
+
+test("repository mode rejects trees with too many directories", () => {
+  withTemporaryRepository((root) => {
+    const sourceRoot = path.join(root, "src");
+    for (let index = 0; index < LOCAL_REVIEW_LIMITS.directories; index++) {
+      mkdirSync(path.join(sourceRoot, `directory-${index}`));
+    }
+
+    assert.throws(() => reviewCurrentRepositorySource(), /directory limit/);
+  });
+});
+
+test("repository mode does not follow source-file or directory symlinks when supported", (t) => {
+  withTemporaryRepository((root) => {
+    const sourceRoot = path.join(root, "src");
+    const externalFile = path.join(root, "outside.ts");
+    const externalDirectory = path.join(root, "outside-directory");
+    writeFileSync(externalFile, "eval('outside');\n");
+    mkdirSync(externalDirectory);
+    writeFileSync(path.join(externalDirectory, "also-outside.ts"), "document.body.innerHTML = value;\n");
+
+    try {
+      symlinkSync(externalFile, path.join(sourceRoot, "linked-file.ts"));
+      symlinkSync(externalDirectory, path.join(sourceRoot, "linked-directory"), "dir");
+    } catch (error) {
+      if (isSymlinkUnavailable(error)) {
+        t.skip("the current platform does not permit creating symlinks");
+        return;
+      }
+      throw error;
+    }
+
+    const report = reviewCurrentRepositorySource();
+    assert.equal(report.filesAnalyzed, 0);
+    assert.deepEqual(report.findings, []);
+  });
 });

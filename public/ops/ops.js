@@ -248,6 +248,9 @@
     target.replaceChildren();
     if (!Array.isArray(runs) || runs.length === 0) {
       target.append(element("p", "empty", "No local research runs recorded yet."));
+      const command = element("p", "muted", "Start a one-shot from the owner checkout:");
+      command.append(element("code", "", "npm run research -- once"));
+      target.append(command, element("p", "muted", "This authenticated view is read-only; runs cannot be started remotely."));
       return;
     }
     for (const run of runs.slice(0, 10)) {

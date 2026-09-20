@@ -183,6 +183,31 @@ test("Base token profiling is never selected without one owner-supplied address"
   assert.deepEqual(writes.map((item) => item.kind), ["crypto_reference_brief", "local_security_review"]);
 });
 
+test("input snapshot hash commits to the supplied address without storing it in the run record", async () => {
+  resetDatabaseForTests();
+  activateFocusedUnits();
+  const alternateAddress = "0x2222222222222222222222222222222222222222";
+  const execute = (runKey: string, address: string) => runResearchAgent(runKey, baseDependencies({
+    tokenAddress: address,
+    tokenProfile: async (requestedAddress, onRpcRequest) => {
+      assert.equal(requestedAddress, address);
+      onRpcRequest("eth_chainId");
+      onRpcRequest("eth_getCode");
+      return { ...tokenProfile, address: requestedAddress };
+    },
+  }).deps);
+
+  const first = await execute("fixture-token-hash-first", tokenAddress);
+  const sameInputs = await execute("fixture-token-hash-repeat", tokenAddress);
+  const differentAddress = await execute("fixture-token-hash-different", alternateAddress);
+
+  assert.equal(first.inputSha256, sameInputs.inputSha256);
+  assert.notEqual(first.inputSha256, differentAddress.inputSha256);
+  assert.notEqual(first.tokenAddressSha256, differentAddress.tokenAddressSha256);
+  assert.equal(JSON.stringify(first).includes(tokenAddress), false);
+  assert.equal(JSON.stringify(listResearchAgentRuns()).includes(tokenAddress), false);
+});
+
 test("missing market observations stay insufficient and artifact failures are closed without retry", async () => {
   resetDatabaseForTests();
   activateFocusedUnits();
