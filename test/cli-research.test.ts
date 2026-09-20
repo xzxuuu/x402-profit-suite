@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openDatabase, openDatabaseReadOnly } from "../src/kernel/database.js";
-import { formatResearchRunReport, interpretEip1967Slots } from "../src/cli-research.js";
+import { formatResearchRunReport, interpretEip1967AdminSlot, interpretEip1967Slots } from "../src/cli-research.js";
 
 const now = "2026-09-20T12:00:00.000Z";
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -109,8 +109,10 @@ function convertFixtureToBaseTokenProfile(fixture: ReturnType<typeof makeFixture
   const implementation = { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } };
   const beaconAddress = "0x4444444444444444444444444444444444444444";
   const beacon = { status: "known", value: { slotValue: `0x${"0".repeat(24)}${beaconAddress.slice(2)}`, address: beaconAddress } };
+  const adminAddress = `0x${"5".repeat(40)}`;
+  const admin = { status: "known", value: { slotValue: `0x${"0".repeat(24)}${adminAddress.slice(2)}`, address: adminAddress } };
   const document = {
-    ...(schemaVersion === "base-token-profile-v2" ? { schemaVersion } : {}),
+    ...(schemaVersion !== "base-token-profile-v1" ? { schemaVersion } : {}),
     runId: fixture.runId,
     sourceSnapshotId: fixture.run.lanes[0]!.sourceSnapshotId,
     sourceSnapshotSha256: fixture.run.lanes[0]!.sourceSnapshotSha256,
@@ -125,7 +127,8 @@ function convertFixtureToBaseTokenProfile(fixture: ReturnType<typeof makeFixture
     totalSupplyAtomic: { status: "known", value: "1000" },
     owner: { status: "unknown", reason: "unsupported_or_empty" },
     eip1967Implementation: implementation,
-    ...(schemaVersion === "base-token-profile-v2" ? { eip1967Beacon: beacon } : {}),
+    ...(schemaVersion !== "base-token-profile-v1" ? { eip1967Beacon: beacon } : {}),
+    ...(schemaVersion === "base-token-profile-v3" ? { eip1967Admin: admin } : {}),
     limitations: ["Raw storage observations only."],
   };
   const content = JSON.stringify(document, null, 2);
@@ -134,7 +137,7 @@ function convertFixtureToBaseTokenProfile(fixture: ReturnType<typeof makeFixture
   const baseLane = {
     ...fixture.run.lanes[0]!,
     lane: "base-token-profile",
-    observedCount: 8,
+    observedCount: schemaVersion === "base-token-profile-v3" ? 9 : schemaVersion === "base-token-profile-v2" ? 8 : 7,
     missingCount: 1,
     artifact: {
       ...fixture.run.lanes[0]!.artifact!,
@@ -171,10 +174,13 @@ test("EIP-1967 interpretation requires an empty implementation slot before recog
   assert.match(interpretEip1967Slots(empty, empty), /not proof/);
   const malformedBeacon = { status: "known", value: { slotValue: `0x1${"0".repeat(23)}${beaconAddress.slice(2)}`, address: beaconAddress } };
   assert.match(interpretEip1967Slots(empty, malformedBeacon), /incomplete or invalid/);
+  assert.match(interpretEip1967AdminSlot(beacon), /does not show that the contract uses it/);
+  assert.match(interpretEip1967AdminSlot(empty), /does not establish that the contract is non-upgradeable/);
+  assert.match(interpretEip1967AdminSlot(null), /no upgrade authority is inferred/);
 });
 
-test("research show verifies new v2 and legacy v1 Base profile receipts", () => {
-  for (const [schemaVersion, receiptSchemaVersion] of [["base-token-profile-v2", "base-token-profile-v2"], ["base-token-profile-v1", undefined]] as const) {
+test("research show verifies new v3, prior v2 and legacy v1 Base profile receipts", () => {
+  for (const [schemaVersion, receiptSchemaVersion] of [["base-token-profile-v3", "base-token-profile-v3"], ["base-token-profile-v2", "base-token-profile-v2"], ["base-token-profile-v1", undefined]] as const) {
     const fixture = makeFixture();
     try {
       convertFixtureToBaseTokenProfile(fixture, schemaVersion, receiptSchemaVersion);
@@ -182,13 +188,18 @@ test("research show verifies new v2 and legacy v1 Base profile receipts", () => 
       assert.equal(result.status, 0, result.stderr);
       const report = JSON.parse(result.stdout) as any;
       assert.equal(report.lanes[0].artifact.schemaVersion, schemaVersion);
-      if (schemaVersion === "base-token-profile-v2") {
+      if (schemaVersion !== "base-token-profile-v1") {
         assert.equal(report.lanes[0].evidence.fields.eip1967Beacon.address, "0x4444444444444444444444444444444444444444");
         assert.match(report.lanes[0].evidence.proxySlotInterpretation, /beacon candidate/);
         assert.match(report.lanes[0].evidence.proxySlotInterpretation, /was not queried/);
+        if (schemaVersion === "base-token-profile-v3") {
+          assert.equal(report.lanes[0].evidence.fields.eip1967Admin.address, `0x${"5".repeat(40)}`);
+          assert.match(report.lanes[0].evidence.adminSlotInterpretation, /does not show that the contract uses it/);
+        }
       } else {
         assert.deepEqual(report.lanes[0].evidence.fields.eip1967Beacon, { status: "unknown", reason: null });
         assert.match(report.lanes[0].evidence.proxySlotInterpretation, /incomplete or invalid/);
+        assert.deepEqual(report.lanes[0].evidence.fields.eip1967Admin, { status: "unknown", reason: null });
       }
     } finally { rmSync(fixture.root, { recursive: true, force: true }); }
   }

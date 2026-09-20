@@ -15,7 +15,7 @@ const ARTIFACT_SCHEMAS = {
 } as const;
 const ARTIFACT_SCHEMA_VERSIONS: Record<keyof typeof ARTIFACT_SCHEMAS, readonly string[]> = {
   crypto_reference_brief: ["crypto-reference-v1"],
-  base_token_profile: ["base-token-profile-v1", "base-token-profile-v2"],
+  base_token_profile: ["base-token-profile-v1", "base-token-profile-v2", "base-token-profile-v3"],
   local_security_review: ["local-security-review-v1"],
 };
 const MAX_REPORT_BYTES = 512 * 1024;
@@ -86,6 +86,17 @@ export function interpretEip1967Slots(implementationValue: unknown, beaconValue:
   return "Proxy-slot evidence is incomplete or invalid; no proxy type is inferred.";
 }
 
+export function interpretEip1967AdminSlot(adminValue: unknown): string {
+  const admin = summarizeEip1967Slot(adminValue);
+  if (admin.status === "known" && admin.address !== null) {
+    return "The EIP-1967-designated admin storage slot contains a non-zero address. This alone does not show that the contract uses it or that the address has authority; identity, control, and access rules are not verified.";
+  }
+  if (admin.status === "known") {
+    return "The admin slot contains no non-zero address. This does not establish that the contract is non-upgradeable; other upgrade and control paths are not checked.";
+  }
+  return "Admin-slot evidence is incomplete or invalid; no upgrade authority is inferred.";
+}
+
 function summarizeArtifact(kind: keyof typeof ARTIFACT_SCHEMAS, document: unknown): Record<string, unknown> {
   if (!isRecord(document)) return { evidenceState: "unavailable" };
 
@@ -149,8 +160,10 @@ function summarizeArtifact(kind: keyof typeof ARTIFACT_SCHEMAS, document: unknow
         owner: summarizeProfileField(document.owner),
         eip1967Implementation: summarizeEip1967Slot(document.eip1967Implementation),
         eip1967Beacon: summarizeEip1967Slot(document.eip1967Beacon),
+        eip1967Admin: summarizeEip1967Slot(document.eip1967Admin),
       },
       proxySlotInterpretation: interpretEip1967Slots(document.eip1967Implementation, document.eip1967Beacon),
+      adminSlotInterpretation: interpretEip1967AdminSlot(document.eip1967Admin),
       limitations: Array.isArray(document.limitations) ? document.limitations.slice(0, 8).flatMap((item) => {
         const text = boundedText(item, 200);
         return text === null ? [] : [text];

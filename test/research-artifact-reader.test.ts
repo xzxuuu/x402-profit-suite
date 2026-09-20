@@ -17,6 +17,7 @@ const artifactCases = [
   { unitId: "data", kind: "crypto_reference_brief", schemaVersion: "crypto-reference-v1" },
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v1" },
   { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v2" },
+  { unitId: "data", kind: "base_token_profile", schemaVersion: "base-token-profile-v3" },
   { unitId: "security", kind: "local_security_review", schemaVersion: "local-security-review-v1" },
 ] as const;
 

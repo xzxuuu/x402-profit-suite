@@ -108,7 +108,7 @@ function validCount(value: unknown): value is number {
 function validArtifactSchema(lane: ResearchLane, value: unknown): boolean {
   if (value === undefined) return true;
   if (lane === "crypto-intelligence") return value === "crypto-reference-v1";
-  if (lane === "base-token-profile") return value === "base-token-profile-v1" || value === "base-token-profile-v2";
+  if (lane === "base-token-profile") return value === "base-token-profile-v1" || value === "base-token-profile-v2" || value === "base-token-profile-v3";
   return value === "local-security-review-v1";
 }
 
@@ -321,10 +321,10 @@ export async function runResearchAgent(runKey: string, deps: ResearchAgentDepend
           if (!unitActive("data")) {
             addLane("base-token-profile", skippedLane("base-token-profile", "data", `Crypto Intelligence became ${getUnitState("data").status} during the pinned-block reads; no artifact was created.`));
           } else {
-            const profileSchemaVersion = "base-token-profile-v2";
+            const profileSchemaVersion = "base-token-profile-v3";
             const snapshot = putSourceSnapshot("crypto:base-token-profile", profile as unknown as Record<string, unknown>, profileSchemaVersion);
             const artifact = artifactWriter("data", "base_token_profile", JSON.stringify({ ...profile, schemaVersion: profileSchemaVersion, sourceSnapshotId: snapshot.id, sourceSnapshotSha256: snapshot.sha256, runId: id }, null, 2), profileSchemaVersion, { runId: id, snapshotId: snapshot.id, snapshotSha256: snapshot.sha256 });
-            const optionalFields = [profile.name, profile.symbol, profile.decimals, profile.totalSupplyAtomic, profile.owner, profile.eip1967Implementation, profile.eip1967Beacon];
+            const optionalFields = [profile.name, profile.symbol, profile.decimals, profile.totalSupplyAtomic, profile.owner, profile.eip1967Implementation, profile.eip1967Beacon, profile.eip1967Admin];
             const knownFields = optionalFields.filter((field) => field.status === "known").length;
             addLane("base-token-profile", {
               lane: "base-token-profile", unitId: "data", status: "completed", verdict: "observed",

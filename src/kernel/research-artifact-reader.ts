@@ -51,8 +51,8 @@ interface ArtifactRow {
 
 const ALLOWED_ARTIFACTS: Record<ResearchArtifactKind, { unitId: ResearchArtifactUnit; schemaVersions: readonly string[] }> = {
   crypto_reference_brief: { unitId: "data", schemaVersions: ["crypto-reference-v1"] },
-  // v1 reports remain readable; new profiles use v2 for the beacon-slot field.
-  base_token_profile: { unitId: "data", schemaVersions: ["base-token-profile-v1", "base-token-profile-v2"] },
+  // v1/v2 reports remain readable; v3 adds the raw admin-slot observation.
+  base_token_profile: { unitId: "data", schemaVersions: ["base-token-profile-v1", "base-token-profile-v2", "base-token-profile-v3"] },
   local_security_review: { unitId: "security", schemaVersions: ["local-security-review-v1"] },
 };
 

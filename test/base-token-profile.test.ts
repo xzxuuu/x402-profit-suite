@@ -14,6 +14,7 @@ const TOKEN = "0x1111111111111111111111111111111111111111";
 const OWNER = "0x2222222222222222222222222222222222222222";
 const IMPL = "0x3333333333333333333333333333333333333333";
 const BEACON = "0x4444444444444444444444444444444444444444";
+const ADMIN = "0x5555555555555555555555555555555555555555";
 const BLOCK = 12_345;
 const BLOCK_TAG = `0x${BLOCK.toString(16)}`;
 const HASH_A = `0x${"a".repeat(64)}`;
@@ -42,6 +43,7 @@ interface FixtureOptions {
   code?: unknown;
   implementationSlot?: unknown;
   beaconSlot?: unknown;
+  adminSlot?: unknown;
   failSelectors?: string[];
   callResults?: Record<string, unknown>;
   reorg?: boolean;
@@ -61,6 +63,7 @@ function fixture(options: FixtureOptions = {}) {
     if (method === "eth_getCode") return options.code ?? CODE;
     if (method === "eth_getStorageAt") {
       if (params[1] === BASE_TOKEN_PROFILE.eip1967BeaconSlot) return options.beaconSlot ?? `0x${"0".repeat(64)}`;
+      if (params[1] === BASE_TOKEN_PROFILE.eip1967AdminSlot) return options.adminSlot ?? `0x${"0".repeat(64)}`;
       return options.implementationSlot ?? addressWord(IMPL);
     }
     if (method === "eth_call") {
@@ -97,13 +100,14 @@ test("profiles a token from read-only calls pinned to one Base block", async () 
   assert.deepEqual(profile.owner, { status: "known", value: OWNER });
   assert.deepEqual(profile.eip1967Implementation, { status: "known", value: { slotValue: addressWord(IMPL), address: IMPL } });
   assert.deepEqual(profile.eip1967Beacon, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
-  assert.equal(profile.limitations.length >= 6, true);
+  assert.deepEqual(profile.eip1967Admin, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
+  assert.equal(profile.limitations.length >= 7, true);
   assert.deepEqual([...new Set(f.requests.map(({ method }) => method))].sort(), [...BASE_READ_METHODS].sort());
   for (const request of f.requests) {
     if (request.method === "eth_getCode") assert.deepEqual(request.params, [TOKEN, BLOCK_TAG]);
     if (request.method === "eth_getStorageAt") {
       assert.deepEqual(request.params, [TOKEN, request.params[1], BLOCK_TAG]);
-      assert.equal([BASE_TOKEN_PROFILE.eip1967ImplementationSlot, BASE_TOKEN_PROFILE.eip1967BeaconSlot].includes(request.params[1] as never), true);
+      assert.equal([BASE_TOKEN_PROFILE.eip1967ImplementationSlot, BASE_TOKEN_PROFILE.eip1967BeaconSlot, BASE_TOKEN_PROFILE.eip1967AdminSlot].includes(request.params[1] as never), true);
     }
     if (request.method === "eth_call") {
       assert.deepEqual(request.params[0], { to: TOKEN, data: (request.params[0] as { data: string }).data });
@@ -112,7 +116,7 @@ test("profiles a token from read-only calls pinned to one Base block", async () 
     }
   }
   assert.equal(f.requests.filter(({ method }) => method === "eth_getBlockByNumber").length, 2);
-  assert.equal(f.requests.length, 12, "one profile must stay within the documented 12-call maximum");
+  assert.equal(f.requests.length, 13, "one profile must stay within the documented 13-call maximum");
 });
 
 test("observes a beacon candidate only as a raw pinned slot value", async () => {
@@ -121,8 +125,17 @@ test("observes a beacon candidate only as a raw pinned slot value", async () => 
   assert.deepEqual(profile.eip1967Implementation, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
   assert.deepEqual(profile.eip1967Beacon, { status: "known", value: { slotValue: addressWord(BEACON), address: BEACON } });
   const storageReads = f.requests.filter(({ method }) => method === "eth_getStorageAt");
-  assert.deepEqual(storageReads.map(({ params }) => params[1]), [BASE_TOKEN_PROFILE.eip1967ImplementationSlot, BASE_TOKEN_PROFILE.eip1967BeaconSlot]);
+  assert.deepEqual(storageReads.map(({ params }) => params[1]), [BASE_TOKEN_PROFILE.eip1967ImplementationSlot, BASE_TOKEN_PROFILE.eip1967BeaconSlot, BASE_TOKEN_PROFILE.eip1967AdminSlot]);
   assert.ok(storageReads.every(({ params }) => params[2] === BLOCK_TAG));
+});
+
+test("observes an EIP-1967 admin address only as a raw pinned slot value", async () => {
+  const f = fixture({ adminSlot: addressWord(ADMIN) });
+  const profile = await profileBaseErc20(TOKEN, { rpc: f.rpc });
+  assert.deepEqual(profile.eip1967Admin, { status: "known", value: { slotValue: addressWord(ADMIN), address: ADMIN } });
+  const adminReads = f.requests.filter(({ method, params }) => method === "eth_getStorageAt" && params[1] === BASE_TOKEN_PROFILE.eip1967AdminSlot);
+  assert.equal(adminReads.length, 1);
+  assert.deepEqual(adminReads[0]?.params, [TOKEN, BASE_TOKEN_PROFILE.eip1967AdminSlot, BLOCK_TAG]);
 });
 
 test("rejects malformed, zero, and non-string token addresses without an RPC read", async () => {
@@ -154,6 +167,7 @@ test("represents failed and unsupported token methods as unknown, never as inven
   assert.deepEqual(profile.owner, { status: "unknown", reason: "rpc_error" });
   assert.deepEqual(profile.eip1967Implementation, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
   assert.deepEqual(profile.eip1967Beacon, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
+  assert.deepEqual(profile.eip1967Admin, { status: "known", value: { slotValue: `0x${"0".repeat(64)}`, address: null } });
   assert.notDeepEqual(profile.totalSupplyAtomic, { status: "known", value: "0" });
 });
 
